@@ -36,6 +36,7 @@ export type GroupType =
     }
   | { type: "warning"; label: string; message: string; key: string }
   | { type: "thinking"; content: string; key: string }
+  | { type: "streaming_text"; key: string }
   | { type: "conversation_title"; content: string; key: string }
   | { type: "response_number"; content: string; key: string };
 

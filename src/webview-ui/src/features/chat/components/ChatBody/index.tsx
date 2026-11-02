@@ -206,6 +206,10 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
       return true;
     }
 
+    if ((lastMsg.content?.trim().length ?? 0) > 0) {
+      return false;
+    }
+
     const parsedMsg = parsedMessages.find((pm) => pm.id === lastMsg.id);
     if (!parsedMsg?.parsed) {
       return true;

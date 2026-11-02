@@ -16,7 +16,8 @@ import { GroupType } from "@/features/chat/types/renderer-types";
 // COMPONENTS
 import TagRouter from "./TagRouter";
 import ResponseMetadataBar from "./ResponseMetadataBar";
-import ThinkingBlock from "./ThinkingBlock";
+import ThinkingBlock from "./blocks/thinking/ThinkingBlock";
+import StreamingTextBlock from "./blocks/streaming_text/StreamingTextBlock";
 
 
 // CONTEXT
@@ -295,6 +296,13 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
           });
         }
 
+        if (isGenerating && blocks.length === 0) {
+          groups.push({
+            type: "streaming_text",
+            key: "streaming-text",
+          });
+        }
+
         const flushTools = () => {
           if (currentToolGroup.length > 0) {
             const firstIndex = currentToolGroup[0].index;
@@ -462,6 +470,14 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
                   content={group.content}
                   isStreaming={isGenerating}
                 />
+              </React.Fragment>
+            );
+          }
+
+          if (group.type === "streaming_text") {
+            return (
+              <React.Fragment key={group.key}>
+                <StreamingTextBlock />
               </React.Fragment>
             );
           }

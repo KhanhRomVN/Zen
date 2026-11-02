@@ -333,6 +333,7 @@ export const useChatLLM = ({
   const MAX_MOCK_REQUESTS = 2;
   const mockRequestCountRef = useRef(0);
   const dsmlReminderPendingRef = useRef(false);
+  const dsmlConvertFailedRef = useRef(false);
 
   const sendMessage = useCallback(
     async (
@@ -888,22 +889,7 @@ export const useChatLLM = ({
               onContinuing: (isContinuing) => {
                 setIsContinuingSync(isContinuing);
               },
-              onRawContent: (content) => {
-                setMessages((prev) => {
-                  const targetIndex = prev.findIndex(
-                    (m) => m.id === assistantMessageId,
-                  );
-                  if (targetIndex === -1) return prev;
 
-                  const currentMessage = prev[targetIndex];
-                  const newArray = prev.slice();
-                  newArray[targetIndex] = {
-                    ...currentMessage,
-                    thinking: (currentMessage.thinking || "") + content,
-                  };
-                  return newArray;
-                });
-              },
               onContent: (content) => {
                 // Anti-injection provider → strip conversation_title + parse tool markers.
                 // Path mapping luôn bật vì claude.ai web dùng sandbox path
@@ -915,6 +901,9 @@ export const useChatLLM = ({
                   (finalModel?.providerId ?? "").toLowerCase() === "deepseek"
                 ) {
                   const dsmlDetected = hasDeepseekDSML(content);
+                  // Debug log - có thể xóa sau khi fix
+                  console.warn("[DEBUG][DeepseekRaw] dsmlDetected:", dsmlDetected, "length:", content.length);
+                  console.warn("[DEBUG][DeepseekRaw] raw content:\n" + content);
                   if (dsmlDetected) {
                     dsmlReminderPendingRef.current = true;
                   }
@@ -925,6 +914,8 @@ export const useChatLLM = ({
                   if (processed.convertedToolCount > 0) {
                     finalContent = processed.content;
                   }
+                  dsmlConvertFailedRef.current =
+                    dsmlDetected && hasDeepseekDSML(processed.content);
                 }
 
                 // Lưu vào ref để apply vào assistantMessage sau khi streamChat return
@@ -1240,7 +1231,10 @@ export const useChatLLM = ({
           const rawForCheck =
             assistantMessage.rawResponse || assistantMessage.content;
           const tagMatched = hasRegisteredTag(rawForCheck);
-          if (tagMatched) {
+          const skipNoTagRetry =
+            (finalModel?.providerId ?? "").toLowerCase() === "deepseek" &&
+            !dsmlConvertFailedRef.current;
+          if (tagMatched || skipNoTagRetry) {
             noTagRetryCountRef.current = 0;
           } else if (noTagRetryCountRef.current < MAX_NO_TAG_RETRY) {
             noTagRetryCountRef.current += 1;
@@ -1248,6 +1242,9 @@ export const useChatLLM = ({
               `[DEBUG][NoTagRetry] No TAG_REGISTRY match → retry ${noTagRetryCountRef.current}/${MAX_NO_TAG_RETRY}`,
             );
             if (!skipFirstRequestLogic) userRequestCountRef.current -= 1;
+            // Debug log - có thể xóa sau khi fix
+            console.warn("[DEBUG][NoTagRetry] provider:", finalModel?.providerId, "rawResponse length:", rawForCheck.length);
+            console.warn("[DEBUG][NoTagRetry] raw response:\n" + rawForCheck);
             const messagesBeforeRetry = updatedMessages.slice(0, -1);
             messagesRef.current = messagesBeforeRetry;
             setMessages(messagesBeforeRetry);
@@ -1287,6 +1284,10 @@ export const useChatLLM = ({
             unparsedRetryCountRef.current < MAX_UNPARSED_RETRY
           ) {
             unparsedRetryCountRef.current += 1;
+            // Debug log - có thể xóa sau khi fix
+            console.warn("[DEBUG][UnparsedRetry] provider:", finalModel?.providerId);
+            console.warn("[DEBUG][UnparsedRetry] raw response:\n" + (assistantMessage.rawResponse || assistantMessage.content));
+            console.warn("[DEBUG][UnparsedRetry] warning sent:\n" + unparsedWarning);
             console.warn(
               `[DEBUG][UnparsedRetry] 0 action + unparsed segments → next-request ${unparsedRetryCountRef.current}/${MAX_UNPARSED_RETRY}`,
             );
