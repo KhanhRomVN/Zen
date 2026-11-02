@@ -13,7 +13,7 @@ import GeneralSettings from "./components/general/General";
 import FeatureSettings from "./components/feature/Feature";
 import AboutSettings from "./components/about/About";
 import { SETTINGS_CSS, accentVars } from "./components/shared/ui";
-import OnlineBadge from "../chatroom/components/OnlineBadge";
+import OnlineBadge from "../../components/OnlineUserBadge/OnlineUserBadge";
 
 const TABS: Array<{
   id: string;

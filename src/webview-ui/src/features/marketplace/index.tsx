@@ -31,7 +31,7 @@ import {
 import { buildSkillPreview } from "./utils/skillPreview";
 import type { SkillSummary } from "./types/skill.types";
 import { extensionService } from "../../services/ExtensionService";
-import OnlineBadge from "../chatroom/components/OnlineBadge";
+import OnlineBadge from "../../components/OnlineUserBadge/OnlineUserBadge";
 
 /* ==================================================================
  * SkillSearchBar — thanh tìm kiếm skill (style đồng bộ với searchbar

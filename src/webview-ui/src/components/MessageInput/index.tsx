@@ -187,7 +187,7 @@ const useModelCapabilities = (
 
 const useProvidersConfig = (currentModel: any, providers: any[]) => {
   const currentProviderConfig = React.useMemo(() => {
-    if (!currentModel?.providerId) {
+    if (!currentModel?.providerId || !providers.length) {
       return null;
     }
     const found = providers.find(
@@ -195,7 +195,7 @@ const useProvidersConfig = (currentModel: any, providers: any[]) => {
         p.provider_id?.toLowerCase() === currentModel.providerId?.toLowerCase(),
     );
     return found ?? null;
-  }, [currentModel, providers]);
+  }, [currentModel?.providerId, providers]);
 
   const currentModelConfig = React.useMemo(() => {
     if (!currentProviderConfig || !currentModel?.id) {
@@ -205,7 +205,7 @@ const useProvidersConfig = (currentModel: any, providers: any[]) => {
       (m: any) => m.id?.toLowerCase() === currentModel.id?.toLowerCase(),
     );
     return found ?? null;
-  }, [currentProviderConfig, currentModel]);
+  }, [currentProviderConfig, currentModel?.id]);
 
   return { currentProviderConfig, currentModelConfig };
 };
@@ -722,23 +722,27 @@ const MessageInput: React.FC<MessageInputProps> = React.memo(
     }, [currentAccount]);
 
     const effortInfo = React.useMemo(
-      () =>
-        getModelEffortInfo(
+      () => {
+        if (!providers.length || !currentModel?.providerId || !currentModel?.id) {
+          return null;
+        }
+        return getModelEffortInfo(
           providers,
-          currentModel?.providerId,
-          currentModel?.id,
-        ),
+          currentModel.providerId,
+          currentModel.id,
+        );
+      },
       [providers, currentModel?.providerId, currentModel?.id],
     );
 
     const handleEffortChange = React.useCallback(
       (lvl: EffortLevel) => {
-        if (!currentModel || !effortInfo) return;
+        if (!currentModel?.providerId || !effortInfo || !providers.length) return;
         const nextId = `${effortInfo.base}-${lvl}`;
         const prov = providers.find(
           (p: any) =>
             p.provider_id?.toLowerCase() ===
-            currentModel.providerId?.toLowerCase(),
+            currentModel.providerId.toLowerCase(),
         );
         const modelObj = prov?.models?.find((m: any) => m.id === nextId);
         if (!modelObj) return;

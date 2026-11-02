@@ -33,11 +33,15 @@ export const useConversationHistory = (isOpen: boolean) => {
 
   // ── Derived ──
   const filteredConversations = useMemo(() => {
+    const normalizedQuery = (searchQuery || "").toLowerCase();
     return conversations
       .filter(
-        (item) =>
-          item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          item.preview.toLowerCase().includes(searchQuery.toLowerCase()),
+        (item) => {
+          if (!item) return false;
+          const title = (item.title || "").toLowerCase();
+          const preview = (item.preview || "").toLowerCase();
+          return title.includes(normalizedQuery) || preview.includes(normalizedQuery);
+        },
       )
       .sort((a, b) => {
         const timeA = new Date(

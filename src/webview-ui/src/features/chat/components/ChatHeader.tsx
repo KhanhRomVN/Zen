@@ -23,7 +23,7 @@ import React from "react";
 import { useAccountStats } from "../../../hooks/useAccountStats";
 
 // ── Components ─
-import OnlineBadge from "../../chatroom/components/OnlineBadge";
+import OnlineBadge from "../../../components/OnlineUserBadge/OnlineUserBadge";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface ChatHeaderProps {

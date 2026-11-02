@@ -203,6 +203,15 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
   const primaryTotal = primary === "requests" ? totalReq : totalTok;
   const avg = activeSlots > 0 ? primaryTotal / activeSlots : 0;
 
+  const skewColor = "var(--vscode-charts-orange, #f59e0b)";
+  const barColorOf = (i: number) => {
+    const r = totalReq > 0 ? reqVals[i] / totalReq : 0;
+    const t = totalTok > 0 ? tokVals[i] / totalTok : 0;
+    const hi = Math.max(r, t);
+    const lo = Math.min(r, t);
+    return hi >= 0.02 && hi > lo * 3 ? skewColor : reqColor;
+  };
+
   const xOf = (i: number) => ((i + 0.5) / Math.max(n, 1)) * CHART_W;
   const yTok = (i: number) => CHART_H - (tokVals[i] / yMaxTok) * CHART_H;
   const tokPoints: Point[] = tokVals.map((_, i) => ({ x: xOf(i), y: yTok(i) }));
@@ -454,9 +463,9 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
                           height: `${pct}%`,
                           minHeight: "2px",
                           borderRadius: "3px 3px 0 0",
-                          background: `linear-gradient(to top, color-mix(in srgb, ${reqColor} 35%, transparent), ${reqColor})`,
+                          background: `linear-gradient(to top, color-mix(in srgb, ${barColorOf(i)} 35%, transparent), ${barColorOf(i)})`,
                           opacity: isHover || isPeak ? 1 : 0.6,
-                          filter: isPeak ? `drop-shadow(0 0 6px color-mix(in srgb, ${reqColor} 60%, transparent))` : "none",
+                          filter: isPeak ? `drop-shadow(0 0 6px color-mix(in srgb, ${barColorOf(i)} 60%, transparent))` : "none",
                         }}
                       />
                     )}

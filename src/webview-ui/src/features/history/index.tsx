@@ -20,7 +20,7 @@ import React, { useCallback, useState } from "react";
 import { FolderOpen, Loader2, Search } from "lucide-react";
 
 // ── Components ──
-import OnlineBadge from "../chatroom/components/OnlineBadge";
+import OnlineBadge from "../../components/OnlineUserBadge/OnlineUserBadge";
 import HistoryCard from "./components/HistoryCard";
 import ConfirmClearHistoryDrawer from "./components/ConfirmClearHistoryDrawer";
 

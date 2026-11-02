@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 
 // ── Components ──
-import OnlineBadge from "../chatroom/components/OnlineBadge";
+import OnlineBadge from "../../components/OnlineUserBadge/OnlineUserBadge";
 import AccountCard from "./components/AccountCard";
 import AddAccountDrawer from "./components/AddAccountDrawer";
 import EditAccountDrawer from "./components/EditAccountDrawer";

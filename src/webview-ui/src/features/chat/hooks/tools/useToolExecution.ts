@@ -1,9 +1,4 @@
-import {
-  useState,
-  useRef,
-  useCallback,
-  useEffect,
-} from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { Message } from "../../types/message";
 
 import { parseAIResponse } from "../../services/ResponseParser";
@@ -417,7 +412,6 @@ export const useToolExecution = ({
         const decision = getPermissionDecision(action.type);
         const isConversationAuto =
           conversationToolOverrides[action.type] === "auto";
-
 
         // Add to ref immediately (prevents re-execution of same action)
         // State update (setClickedActions) is deferred until after result is available

@@ -30,10 +30,7 @@ export class GlobalStorageManager {
   private readonly storageUri: vscode.Uri;
   private readonly storageDir: vscode.Uri;
   private readonly sharedDir: vscode.Uri;
-  private static readonly SHARED_KEYS = new Set([
-    "zen_chatroom_profile",
-    "zen_presence_id",
-  ]);
+  private static readonly SHARED_KEYS = new Set(["zen_presence_id"]);
   private _listCache: Map<string, { result: string[]; timestamp: number }> =
     new Map();
   private readonly LIST_CACHE_TTL = 5 * 60 * 1000; // 5 minutes

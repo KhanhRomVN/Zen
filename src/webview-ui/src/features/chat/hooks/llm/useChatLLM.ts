@@ -328,6 +328,8 @@ export const useChatLLM = ({
    */
   const MAX_NO_TAG_RETRY = 5;
   const noTagRetryCountRef = useRef(0);
+  const MAX_UNPARSED_RETRY = 3;
+  const unparsedRetryCountRef = useRef(0);
   const MAX_MOCK_REQUESTS = 2;
   const mockRequestCountRef = useRef(0);
   const dsmlReminderPendingRef = useRef(false);
@@ -912,7 +914,8 @@ export const useChatLLM = ({
                 } else if (
                   (finalModel?.providerId ?? "").toLowerCase() === "deepseek"
                 ) {
-                  if (hasDeepseekDSML(content)) {
+                  const dsmlDetected = hasDeepseekDSML(content);
+                  if (dsmlDetected) {
                     dsmlReminderPendingRef.current = true;
                   }
                   const processed = processDeepseekContent(
@@ -1267,6 +1270,46 @@ export const useChatLLM = ({
           }
         }
 
+        {
+          const { findUnparsedSegments } =
+            await import("../../utils/responseValidation");
+        }
+
+        if (!hasParsingError && parsed) {
+          const noActions = (parsed.actions?.length ?? 0) === 0;
+          const { buildUnparsedSegmentsWarning } =
+            await import("../../utils/responseValidation");
+          const unparsedWarning = noActions
+            ? buildUnparsedSegmentsWarning(parsed)
+            : null;
+          if (
+            unparsedWarning &&
+            unparsedRetryCountRef.current < MAX_UNPARSED_RETRY
+          ) {
+            unparsedRetryCountRef.current += 1;
+            console.warn(
+              `[DEBUG][UnparsedRetry] 0 action + unparsed segments → next-request ${unparsedRetryCountRef.current}/${MAX_UNPARSED_RETRY}`,
+            );
+            return sendMessage(
+              unparsedWarning,
+              undefined,
+              finalModel,
+              finalAccount,
+              true,
+              undefined,
+              false,
+              undefined,
+              extraOptions,
+            );
+          }
+          if (unparsedWarning) {
+            console.warn(
+              `[DEBUG][UnparsedRetry] Retry limit reached (${MAX_UNPARSED_RETRY}) → giving up`,
+            );
+          }
+          unparsedRetryCountRef.current = 0;
+        }
+
         if (
           !hasParsingError &&
           parsed &&
@@ -1337,6 +1380,7 @@ export const useChatLLM = ({
         dispatchStreaming({ type: "RESET_STREAMING" });
         abortControllerRef.current = null;
         noTagRetryCountRef.current = 0;
+        unparsedRetryCountRef.current = 0;
 
         if (error instanceof Error && error.name === "AbortError") {
           setIsProcessingSync(false);
