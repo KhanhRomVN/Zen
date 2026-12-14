@@ -11,8 +11,8 @@ import {
   TOOL_ACTION_TYPES,
   TERMINAL_STATUS,
   type TerminalStatus,
-  getToolLabel,
 } from "../../constants/chat.constants";
+import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 
 // TYPES
 import { ToolAction } from "../../processing/parsers/response/response.parser";

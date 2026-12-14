@@ -13,7 +13,7 @@ import { useFileUpload } from '../workspace/useFileUpload';
 import { ChatSession } from '../../types/chat.types';
 import { useStreamingState } from './useStreamingState';
 import { useConversationRefs } from './useConversationRefs';
-import { useMessageHandlers } from './useMessageHandlers';
+import { useMessageActionEvents } from '../events/useMessageActionEvents';
 import { PromptBuilder } from '../../services/prompt_builder.service';
 import { getMcpProjectId } from '../../mcp/project-id';
 import { useWorkflowStore } from '../../stores/workflow.store';
@@ -163,14 +163,17 @@ export const useChatLLM = ({
     onConversationIdChange?.(currentConversationId);
   }, [currentConversationId, onConversationIdChange]);
 
-  // Use message handlers hook
-  useMessageHandlers({
+  // Use message action events hook (markActionClicked/Failed/Rejected from host)
+  useMessageActionEvents({
     selectedTab,
+    messages,
     setMessages,
     currentConversationIdRef,
     backendConversationIdRef,
+    saveConversation: async (sessionId, folderPath, msgs, convId, session, skipTs, _uiHidden, backendId) => {
+      await saveConversation(sessionId, folderPath, msgs, convId, session, skipTs, undefined, backendId);
+    },
   });
-
   /**
    * Reset all session state
    */
@@ -627,7 +630,7 @@ export const useChatLLM = ({
               conversationId: convIdToSend,
               parentMessageId: effectiveParentMessageId,
               refFileIds: ref_file_ids,
-              abortSignal: abortController.signal,
+              abortController: abortController,
               // Pass the pre-generated fid so the provider stores the exact UUID we saved.
               // For edit flow: editMessageId is the fid to overwrite (same value as messageFid).
               // For chat flow: messageFid ensures the stored fid matches what Qwen server uses.
@@ -1138,83 +1141,80 @@ export const useChatLLM = ({
         return;
       }
 
-      setMessages((currentMessages) => {
-        let updatedMessages = currentMessages.map((m) =>
-          m.id === messageId ? { ...m, selectedOption: option } : m,
-        );
+      // P0-04A FIX: Extract side effects from updater
+      let parsedPayload: {
+        allAnswered?: boolean;
+        answers?: Record<string, any>;
+        questions?: any[];
+      } | null = null;
 
-        let parsedPayload: {
-          allAnswered?: boolean;
-          answers?: Record<string, any>;
-          questions?: any[];
-        } | null = null;
-
-        try {
-          const parsed = JSON.parse(option);
-          if (parsed.allAnswered === true && parsed.answers) {
-            parsedPayload = parsed;
-            updatedMessages = currentMessages.map((m) =>
-              m.id === messageId ? { ...m, selectedOption: option } : m,
-            );
-          }
-        } catch (e) {}
-
-        let convId = currentConversationIdRef.current;
-        if (!convId) {
-          convId = crypto.randomUUID?.() || Date.now().toString();
-          currentConversationIdRef.current = convId;
-          setCurrentConversationId(convId);
+      try {
+        const parsed = JSON.parse(option);
+        if (parsed.allAnswered === true && parsed.answers) {
+          parsedPayload = parsed;
         }
+      } catch (e) {}
 
-        const sessionId = selectedTab?.sessionId || -1;
-        const folderPath = selectedTab?.folderPath || null;
-        const effectiveOverridesForSelect =
-          promptLengthMode === 'none'
-            ? {
-                useSkillEnabled: false,
-              }
-            : conversationOverridesRef.current;
+      let convId = currentConversationIdRef.current;
+      if (!convId) {
+        convId = crypto.randomUUID?.() || Date.now().toString();
+        currentConversationIdRef.current = convId;
+        setCurrentConversationId(convId);
+      }
 
-        saveConversation(
-          sessionId,
-          folderPath,
-          updatedMessages,
-          convId,
-          selectedTab || undefined,
-          true,
-          undefined,
-          backendConversationIdRef.current,
-          undefined,
-          undefined,
-          undefined,
-          false,
-          effectiveOverridesForSelect,
-        );
+      // Pure updater: only compute new state
+      const updatedMessages = messages.map((m) =>
+        m.id === messageId ? { ...m, selectedOption: option } : m,
+      );
+      setMessages(updatedMessages);
 
-        if (parsedPayload && parsedPayload.answers) {
-          // Check again before triggering sendMessage
-          if (isProcessingRef.current) {
-            console.warn(`[Zen][handleSelectOption] Race condition detected - canceling auto-send`);
-            return updatedMessages;
-          }
-
-          setTimeout(() => {
-            // Final guard check inside timeout
-            if (isProcessingRef.current) {
-              console.warn(`[Zen][handleSelectOption] Timeout guard: still processing, canceling`);
-              return;
+      // Side effects run after setState
+      const sessionId = selectedTab?.sessionId || -1;
+      const folderPath = selectedTab?.folderPath || null;
+      const effectiveOverridesForSelect =
+        promptLengthMode === 'none'
+          ? {
+              useSkillEnabled: false,
             }
+          : conversationOverridesRef.current;
 
-            const promptText = formatQuestionAnswerPrompt(
-              parsedPayload.questions || [],
-              parsedPayload.answers || {},
-            );
-            sendMessage(promptText, undefined, undefined, undefined, true, undefined, true);
-          }, 100); // Increased from 10ms to 100ms for better stability
+      saveConversation(
+        sessionId,
+        folderPath,
+        updatedMessages,
+        convId,
+        selectedTab || undefined,
+        true,
+        undefined,
+        backendConversationIdRef.current,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        effectiveOverridesForSelect,
+      );
+
+      if (parsedPayload && parsedPayload.answers) {
+        // Guard check before triggering sendMessage
+        if (isProcessingRef.current) {
+          console.warn(`[Zen][handleSelectOption] Race condition detected - canceling auto-send`);
+          return;
         }
 
-        return updatedMessages;
-      });
+        setTimeout(() => {
+          // Final guard check inside timeout
+          if (isProcessingRef.current) {
+            console.warn(`[Zen][handleSelectOption] Timeout guard: still processing, canceling`);
+            return;
+          }
+
+          const promptText = formatQuestionAnswerPrompt(
+            parsedPayload.questions || [],
+            parsedPayload.answers || {},
+          );
+          sendMessage(promptText, undefined, undefined, undefined, true, undefined, true);
+        }, 100);
+      }
     },
     [selectedTab, sendMessage],
   );

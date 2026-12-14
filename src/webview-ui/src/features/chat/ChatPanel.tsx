@@ -139,31 +139,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   );
 };
 
-export default React.memo(ChatPanel, (prevProps, nextProps) => {
-  const sessionIdSame =
-    prevProps.currentChat?.sessionId === nextProps.currentChat?.sessionId;
-  const folderPathSame =
-    prevProps.currentChat?.folderPath === nextProps.currentChat?.folderPath;
-  const conversationIdSame =
-    (prevProps.currentChat as any)?.conversationId ===
-    (nextProps.currentChat as any)?.conversationId;
-  const initialDataSame =
-    prevProps.initialMessageData === nextProps.initialMessageData;
-  const onBackSame = prevProps.onBack === nextProps.onBack;
-  const onLoadConvSame =
-    prevProps.onLoadConversation === nextProps.onLoadConversation;
-  const onClearSame =
-    prevProps.onClearInitialData === nextProps.onClearInitialData;
-  const agentIdSame = prevProps.workflowAgentId === nextProps.workflowAgentId;
-
-  return (
-    sessionIdSame &&
-    folderPathSame &&
-    conversationIdSame &&
-    initialDataSame &&
-    onBackSame &&
-    onLoadConvSame &&
-    onClearSame &&
-    agentIdSame
-  );
-});
+// P0-03 FIX: Remove custom comparator — callback === checks always fail on parent rerender
+// Use default React.memo shallow comparison
+export default React.memo(ChatPanel);

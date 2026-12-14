@@ -11,11 +11,11 @@ import { useToolGroupState } from '../../../hooks/tools/useToolGroupState';
 
 // CONSTANTS
 import {
-  isToolClickable,
   TOOL_ACTION_TYPES,
   EXECUTION_STATUS,
   type TerminalStatus,
 } from '../../../constants/chat.constants';
+import { isToolClickable } from '../../../tools/tool-tag.registry';
 
 // TYPES
 import { ToolAction } from '../../../processing/parsers/response/response.parser';

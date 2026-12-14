@@ -1,4 +1,4 @@
-import { getAllToolTypes } from "../../constants/chat.constants";
+import { getAllToolTypes } from "../../tools/tool-tag.registry";
 
 export type DeepseekToolFormat = "xml" | "json";
 

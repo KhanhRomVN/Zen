@@ -14,12 +14,8 @@ import {
 } from '../../services/tool-result.service';
 import { useToolHostEvents } from './useToolHostEvents';
 import { extensionService, messageDispatcher } from '@/shared/platform/extension.service';
-import {
-  getToolTimeout,
-  TOOL_ACTION_TYPES,
-  EXECUTION_STATUS,
-  TERMINAL_STATUS,
-} from '../../constants/chat.constants';
+import { EXECUTION_STATUS, TOOL_ACTION_TYPES, TERMINAL_STATUS } from "../../constants/chat.constants";
+import { getToolTimeout } from "../../tools/tool-tag.registry";
 import { getExecutor } from '../../executors';
 import { ProviderConnectionStore } from '../../stores/provider_connection.store';
 import type { ExecutorContext, ExecutorOptions } from '../../types/executor.types';

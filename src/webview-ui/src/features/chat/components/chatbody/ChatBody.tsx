@@ -311,6 +311,7 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
     parsedMessages,
     isProcessing,
     isRestored,
+    conversationId: conversationId ?? null, // P0-06: Pass conversationId for reset tracking
   });
   const { autoScrollPaused, scrollToBottom } = useScrollBehavior(
     messagesEndRef,
@@ -959,28 +960,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
   );
 };
 
-// PERF: React.memo with custom comparator to prevent re-renders when parent
-// (ChatPanel) re-renders due to unrelated state changes (e.g., useBrowserSession polling).
-const ChatBody = React.memo(ChatBodyInternal, (prevProps, nextProps) => {
-  return (
-    prevProps.messages === nextProps.messages &&
-    prevProps.isProcessing === nextProps.isProcessing &&
-    prevProps.isContinuing === nextProps.isContinuing &&
-    prevProps.executionState === nextProps.executionState &&
-    prevProps.toolOutputs === nextProps.toolOutputs &&
-    prevProps.terminalStatus === nextProps.terminalStatus &&
-    prevProps.conversationId === nextProps.conversationId &&
-    prevProps.workflowAgentId === nextProps.workflowAgentId &&
-    prevProps.isRestored === nextProps.isRestored &&
-    prevProps.isSearchOpen === nextProps.isSearchOpen &&
-    prevProps.searchQuery === nextProps.searchQuery &&
-    prevProps.isLoadingConversation === nextProps.isLoadingConversation &&
-
-    prevProps.singleLineReviewActions === nextProps.singleLineReviewActions &&
-    prevProps.canRegenerate === nextProps.canRegenerate &&
-    // [FIX] Ensure dangerousCommands triggers re-render
-    prevProps.dangerousCommands === nextProps.dangerousCommands
-  );
-});
+// P0-03 FIX: Remove custom comparator — it omitted onEditRequest, onRegenerateRequest, onRevertConversation
+// Use default React.memo shallow comparison
+const ChatBody = React.memo(ChatBodyInternal);
 
 export default ChatBody;

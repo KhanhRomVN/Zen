@@ -1,5 +1,5 @@
-import { ToolAction } from "@/features/chat/processing/parsers/response/response.parser";
-import { Message, Question } from "@/features/chat/types/message.types";
+import type { ToolAction } from './response.types';
+import type { Message, Question } from './message.types';
 import { ToolOutputs } from "@/features/chat/types/tool_outputs.types";
 import { TOOL_ACTION_TYPES } from "@/features/chat/constants/chat.constants";
 

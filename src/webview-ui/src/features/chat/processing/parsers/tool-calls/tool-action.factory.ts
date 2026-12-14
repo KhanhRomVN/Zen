@@ -1,6 +1,6 @@
 import type { TagType } from '../../../types/tag.types';
 import { getToolParser } from '../../../tools';
-import type { ToolAction } from '../response/response.types';
+import type { ToolAction } from '../../../types/response.types';
 
 export const createToolAction = (
   toolName: string,

@@ -1,4 +1,4 @@
-import { TAG_REGISTRY } from "../../constants/chat.constants";
+import { TAG_REGISTRY } from "../../tools/tool-tag.registry";
 import type { ParsedResponse } from "../parsers/response/response.parser";
 
 const IDS_PATTERN = Object.keys(TAG_REGISTRY)

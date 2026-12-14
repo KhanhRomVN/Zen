@@ -241,13 +241,20 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
           setPendingSendEdit({ content: trimmed });
           setShowRevertModal_forEdit(true);
         } else {
-          // Không có revert nào → send ngay, không qua drawer
+          // P0-05 FIX: No revert needed → send with newContent if onEditRequest exists
           if (onEditRequest) {
             onEditRequest(message.id, trimmed, false);
-          } else if (onRegenerateRequest) {
-            onRegenerateRequest(message.id);
+            setIsEditing(false);
+          } else {
+            // P0-05 FIX: No onEditRequest → disable edit UI or show error
+            // Choice: show error (keeping Edit button enabled but non-functional would be confusing)
+            console.error('[UserMessageBox] Edit not supported: onEditRequest missing');
+            extensionService.postMessage({
+              command: 'showError',
+              message: 'Edit không được hỗ trợ trong chế độ này',
+            });
+            setIsEditing(false);
           }
-          setIsEditing(false);
         }
       }
     };

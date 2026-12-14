@@ -52,6 +52,8 @@ export const ConversationCache = {
       if (cacheKeys.length >= MAX_CACHE) {
         const evicted = cacheKeys.shift()!;
         delete cache[evicted];
+        // P0-10 FIX: Clean questionAnswersStore on LRU eviction
+        delete questionAnswersStore[evicted];
       }
       cacheKeys.push(conversationId);
     }
@@ -74,9 +76,13 @@ export const ConversationCache = {
     const idx = cacheKeys.indexOf(conversationId);
     if (idx !== -1) cacheKeys.splice(idx, 1);
     delete cache[conversationId];
+    // P0-10 FIX: Clean questionAnswersStore on explicit delete
+    delete questionAnswersStore[conversationId];
   },
   clear: () => {
     cacheKeys.length = 0;
     Object.keys(cache).forEach((k) => delete cache[k]);
+    // P0-10 FIX: Clean questionAnswersStore on clear
+    Object.keys(questionAnswersStore).forEach((k) => delete questionAnswersStore[k]);
   },
 };

@@ -1,10 +1,10 @@
-import { useCallback, useRef, useEffect } from "react";
+import React, { useRef, useCallback, useEffect, useState } from "react";
 import { Message } from "../../types/message.types";
 import { ChatSession } from "../../types/chat.types";
 import { extensionService } from "@/shared/platform/extension.service";
 import { saveConversation } from "../../services/conversation.service";
 
-interface UseMessageHandlersProps {
+interface UseChatComposerActionsProps {
   message: string;
   setMessage: (value: string) => void;
   uploadedFiles: any[];
@@ -29,6 +29,7 @@ interface UseMessageHandlersProps {
     uiHidden?: boolean,
   ) => Promise<void>;
   currentConversationId: string | null;
+  messages: Message[];
   currentChat: ChatSession | null;
   stopGeneration: () => void;
   setIsProcessing: (value: boolean) => void;
@@ -37,9 +38,10 @@ interface UseMessageHandlersProps {
 }
 
 /**
- * Hook to manage message sending and stopping handlers
+ * Hook điều phối composer send/stop callbacks trong Chat boundary.
+ * Không xử lý host-originated message action events.
  */
-export const useMessageHandlers = ({
+export const useChatComposerActions = ({
   message,
   setMessage,
   uploadedFiles,
@@ -56,12 +58,13 @@ export const useMessageHandlers = ({
   undoIndexRef,
   wrappedSendMessage,
   currentConversationId,
+  messages,
   currentChat,
   stopGeneration,
   setIsProcessing,
   setMessages,
   isStoppedRef,
-}: UseMessageHandlersProps) => {
+}: UseChatComposerActionsProps) => {
   const renderCountRef = useRef(0);
   const sendCountRef = useRef(0);
   const stopCountRef = useRef(0);
@@ -194,48 +197,51 @@ export const useMessageHandlers = ({
     const callStartTime = performance.now();
     stopCountRef.current += 1;
 
+    // P0-04B FINAL FIX: Compute new state outside updater from props.messages
     isStoppedRef.current = true;
     stopGeneration();
     setIsProcessing(false);
-    setMessages((prev: any) => {
-      const markStartTime = performance.now();
 
-      const lastAssistantIdx = [...prev].reduceRight(
-        (found, m, i) =>
-          found === -1 && m.role === "assistant" && !m.isCancelled ? i : found,
-        -1,
-      );
+    // Find last uncancelled assistant message in current messages
+    const lastAssistantIdx = [...messages].reduceRight(
+      (found, m, i) =>
+        found === -1 && m.role === "assistant" && !m.isCancelled ? i : found,
+      -1,
+    );
 
-      if (lastAssistantIdx === -1) {
-        return prev;
-      }
+    // If no assistant message to cancel, do nothing (don't save, don't update state)
+    if (lastAssistantIdx === -1) {
+      return;
+    }
 
-      const updated = [...prev];
-      updated[lastAssistantIdx] = {
-        ...updated[lastAssistantIdx],
-        isCancelled: true,
-      };
+    // Compute new state outside updater
+    const updatedMessages = [...messages];
+    updatedMessages[lastAssistantIdx] = {
+      ...updatedMessages[lastAssistantIdx],
+      isCancelled: true,
+    };
 
-      const sessionId = currentChat?.sessionId || -1;
-      const folderPath = currentChat?.folderPath || null;
-      saveConversation(
-        sessionId,
-        folderPath,
-        updated,
-        currentConversationId ?? undefined,
-        currentChat || undefined,
-        true,
-      );
+    // Set state with direct value (not callback)
+    setMessages(updatedMessages);
 
-      return updated;
-    });
+    // Save with same value (no updater, no ref)
+    const sessionId = currentChat?.sessionId || -1;
+    const folderPath = currentChat?.folderPath || null;
+    saveConversation(
+      sessionId,
+      folderPath,
+      updatedMessages,
+      currentConversationId ?? undefined,
+      currentChat || undefined,
+      true,
+    );
   }, [
+    messages,
     stopGeneration,
     setIsProcessing,
     setMessages,
     currentChat,
     currentConversationId,
-    isStoppedRef,
   ]);
 
   return {

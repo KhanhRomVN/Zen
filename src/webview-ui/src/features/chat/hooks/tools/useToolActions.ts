@@ -3,7 +3,8 @@ import { ToolAction } from "../../processing/parsers/response/response.parser";
 import { Message } from "../../types/message.types";
 import { getPermissionDecision } from "./useToolExecution";
 import { requiresManualApproval } from "../../utils/permission_utils.util";
-import { isToolClickable, TOOL_ACTION_TYPES } from "../../constants/chat.constants";
+import { TOOL_ACTION_TYPES } from "../../constants/chat.constants";
+import { isToolClickable } from "../../tools/tool-tag.registry";
 import { isQuestionFullyAnswered } from "../../utils/question_utils.util";
 import { extensionService } from "@/shared/platform/extension.service";
 
@@ -22,6 +23,7 @@ interface UseToolActionsProps {
   parsedMessages: any[];
   isProcessing?: boolean; // Prevents auto-triggering mid-stream
   isRestored?: boolean;
+  conversationId: string | null; // P0-06: Track conversation changes
 }
 
 export const useToolActions = ({
@@ -30,6 +32,7 @@ export const useToolActions = ({
   parsedMessages,
   isProcessing = false,
   isRestored = false,
+  conversationId, // P0-06: Add conversationId to track conversation changes
 }: UseToolActionsProps) => {
   const [clickedActions, setClickedActions] = useState<Set<string>>(new Set());
   const [failedActions, setFailedActions] = useState<Set<string>>(new Set());
@@ -37,6 +40,19 @@ export const useToolActions = ({
     new Set(),
   );
   const triggeredIdsRef = useRef<Set<string>>(new Set());
+  const prevConversationIdRef = useRef<string | null>(null);
+
+  // P0-06 FIX: Reset state when conversationId changes
+  useEffect(() => {
+    if (prevConversationIdRef.current !== null && prevConversationIdRef.current !== conversationId) {
+      setClickedActions(new Set());
+      setFailedActions(new Set());
+      setRejectedActions(new Set());
+      triggeredIdsRef.current = new Set();
+      loadHistoryPrevLengthRef.current = 0;
+    }
+    prevConversationIdRef.current = conversationId;
+  }, [conversationId]);
 
   // Sync ref with state to catch updates from anywhere
   useEffect(() => {

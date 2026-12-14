@@ -369,16 +369,20 @@ export const useChatSession = ({
   useConversationInsights(parsedMessages);
   const conversationFileStats = useFileStats(messages);
 
-  const memoizedMessages = useMemo(
-    () => messages,
-    [messages.length, messages[messages.length - 1]?.content?.length],
+  // P0-08 FIX: Use messages array itself as dependency, not .length heuristic
+  const memoizedMessages = useMemo(() => messages, [messages]);
+  // P0-08 FIX: Include providerId in dependencies
+  const memoizedCurrentModel = useMemo(
+    () => currentModel,
+    [currentModel?.id, currentModel?.name, currentModel?.providerId],
   );
-  const memoizedCurrentModel = useMemo(() => currentModel, [currentModel?.id, currentModel?.name]);
+  // P0-08 FIX: Include email and provider_id in dependencies
   const memoizedCurrentAccount = useMemo(
     () => currentAccount,
-    [currentAccount?.id, currentAccount?.name],
+    [currentAccount?.id, currentAccount?.email, currentAccount?.provider_id],
   );
-  const memoizedToolOutputs = useMemo(() => toolOutputs, [Object.keys(toolOutputs).length]);
+  // P0-08 FIX: Use toolOutputs object itself as dependency
+  const memoizedToolOutputs = useMemo(() => toolOutputs, [toolOutputs]);
 
   const memoizedHandleToolRequest = useCallback(
     (actions: any, msg: any, isAuto?: boolean, type?: any) => {

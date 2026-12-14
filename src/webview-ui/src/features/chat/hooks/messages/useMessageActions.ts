@@ -75,7 +75,9 @@ export function useMessageActions({
         return;
       }
 
-      // Fallback for providers without edit support: revert then resend
+      // P0-11: Fallback for providers without edit support: revert then resend
+      // Host revert is fire-and-forget (no ack event). Use 500ms delay as best-effort sequencing.
+      // TODO: Request host to add 'conversationReverted' event with conversationId so we can wait for it.
       if (onRevertConversation) {
         onRevertConversation(messageId, userMsg.timestamp);
       }
@@ -87,7 +89,7 @@ export function useMessageActions({
           undefined,
           shouldSkipLogic,
         );
-      }, 100);
+      }, 500);
     },
     [messages, onRevertConversation, onSendMessage],
   );
@@ -110,9 +112,10 @@ export function useMessageActions({
       const hasWrapper = /<user-message>/.test(rawTemplate);
       const shouldSkipLogic = !hasWrapper;
 
-      // If revert requested, do it first, then send after a short delay
+      // P0-11: If revert requested, do it first, then send after delay
       if (revert && onRevertConversation) {
         onRevertConversation(messageId, userMsg.timestamp);
+        // P0-11: Host revert is fire-and-forget. Use 500ms delay.
         setTimeout(() => {
           onSendMessage(
             newContent,
@@ -130,16 +133,16 @@ export function useMessageActions({
                 }
               : undefined,
           );
-        }, 100);
+        }, 500);
         return;
       }
-
-      // No revert: use Qwen edit flow if available, otherwise just send
+      // P0-11: No revert: use Qwen edit flow if available, otherwise just send
       if (userMsg.providerFid) {
         // Dù Qwen tự xóa phía server, UI local vẫn cần revert để tránh duplicate message
         if (onRevertConversation) {
           onRevertConversation(messageId, userMsg.timestamp);
         }
+        // P0-11: Host revert is fire-and-forget. Use 500ms delay.
         setTimeout(() => {
           onSendMessage(
             newContent,
@@ -155,14 +158,15 @@ export function useMessageActions({
               parent_message_id: userMsg.providerParentId,
             },
           );
-        }, 100);
+        }, 500);
         return;
       }
 
-      // Fallback: revert anyway (no edit support without providerFid)
+      // P0-11: Fallback: revert anyway (no edit support without providerFid)
       if (onRevertConversation) {
         onRevertConversation(messageId, userMsg.timestamp);
       }
+      // P0-11: Host revert is fire-and-forget. Use 500ms delay.
       setTimeout(() => {
         onSendMessage(
           newContent,
@@ -171,7 +175,7 @@ export function useMessageActions({
           undefined,
           shouldSkipLogic,
         );
-      }, 100);
+      }, 500);
     },
     [messages, onRevertConversation, onSendMessage],
   );
@@ -202,6 +206,7 @@ export function useMessageActions({
       }
 
       if (onSendMessage && prevUserMsg.rawRequest) {
+        // P0-11: Host revert is fire-and-forget (no ack event). Use 500ms delay.
         setTimeout(() => {
           let rawReq = prevUserMsg!.rawRequest || "";
 
@@ -228,7 +233,7 @@ export function useMessageActions({
             undefined,
             shouldSkipLogic,
           );
-        }, 100);
+        }, 500);
       }
     },
     [messages, onRevertConversation, onSendMessage],

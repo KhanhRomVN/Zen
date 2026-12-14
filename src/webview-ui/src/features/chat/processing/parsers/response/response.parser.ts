@@ -1,9 +1,9 @@
 import { parseAIResponseJson } from './formats/json-format.parser';
 import { parseAIResponseXml } from './formats/xml-format.parser';
 import { getToolLogic } from '../../../tools/tool-logic';
-import type { ParsedResponse, ToolAction } from './response.types';
+import type { ParsedResponse, ToolAction } from '../../../types/response.types';
 
-export type { ParsedResponse, ToolAction } from './response.types';
+export type { ParsedResponse, ToolAction } from '../../../types/response.types';
 
 const truncateAfterCreateAgent = (parsed: ParsedResponse): ParsedResponse => {
   const cutIdx = parsed.actions.findIndex((a) => a.type === 'create_agent');

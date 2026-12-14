@@ -52,15 +52,27 @@ export const useConversationCache = ({
 
   renderCountRef.current += 1;
 
-  const messagesSignature = useMemo(() => {
-    const startTime = performance.now();
-    if (messages.length === 0) return "empty";
-    const lastMessage = messages[messages.length - 1];
-    const signature = `${messages.length}-${lastMessage.id || "unknown"}-${
-      lastMessage.content?.length || 0
-    }`;
-    return signature;
+  // P0-09 FIX: Use revision counter instead of .length-based signature
+  const messagesRevisionRef = useRef(0);
+  const prevMessagesRef = useRef<Message[]>([]);
+
+  useEffect(() => {
+    // Increment revision when messages actually change (not just reference)
+    if (messages !== prevMessagesRef.current) {
+      const changed =
+        messages.length !== prevMessagesRef.current.length ||
+        messages.some((m, i) => {
+          const prev = prevMessagesRef.current[i];
+          return !prev || m.id !== prev.id || m.content !== prev.content || m.thinking !== prev.thinking;
+        });
+      if (changed) {
+        messagesRevisionRef.current += 1;
+      }
+      prevMessagesRef.current = messages;
+    }
   }, [messages]);
+
+  const messagesSignature = `rev-${messagesRevisionRef.current}`;
 
   const hasToolOutputs = useMemo(() => {
     const result = Object.keys(toolOutputs).length > 0;

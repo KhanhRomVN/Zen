@@ -1,18 +1,7 @@
-import type { ParsedResponse } from '../processing/parsers/response/response.parser';
+import type { ParsedResponse } from './response.types';
+import type { Question, QuestionAnswer, QuestionType } from './question.types';
 
-export type QuestionType = 'single' | 'multi' | 'text' | 'confirm';
-
-export interface Question {
-  id: string;
-  type: QuestionType;
-  label: string;
-  options?: string[];
-}
-
-export interface QuestionAnswer {
-  questionId: string;
-  value: string | string[] | boolean;
-}
+export type { Question, QuestionAnswer, QuestionType };
 
 /** Core message type representing a single chat turn. */
 export interface Message {

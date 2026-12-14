@@ -5,6 +5,7 @@
  * Extracted from constants.ts for better separation of concerns.
  */
 
+import type { ToolId, UiTagId } from '../tools/tool-ids';
 
 // ============= TAG TYPES =============
 
@@ -39,18 +40,17 @@ export interface TagDefinition {
 
 /**
  * Type-safe tool type union (only tools)
- * This type is computed from TAG_REGISTRY at runtime
+ * Derived from TOOL_IDS in tool-ids.ts
  */
-export type ToolType = string;
+export type ToolType = ToolId;
 
 /**
  * Type-safe UI tag type union (only ui tags)
- * This type is computed from TAG_REGISTRY at runtime
+ * Derived from UI_TAG_IDS in tool-ids.ts
  */
-export type UITagType = string;
+export type UITagType = UiTagId;
 
 /**
  * Type-safe unified tag type union (all tags)
- * This type is computed from TAG_REGISTRY at runtime
  */
-export type TagType = string;
+export type TagType = ToolType | UITagType;

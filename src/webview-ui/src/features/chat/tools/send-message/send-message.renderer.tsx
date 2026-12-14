@@ -1,7 +1,7 @@
 import React from "react";
 
 // CONSTANTS
-import { getToolLabel } from "@/features/chat/constants/chat.constants";
+import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 import { TOOL_REGISTRY } from "../tool.registry";
 
 // STORES

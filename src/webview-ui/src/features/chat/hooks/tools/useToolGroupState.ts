@@ -1,9 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { extensionService } from "@/shared/platform/extension.service";
-import {
-  shouldShowFileStats,
-  shouldValidateFuzzyMatch,
-} from "../../constants/chat.constants";
+import { shouldShowFileStats, shouldValidateFuzzyMatch } from "../../tools/tool-tag.registry";
 import type { ToolAction } from "../../processing/parsers/response/response.parser";
 import type { Message } from "../../types/message.types";
 import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";

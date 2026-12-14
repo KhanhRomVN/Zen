@@ -1,9 +1,21 @@
 import type { ToolOutput } from "./tool_outputs.types";
-import {
-  extensionService,
-  messageDispatcher,
-} from "@/shared/platform/extension.service";
 
+// Extension service port - methods executors actually use
+export interface ExtensionServicePort {
+  postMessage(message: any): void;
+  addMessageListener(handler: (event: MessageEvent) => void): void;
+  removeMessageListener(handler: (event: MessageEvent) => void): void;
+}
+
+// Message dispatcher port - methods executors actually use
+export interface MessageDispatcherPort {
+  register(
+    requestId: string,
+    handler: (msg: any) => boolean | void,
+    timeoutMs: number,
+    onTimeout: () => void
+  ): () => void;
+}
 
 // Executor context - shared state and dependencies
 export interface ExecutorContext {
@@ -12,8 +24,8 @@ export interface ExecutorContext {
   >;
   conversationIdRef?: React.MutableRefObject<string>;
   getToolTimeout: (actionType: string) => number;
-  extensionService: typeof extensionService;
-  messageDispatcher: typeof messageDispatcher;
+  extensionService: ExtensionServicePort;
+  messageDispatcher: MessageDispatcherPort;
   pendingToolResolvers?: Map<string, (result: string | null) => void>;
   commandStartTimes?: Map<string, number>;
   earlyCommandResults?: Map<string, any>;

@@ -1,5 +1,5 @@
-import type { ContentBlock } from "../../../types/renderer.types";
-import type { TagType } from "../../../types/tag.types";
+import type { ContentBlock } from './renderer.types';
+import type { TagType } from './tag.types';
 
 export interface ParsedResponse {
   followupQuestion: string | null;

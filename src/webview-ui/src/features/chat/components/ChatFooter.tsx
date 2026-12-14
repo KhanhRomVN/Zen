@@ -22,7 +22,7 @@ import { useBrowserSession } from "../hooks/llm/useBrowserSession";
 import { ProviderConnectionStore } from "../stores/provider_connection.store";
 import { useDraftManagement } from "../hooks/conversation/useDraftManagement";
 import { useExternalMessages } from "../hooks/events/useExternalMessages";
-import { useMessageHandlers } from "../hooks/handlers/useMessageHandlers";
+import { useChatComposerActions } from "../hooks/handlers/useChatComposerActions";
 import { useTextareaHandlers } from "../hooks/handlers/useTextareaHandlers";
 import { useChatAttachments } from "../hooks/workspace/useChatAttachments";
 import type { ChatSessionState } from "../hooks/llm/useChatSession";
@@ -299,7 +299,7 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
   const { showBrowserWarning, isLaunchingBrowser, launchBrowserSession } =
     useBrowserSession(session.currentModel, session.currentAccount, backendApiUrl);
 
-  const { handleSend, handleStopGeneration } = useMessageHandlers({
+  const { handleSend, handleStopGeneration } = useChatComposerActions({
     message,
     setMessage,
     uploadedFiles: att.uploadedFiles,
@@ -316,6 +316,7 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
     undoIndexRef,
     wrappedSendMessage: session.wrappedSendMessage,
     currentConversationId: session.currentConversationId,
+    messages: session.messages,
     currentChat,
     stopGeneration: session.stopGeneration,
     setIsProcessing: session.setIsProcessing,

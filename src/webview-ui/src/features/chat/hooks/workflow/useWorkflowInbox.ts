@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useWorkflowStore, type AgentActivity } from "../../stores/workflow.store";
-import { EXECUTION_STATUS, getToolLabel } from "../../constants/chat.constants";
+import { EXECUTION_STATUS } from "../../constants/chat.constants";
+import { getToolLabel } from "../../tools/tool-tag.registry";
 import { useContextUsage } from "../messages/useContextUsage";
 import type { Message } from "../../types/message.types";
 import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";

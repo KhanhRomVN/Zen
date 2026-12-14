@@ -1,6 +1,5 @@
 import { findClosingTagPosition } from '../syntax/closing-tag-finder';
-import { getAllToolTypes } from '../../../constants/chat.constants';
-
+import { getAllToolTypes } from "../../../tools/tool-tag.registry";
 export interface ThinkingExtractResult {
   remainingContent: string;
   thinkingBlocks: string[];

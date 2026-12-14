@@ -9,10 +9,10 @@ import { extensionService } from '@/shared/platform/extension.service';
 // CONSTANTS
 import {
   STREAM_BOX_HEIGHT,
-  getToolLabel,
-  TOOL_ACTION_TYPES,
-} from '@/features/chat/constants/chat.constants';
 
+  TOOL_ACTION_TYPES,
+} from "@/features/chat/constants/chat.constants";
+import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 // TYPES
 
 // UTILS

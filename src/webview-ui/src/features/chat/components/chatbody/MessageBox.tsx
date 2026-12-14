@@ -5,12 +5,12 @@
  * Thành phần trung tâm hiển thị một tin nhắn trong cuộc trò chuyện.
  * Phân nhánh render sang `UserMessageBox` hoặc `AIMessageBox` tùy thuộc vào role.
  * Được bao bọc bởi Error Boundary để ngăn chặn crash toàn cục khi có lỗi render.
- * Sử dụng React.memo với logic so sánh custom để tối ưu hiệu suất trong lúc streaming.
+ * Sử dụng React.memo với so sánh shallow mặc định để tối ưu hiệu suất.
  *
  * Main features:
  * - Routing giữa User và AI message boxes
  * - Error Boundary xử lý lỗi render cục bộ
- * - Performance optimization via selective prop comparison during streaming
+ * - Performance optimization via React.memo default shallow comparison
  * ------------------------------------------------------------------
  */
 
@@ -265,41 +265,9 @@ const MessageBoxComponent: React.FC<MessageBoxProps> = (props) => {
   return <AIMessageBox {...props} />;
 };
 
-// Memoize to prevent unnecessary re-renders
-const MessageBox = React.memo(MessageBoxComponent, (prevProps, nextProps) => {
-  const isStreaming =
-    prevProps.isGenerating === true && nextProps.isGenerating === true;
-
-  // During streaming, only check props that actually change per chunk
-  if (isStreaming) {
-    return (
-      prevProps.message.id === nextProps.message.id &&
-      prevProps.message.content === nextProps.message.content &&
-      prevProps.message.thinking === nextProps.message.thinking &&
-      prevProps.clickedActions === nextProps.clickedActions &&
-      prevProps.failedActions === nextProps.failedActions &&
-      prevProps.rejectedActions === nextProps.rejectedActions &&
-      prevProps.toolOutputs === nextProps.toolOutputs
-    );
-  }
-
-  // Full comparison when not streaming
-  const sameDangerousCommands =
-    prevProps.dangerousCommands === nextProps.dangerousCommands;
-
-  return (
-    prevProps.message.id === nextProps.message.id &&
-    prevProps.message.content === nextProps.message.content &&
-    prevProps.message.thinking === nextProps.message.thinking &&
-    prevProps.clickedActions === nextProps.clickedActions &&
-    prevProps.failedActions === nextProps.failedActions &&
-    prevProps.rejectedActions === nextProps.rejectedActions &&
-    prevProps.isGenerating === nextProps.isGenerating &&
-    prevProps.toolOutputs === nextProps.toolOutputs &&
-    prevProps.canRegenerate === nextProps.canRegenerate &&
-    sameDangerousCommands
-  );
-});
+// P0-03 FIX: Remove custom comparator — it omitted onEditRequest, singleLineReviewActions, conversationId
+// Use default React.memo shallow comparison
+const MessageBox = React.memo(MessageBoxComponent);
 
 // Wrap with error boundary
 const MessageBoxWithErrorBoundary: React.FC<MessageBoxProps> = (props) => (

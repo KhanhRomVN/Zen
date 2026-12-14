@@ -1,4 +1,4 @@
-import { TAG_REGISTRY } from "../constants/chat.constants";
+import { TAG_REGISTRY } from "../tools/tool-tag.registry";
 import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
 
 export const MANUAL_APPROVAL_TOOLS: ReadonlySet<string> = new Set([TOOL_REGISTRY.createAgent.id]);

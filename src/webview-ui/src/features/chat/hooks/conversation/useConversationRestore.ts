@@ -135,10 +135,12 @@ export const useConversationRestore = ({
     const handler = (event: MessageEvent) => {
       const data = event.data;
       if (data.command === "conversationResult") {
-        // Bỏ qua phản hồi do component khác yêu cầu (HistoryCard hover: "hist-card-*", copy: "copy-*")
+        // P0-07 FIX: Guard stale responses with loadRequestIdRef
         if (data.requestId !== loadRequestIdRef.current) {
           return;
         }
+        // Clear request ID once processed to prevent reuse
+        loadRequestIdRef.current = null;
         if (data.data?.messages) {
           const restoredMessages = data.data.messages.map(
             (msg: Message, i: number) => ({
@@ -291,50 +293,67 @@ export const useConversationRestore = ({
           setIsLoadingConversation(false);
           onBack(content);
         } else {
-          setMessages((prev) => {
-            const idx = targetId
-              ? prev.findIndex((m) => m.id === targetId)
-              : -1;
-            if (idx === -1) return prev;
-            const msg = prev[idx];
-            const match = msg.content.match(
-              /<user-message>\n([\s\S]*?)\n<\/user-message>/,
+          // P0-04D FIX: Extract side effects from updater
+          const currentMessages = messagesRef.current;
+          const idx = targetId
+            ? currentMessages.findIndex((m) => m.id === targetId)
+            : -1;
+          if (idx === -1) {
+            setIsLoadingConversation(false);
+            setIsProcessing(false);
+            return;
+          }
+
+          const msg = currentMessages[idx];
+          const match = msg.content.match(
+            /<user-message>\n([\s\S]*?)\n<\/user-message>/,
+          );
+          const content = match ? match[1] : msg.content;
+          const prevAssistant = [...currentMessages.slice(0, idx)]
+            .reverse()
+            .find((m) => m.role === "assistant");
+
+          revertParentMessageIdRef.current =
+            prevAssistant?.response_message_id || null;
+
+          const reverted = currentMessages.slice(0, idx);
+          setMessages(reverted);
+
+          // Side effects after setState
+          if (revertParentMessageIdRef.current) {
+            sessionStorage.setItem(
+              `zen-revert-parent:${currentConversationId}`,
+              revertParentMessageIdRef.current,
             );
-            const content = match ? match[1] : msg.content;
-            const prevAssistant = [...prev.slice(0, idx)]
-              .reverse()
-              .find((m) => m.role === "assistant");
-            revertParentMessageIdRef.current =
-              prevAssistant?.response_message_id || null;
-            if (revertParentMessageIdRef.current) {
-              sessionStorage.setItem(
-                `zen-revert-parent:${currentConversationId}`,
-                revertParentMessageIdRef.current,
-              );
-            } else {
-              sessionStorage.removeItem(
-                `zen-revert-parent:${currentConversationId}`,
-              );
-            }
-            setRevertInput({ value: content, nonce: Date.now() });
-            const reverted = prev.slice(0, idx);
-            const existing = ConversationCache.get(currentConversationId);
-            ConversationCache.set(currentConversationId, {
-              messages: reverted,
-              conversationId: currentConversationId,
-              backendConversationId: existing?.backendConversationId,
-              currentModel: existing?.currentModel,
-              currentAccount: existing?.currentAccount,
-            });
-            return reverted;
+          } else {
+            sessionStorage.removeItem(
+              `zen-revert-parent:${currentConversationId}`,
+            );
+          }
+
+          setRevertInput({ value: content, nonce: Date.now() });
+
+          const existing = ConversationCache.get(currentConversationId);
+          ConversationCache.set(currentConversationId, {
+            messages: reverted,
+            conversationId: currentConversationId,
+            backendConversationId: existing?.backendConversationId,
+            currentModel: existing?.currentModel,
+            currentAccount: existing?.currentAccount,
           });
+
           setIsLoadingConversation(false);
           setIsProcessing(false);
         }
       }
     };
-    extensionService.addMessageListener( handler);
-    return () => extensionService.removeMessageListener( handler);
+    extensionService.addMessageListener(handler);
+    return () => {
+      // P0-07 FIX: Always remove listener on cleanup
+      extensionService.removeMessageListener(handler);
+      // Clear any pending request ID to prevent stale updates
+      loadRequestIdRef.current = null;
+    };
   }, [currentConversationId]);
 
   const handleClearConfirmed = async () => {

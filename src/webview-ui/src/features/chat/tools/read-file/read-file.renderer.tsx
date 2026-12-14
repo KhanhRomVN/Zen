@@ -4,7 +4,7 @@ import React from "react";
 import { extensionService } from "@/shared/platform/extension.service";
 
 // CONSTANTS
-import { getToolLabel } from "@/features/chat/constants/chat.constants";
+import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 import { TOOL_REGISTRY } from "../tool.registry";
 
 // TYPES

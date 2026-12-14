@@ -40,7 +40,7 @@ export interface StreamConfig {
     name?: string;
     file_type?: string;
   }>;
-  abortSignal: AbortSignal;
+  abortController: AbortController;
   /** For Qwen: pre-generated fid for the user message (ensures UI and server use same UUID). */
   messageFid?: string;
   /** For Qwen edit/regenerate: action type ("edit"). */
@@ -61,6 +61,87 @@ export interface StreamCallbacks {
 export class StreamingService {
   static isMockActive(): boolean {
     return mockResponse.trim().length > 0;
+  }
+
+  // P0-02 FIX: Extract shared SSE data line processing
+  private static processSseDataLine(
+    dataStr: string,
+    assistantMessage: Message,
+    callbacks: StreamCallbacks,
+  ): string {
+    let backendConversationId = "";
+
+    if (dataStr === "[DONE]") return backendConversationId;
+
+    // Handle UUID conversation_id
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        dataStr,
+      )
+    ) {
+      return dataStr;
+    }
+
+    try {
+      const data = JSON.parse(dataStr);
+
+      // Handle stream error
+      if (data.error) {
+        const code = data.error_code ? `[${data.error_code}] ` : "";
+        const err = new Error(`${code}${data.error}`);
+        (err as any).isServerError = true;
+        throw err;
+      }
+
+      // Conversation ID
+      const recvConvId = data.meta?.conversation_id || data.conversation_id;
+      if (recvConvId) {
+        backendConversationId = recvConvId;
+        assistantMessage.conversationId = recvConvId;
+      }
+
+      // Metadata
+      const metaObj = data.meta || data.metadata;
+      if (metaObj) {
+        if (metaObj.providerId)
+          assistantMessage.providerId = metaObj.providerId;
+        if (metaObj.modelId) assistantMessage.modelId = metaObj.modelId;
+        if (metaObj.accountId) assistantMessage.accountId = metaObj.accountId;
+        if (metaObj.websiteUrl)
+          assistantMessage.websiteUrl = metaObj.websiteUrl;
+        if (metaObj.email) assistantMessage.email = metaObj.email;
+        if (metaObj.response_message_id)
+          assistantMessage.response_message_id = metaObj.response_message_id;
+
+        callbacks.onMetadata?.(metaObj);
+
+        if (metaObj.continuing !== undefined) {
+          callbacks.onContinuing?.(metaObj.continuing);
+        }
+      }
+
+      // Usage
+      if (data.usage) {
+        assistantMessage.usage = data.usage;
+        assistantMessage.token_usage = data.usage.total_tokens;
+        callbacks.onUsage?.(data.usage);
+      }
+
+      // Content
+      if (data.content) {
+        if (!assistantMessage.content) callbacks.onFirstContent?.();
+        assistantMessage.content += data.content;
+      }
+
+      if (data.thinking) {
+        assistantMessage.thinking =
+          (assistantMessage.thinking || "") + data.thinking;
+      }
+    } catch (e) {
+      if (e instanceof Error && (e as any).isServerError) throw e;
+    }
+
+    return backendConversationId;
   }
 
   static async streamChat(
@@ -107,7 +188,7 @@ export class StreamingService {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: config.abortSignal,
+          signal: config.abortController.signal,
         });
 
     if (!response.ok) {
@@ -142,15 +223,15 @@ export class StreamingService {
     let firstChunkReceived = false;
 
 
-    // First-chunk timeout
+    // First-chunk timeout — P0-01 FIX: call abort() on controller, not dispatchEvent
     const FIRST_CHUNK_TIMEOUT_MS = 305_000;
     const firstChunkTimer = setTimeout(() => {
       if (!firstChunkReceived) {
-        config.abortSignal.dispatchEvent(new Event("abort"));
+        config.abortController.abort();
       }
     }, FIRST_CHUNK_TIMEOUT_MS);
 
-
+    try {
     while (!done) {
       const { value, done: readerDone } = await reader.read();
       done = readerDone;
@@ -166,133 +247,45 @@ export class StreamingService {
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
 
+        // P0-02 FIX: Use shared processing function
         for (const line of lines) {
           if (line.startsWith("data: ")) {
             const dataStr = line.slice(6).trim();
-            if (dataStr === "[DONE]") continue;
-
-            // Handle UUID conversation_id
-            if (
-              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-                dataStr,
-              )
-            ) {
-              backendConversationId = dataStr;
-              continue;
-            }
-
-            try {
-              const data = JSON.parse(dataStr);
-
-
-              // Handle stream error
-              if (data.error) {
-                const code = data.error_code ? `[${data.error_code}] ` : "";
-                const err = new Error(`${code}${data.error}`);
-                (err as any).isServerError = true;
-                throw err;
-              }
-
-              // Conversation ID
-              const recvConvId =
-                data.meta?.conversation_id || data.conversation_id;
-              if (recvConvId) {
-                backendConversationId = recvConvId;
-                assistantMessage.conversationId = recvConvId;
-              }
-
-              // Metadata
-              const metaObj = data.meta || data.metadata;
-              if (metaObj) {
-                if (metaObj.providerId)
-                  assistantMessage.providerId = metaObj.providerId;
-                if (metaObj.modelId) assistantMessage.modelId = metaObj.modelId;
-                if (metaObj.accountId)
-                  assistantMessage.accountId = metaObj.accountId;
-                if (metaObj.websiteUrl)
-                  assistantMessage.websiteUrl = metaObj.websiteUrl;
-                if (metaObj.email) assistantMessage.email = metaObj.email;
-                if (metaObj.response_message_id)
-                  assistantMessage.response_message_id =
-                    metaObj.response_message_id;
-
-                callbacks.onMetadata?.(metaObj);
-
-                if (metaObj.continuing !== undefined) {
-                  callbacks.onContinuing?.(metaObj.continuing);
-                }
-              }
-
-              // Usage
-              if (data.usage) {
-                assistantMessage.usage = data.usage;
-                assistantMessage.token_usage = data.usage.total_tokens;
-                callbacks.onUsage?.(data.usage);
-              }
-
-              // Content
-              if (data.content) {
-                if (!assistantMessage.content) callbacks.onFirstContent?.();
-                assistantMessage.content += data.content;
-              }
-
-              if (data.thinking) {
-                assistantMessage.thinking =
-                  (assistantMessage.thinking || "") + data.thinking;
-              }
-            } catch (e) {
-              if (e instanceof Error && (e as any).isServerError) throw e;
-            }
+            const convId = StreamingService.processSseDataLine(
+              dataStr,
+              assistantMessage,
+              callbacks,
+            );
+            if (convId) backendConversationId = convId;
           }
         }
       }
     }
-
-    clearTimeout(firstChunkTimer);
-
-    // Send all accumulated content for parsing NOW
-    if (assistantMessage.content) {
-      callbacks.onContent?.(assistantMessage.content);
+    } finally {
+      // P0-01 FIX: cleanup timer in finally block
+      clearTimeout(firstChunkTimer);
     }
 
+    // P0-02 FIX: Flush decoder and process remaining buffer BEFORE onContent callback
+    const finalChunk = decoder.decode(undefined, { stream: false });
+    if (finalChunk) buffer += finalChunk;
 
-    // Process remaining buffer
     const remainingLines = buffer
       .split("\n")
       .filter((l) => l.trim().startsWith("data: "));
     for (const line of remainingLines) {
       const dataStr = line.slice(6).trim();
-      if (dataStr === "[DONE]") continue;
+      const convId = StreamingService.processSseDataLine(
+        dataStr,
+        assistantMessage,
+        callbacks,
+      );
+      if (convId) backendConversationId = convId;
+    }
 
-      try {
-        const data = JSON.parse(dataStr);
-        const metaObj = data.meta || data.metadata;
-
-        if (metaObj) {
-          if (metaObj.providerId)
-            assistantMessage.providerId = metaObj.providerId;
-          if (metaObj.modelId) assistantMessage.modelId = metaObj.modelId;
-          if (metaObj.accountId) assistantMessage.accountId = metaObj.accountId;
-          if (metaObj.websiteUrl)
-            assistantMessage.websiteUrl = metaObj.websiteUrl;
-          if (metaObj.email) assistantMessage.email = metaObj.email;
-          callbacks.onMetadata?.(metaObj);
-        }
-
-        if (data.usage) {
-          assistantMessage.usage = data.usage;
-          assistantMessage.token_usage = data.usage.total_tokens;
-        }
-
-        if (data.content) {
-          assistantMessage.content += data.content;
-        }
-
-        if (data.thinking) {
-          assistantMessage.thinking =
-            (assistantMessage.thinking || "") + data.thinking;
-        }
-      } catch (e) {}
+    // Send all accumulated content for parsing NOW (after buffer processed)
+    if (assistantMessage.content) {
+      callbacks.onContent?.(assistantMessage.content);
     }
 
     // Fallback token calculation

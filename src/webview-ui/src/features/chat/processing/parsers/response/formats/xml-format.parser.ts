@@ -1,5 +1,5 @@
 import { parseToolAction } from "../../../../utils/tool_parser.util";
-import { getAllToolTypes } from "../../../../constants/chat.constants";
+import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
 import { parseMarkdown } from "../../content/markdown.parser";
 import { parseQuestion } from "../../content/question.parser";
 import { parseThinking } from "../../content/thinking.parser";
@@ -7,7 +7,7 @@ import { parseConversationTitle } from "../../content/conversation-title.parser"
 import { findClosingTagPosition } from "../../syntax/closing-tag-finder";
 import { createToolAction } from "../../tool-calls/tool-action.factory";
 import type { ContentBlock } from "../../../../types/renderer.types";
-import type { ParsedResponse, ToolAction } from "../response.types";
+import type { ParsedResponse, ToolAction } from '../../../../types/response.types';
 
 const DEBUG_PARSER =
   typeof window !== "undefined" &&

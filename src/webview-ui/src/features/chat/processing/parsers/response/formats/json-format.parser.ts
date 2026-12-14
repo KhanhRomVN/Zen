@@ -1,8 +1,8 @@
-import { getAllToolTypes } from "../../../../constants/chat.constants";
+import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
 import { parseThinking } from "../../content/thinking.parser";
 import { createToolAction } from "../../tool-calls/tool-action.factory";
 import type { ContentBlock } from "../../../../types/renderer.types";
-import type { ParsedResponse, ToolAction } from "../response.types";
+import type { ParsedResponse, ToolAction } from '../../../../types/response.types';
 
 const paramsToXmlInner = (params: Record<string, any>): string => {
   return Object.entries(params)

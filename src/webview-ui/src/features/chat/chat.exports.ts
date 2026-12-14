@@ -1,4 +1,4 @@
-export type { FileMutationTool } from "./constants/chat.constants";
+export type { FileMutationToolName } from "./tools/tool-ids";
 export type {
   SystemPromptMode,
   PromptLengthMode,
