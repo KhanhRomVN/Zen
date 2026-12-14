@@ -223,21 +223,6 @@ export const BackendConnectionProvider = ({
     return () => clearInterval(interval);
   }, [apiUrl]);
 
-  // Listen for storage changes from extension host
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      const message = event.data;
-      if (
-        message.command === "storageSetResponse" ||
-        message.command === "storageGetResponse"
-      ) {
-        // API URL might have changed, but storage doesn't notify webview automatically unless we poll or extension sends message.
-        // In Zen, storage is handled via messages.
-      }
-    };
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
-  }, []);
 
   return (
     <BackendConnectionContext.Provider

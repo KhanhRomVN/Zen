@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Message } from "../../types/message";
-import { ChatSession } from "../../types/chat";
-import { ConversationCache } from "../../services/ConversationCache";
-import { deleteConversation } from "../../services/ConversationService";
-import { extensionService } from "@/services/ExtensionService";
+import { getFileMutationToolNames } from "../../tools/tool.registry";
+import { Message } from "../../types/message.types";
+import { ChatSession } from "../../types/chat.types";
+import { ConversationCache } from "../../services/conversation_cache.service";
+import { deleteConversation } from "../../services/conversation.service";
+import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseConversationRestoreProps {
   currentChat: ChatSession | null;
@@ -48,6 +49,7 @@ export const useConversationRestore = ({
     useState<boolean>(true);
   const [isRestored, setIsRestored] = useState<boolean>(false);
   const revertMessageIdRef = useRef<string | null>(null);
+  const loadRequestIdRef = useRef<string | null>(null);
 
   // Load conversation
   useEffect(() => {
@@ -112,7 +114,8 @@ export const useConversationRestore = ({
           return;
         }
 
-        const requestId = `conv-${Date.now()}`;
+        const requestId = `conv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        loadRequestIdRef.current = requestId;
         extensionService.postMessage({
           command: "getConversation",
           conversationId: convId,
@@ -133,10 +136,7 @@ export const useConversationRestore = ({
       const data = event.data;
       if (data.command === "conversationResult") {
         // Bỏ qua phản hồi do component khác yêu cầu (HistoryCard hover: "hist-card-*", copy: "copy-*")
-        if (
-          typeof data.requestId === "string" &&
-          !data.requestId.startsWith("conv-")
-        ) {
+        if (data.requestId !== loadRequestIdRef.current) {
           return;
         }
         if (data.data?.messages) {
@@ -254,9 +254,9 @@ export const useConversationRestore = ({
           isError: true,
         };
         setMessages((prev) => [...prev, errorMessage]);
-        const vscodeApi = (window as any).vscodeApi;
-        if (vscodeApi) {
-          vscodeApi.postMessage({
+        const hostApi = extensionService;
+        if (hostApi) {
+          hostApi.postMessage({
             command: "showError",
             message: `Lỗi commit/push: ${errorMsg.substring(0, 200)}${errorMsg.length > 200 ? "..." : ""}`,
           });
@@ -333,8 +333,8 @@ export const useConversationRestore = ({
         }
       }
     };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
+    extensionService.addMessageListener( handler);
+    return () => extensionService.removeMessageListener( handler);
   }, [currentConversationId]);
 
   const handleClearConfirmed = async () => {
@@ -367,6 +367,7 @@ export const useConversationRestore = ({
         conversationId: currentConversationId,
         messageId,
         timestamp,
+        fileMutationTools: getFileMutationToolNames(),
       });
     },
     [currentConversationId, messagesRef],

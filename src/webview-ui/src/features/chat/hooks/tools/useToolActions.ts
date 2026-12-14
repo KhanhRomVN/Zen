@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ToolAction } from "../../services/ResponseParser";
-import { Message } from "../../types/message";
+import { ToolAction } from "../../processing/parsers/response/response.parser";
+import { Message } from "../../types/message.types";
 import { getPermissionDecision } from "./useToolExecution";
-import { isToolClickable, TOOL_ACTION_TYPES } from "../../constants/constants";
-import { isQuestionFullyAnswered } from "../../utils/questionUtils";
+import { requiresManualApproval } from "../../utils/permission_utils.util";
+import { isToolClickable, TOOL_ACTION_TYPES } from "../../constants/chat.constants";
+import { isQuestionFullyAnswered } from "../../utils/question_utils.util";
+import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseToolActionsProps {
   onSendToolRequest?: (
@@ -132,8 +134,17 @@ export const useToolActions = ({
       }
     };
 
-    window.addEventListener("message", handleMessage);
-    return () => window.removeEventListener("message", handleMessage);
+    const disposers = [
+      "removeClickedAction",
+      "markActionClicked",
+      "markActionFailed",
+      "markActionRejected",
+    ].map((event) =>
+      extensionService.onEvent(event, (data) =>
+        handleMessage({ data } as MessageEvent),
+      ),
+    );
+    return () => disposers.forEach((dispose) => dispose());
   }, []);
 
   const handleToolClick = useCallback(
@@ -266,8 +277,9 @@ export const useToolActions = ({
     lastMessage.parsed.actions.forEach((action: ToolAction, idx: number) => {
       const actionId = `${lastMessage.id}-action-${idx}`;
 
-      // Skip display-only tools - they should not be auto-executed
-      if (action.type === "git_status" || action.type === "commit_message") {
+
+      // Tools that must wait for the user to click Accept/Reject
+      if (requiresManualApproval(action.type)) {
         return;
       }
 

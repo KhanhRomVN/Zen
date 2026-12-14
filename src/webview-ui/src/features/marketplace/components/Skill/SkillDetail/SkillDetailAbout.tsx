@@ -1,5 +1,5 @@
 import React from "react";
-import { MarkdownBlock } from "../../../../../components/MarkdownBlock/MarkdownBlock";
+import { MarkdownBlock } from "@/features/chat/chat.exports";
 
 interface SkillDetailAboutProps {
   content?: string;

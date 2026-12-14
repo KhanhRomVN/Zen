@@ -16,10 +16,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 
 // ── Services ──
-import { extensionService } from "@/services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
 
 // ── Types ──
-import { ConversationItem } from "../types";
+import { ConversationItem } from "../types/conversation_history.types";
 
 // ─── Hook ───────────────────────────────────────────────────────────────
 export const useConversationHistory = (isOpen: boolean) => {
@@ -38,6 +38,10 @@ export const useConversationHistory = (isOpen: boolean) => {
       .filter(
         (item) => {
           if (!item) return false;
+          // ASSUMED: chỉ ẩn conversation của sub-agent (workflowAgentId có giá trị và khác orchestrator)
+          if (item.workflowAgentId && item.workflowAgentId !== "orchestrator") return false;
+          // ASSUMED: ẩn conversation không có modelId (không có badge model ở HistoryCard)
+          if (!item.modelId) return false;
           const title = (item.title || "").toLowerCase();
           const preview = (item.preview || "").toLowerCase();
           return title.includes(normalizedQuery) || preview.includes(normalizedQuery);
@@ -96,30 +100,28 @@ export const useConversationHistory = (isOpen: boolean) => {
   }, [isOpen, loadHistory]);
 
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      const message = event.data;
-      if (message.command === "historyResult") {
+    const disposers = [
+      extensionService.onEvent("historyResult", (message) => {
         if (message.history) {
           setConversations(message.history);
         }
         setIsLoading(false);
-      } else if (
-        message.command === "deleteConversationResult" &&
-        message.success
-      ) {
-        setConversations((prev) =>
-          prev.filter((c) => c.id !== message.conversationId),
-        );
-      } else if (
-        message.command === "deleteAllConversationsResult" &&
-        message.success
-      ) {
-        setConversations([]);
-      }
-    };
+      }),
+      extensionService.onEvent("deleteConversationResult", (message) => {
+        if (message.success) {
+          setConversations((prev) =>
+            prev.filter((c) => c.id !== message.conversationId),
+          );
+        }
+      }),
+      extensionService.onEvent("deleteAllConversationsResult", (message) => {
+        if (message.success) {
+          setConversations([]);
+        }
+      }),
+    ];
 
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
+    return () => disposers.forEach((dispose) => dispose());
   }, []);
 
   return {

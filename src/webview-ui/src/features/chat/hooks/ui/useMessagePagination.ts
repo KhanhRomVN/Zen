@@ -8,7 +8,7 @@
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Message } from "../../types/message";
+import { Message } from "../../types/message.types";
 
 interface UseMessagePaginationProps {
   messages: Message[];

@@ -15,6 +15,9 @@
 // ─── Imports ────────────────────────────────────────────────────────────
 import React from "react";
 import { MessageSquare, Zap, Brain, Users } from "lucide-react";
+import { motion } from "motion/react";
+import { listItem, popIn } from "@/shared/motion/motion.presets";
+import { CountUp } from "@/shared/motion/CountUp";
 
 // ─── Interfaces ────────────────────────────────────────────────────────
 interface StatsGridProps {
@@ -80,9 +83,11 @@ const StatsGrid: React.FC<StatsGridProps> = ({
       }}
     >
       {cards.map((card, index) => (
-        <div
+        <motion.div
           key={index}
           className="dashboard-card"
+          {...listItem(index)}
+          whileHover={{ y: -2, transition: { duration: 0.15 } }}
           style={{
             backgroundColor: "var(--vscode-editor-background, #1e1e1e)",
             borderRadius: "8px",
@@ -95,7 +100,9 @@ const StatsGrid: React.FC<StatsGridProps> = ({
           }}
         >
           {/* Left: Icon Badge */}
-          <div
+          <motion.div
+            {...popIn(0.15 + index * 0.08)}
+            whileHover={{ rotate: 12, scale: 1.15 }}
             style={{
               flexShrink: 0,
               width: "32px",
@@ -112,7 +119,7 @@ const StatsGrid: React.FC<StatsGridProps> = ({
               card.icon as React.ReactElement<{ size?: number }>,
               { size: 16 },
             )}
-          </div>
+          </motion.div>
 
           {/* Right: Content (Label + Value) */}
           <div
@@ -161,7 +168,11 @@ const StatsGrid: React.FC<StatsGridProps> = ({
                 }}
                 title={card.value}
               >
-                {card.value}
+                {card.isLongText ? (
+                  card.value
+                ) : (
+                  <CountUp value={Number(card.value.replace(/\D/g, ""))} />
+                )}
               </span>
 
               {card.percent !== null && card.percent !== undefined && (
@@ -182,7 +193,7 @@ const StatsGrid: React.FC<StatsGridProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       ))}
     </div>
   );

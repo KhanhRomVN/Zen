@@ -21,13 +21,16 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 
 // ── UI ──
-import { Trash2, Copy, FolderOpen, Zap, Clock } from 'lucide-react';
+import { Trash2, Copy, FolderOpen, Zap, Users } from 'lucide-react';
 
 // ── Services ──
-import { extensionService } from '../../../services/ExtensionService';
+import { extensionService } from "@/shared/platform/extension.service";
+
+// ── Stores ──
+import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
 
 // ── Types ──
-import { ConversationItem } from '../types';
+import { ConversationItem } from '../types/conversation_history.types';
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface HistoryCardProps {
@@ -40,15 +43,7 @@ interface HistoryCardProps {
   selected?: boolean;
 }
 
-/** Vị trí con trỏ (viewport) mà tooltip bám theo. */
-interface TooltipPoint {
-  x: number;
-  y: number;
-}
-
 // ─── Constants ──────────────────────────────────────────────────────────
-const TOOLTIP_PREVIEW_CHARS = 600;
-const TOOLTIP_OFFSET = 14;
 const STYLE_ID = 'history-card-styles';
 
 const FAVICON_DOMAINS: Array<[string[], string]> = [
@@ -106,21 +101,7 @@ const CARD_CSS = `
 
 .hc-token { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; flex-shrink: 0; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); border: none; }
 
-.hc-tip { position: fixed; z-index: 2000; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: hidden; pointer-events: none; border-radius: 12px; background: var(--tertiary-bg, #2d2d30); border: 1px solid var(--border-color, #3e3e42); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
-.hc-tip-title { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--primary-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
-.hc-tip-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.hc-tip-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 5px; font-size: 10px; font-weight: 500; color: var(--secondary-text, #858585); background: color-mix(in srgb, var(--primary-text, #ccc) 7%, transparent); }
-.hc-tip-chip img { width: 10px; height: 10px; border-radius: 2px; }
-.hc-tip-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-.hc-tip-stat { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text, #ccc) 5%, transparent); }
-.hc-tip-stat b { font-size: 13px; font-weight: 700; color: var(--primary-text); }
-.hc-tip-stat span { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: var(--secondary-text, #858585); }
-.hc-tip-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--secondary-text, #858585); opacity: .8; }
-.hc-tip-preview { font-size: 12px; line-height: 1.5; color: var(--primary-text); white-space: pre-wrap; word-break: break-word; padding: 8px 10px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text, #ccc) 5%, transparent); display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
-.hc-tip-muted { font-size: 12px; color: var(--secondary-text, #858585); font-style: italic; }
-.hc-skel { height: 9px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--primary-text, #ccc) 6%, transparent), color-mix(in srgb, var(--primary-text, #ccc) 14%, transparent), color-mix(in srgb, var(--primary-text, #ccc) 6%, transparent)); background-size: 200% 100%; animation: hc-shimmer 1.2s linear infinite; }
-@keyframes hc-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.hc-tip-hint { font-size: 10px; color: var(--secondary-text, #858585); opacity: .75; }
+.hc-agents { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; flex-shrink: 0; color: var(--vscode-charts-purple, #a855f7); background: color-mix(in srgb, var(--vscode-charts-purple, #a855f7) 14%, transparent); }
 
 .hc-menu { position: fixed; z-index: 1000; min-width: 190px; padding: 4px; border-radius: 10px; background: var(--tertiary-bg, #2d2d30); border: 1px solid var(--border-color, #3e3e42); box-shadow: 0 8px 24px rgba(0,0,0,.28); }
 .hc-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; border: none; border-radius: 6px; background: transparent; color: var(--primary-text); font-size: 12px; text-align: left; cursor: pointer; }
@@ -201,32 +182,6 @@ const getFaviconUrlSync = (pid: string): string => {
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 };
 
-/**
- * Tính style cho tooltip theo vị trí con chuột: đặt lệch phải-dưới con trỏ,
- * tự lật lên trên / sang trái khi thiếu chỗ trong viewport.
- */
-const getTooltipStyle = (p: TooltipPoint): React.CSSProperties => {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const width = Math.min(340, vw - 16);
-  const left = Math.max(8, Math.min(p.x + TOOLTIP_OFFSET, vw - width - 8));
-  const spaceBelow = vh - p.y - TOOLTIP_OFFSET - 8;
-  const spaceAbove = p.y - TOOLTIP_OFFSET - 8;
-  const below = spaceBelow >= 200 || spaceBelow >= spaceAbove;
-  return below
-    ? {
-        left,
-        width,
-        top: p.y + TOOLTIP_OFFSET,
-        maxHeight: Math.min(320, spaceBelow),
-      }
-    : {
-        left,
-        width,
-        bottom: vh - p.y + TOOLTIP_OFFSET,
-        maxHeight: Math.min(320, spaceAbove),
-      };
-};
 
 // ─── Component ──────────────────────────────────────────────────────────
 const HistoryCard: React.FC<HistoryCardProps> = ({
@@ -245,7 +200,7 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     string | null
   >(null);
   const [shouldLoad, setShouldLoad] = React.useState(false);
-  const [tooltip, setTooltip] = React.useState<TooltipPoint | null>(null);
+
   const [failedFavicon, setFailedFavicon] = React.useState<string | null>(null);
 
   // ── Refs ──
@@ -262,11 +217,27 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     return '';
   }, [messages]);
 
-  // Tổng số msg (user + assistant không lỗi); trước khi tải dùng messageCount
+  const subUsageMap = useWorkflowStore((s) =>
+    item.workflowAgentId === 'orchestrator' ? s.agentUsage[item.id] : undefined,
+  );
+  // Tổng token/msg của mọi sub-agent thuộc hội thoại này, kể cả agent đã bị delete_agent
+  const subUsage = React.useMemo(() => {
+    let tokens = 0;
+    let msgs = 0;
+    Object.values(subUsageMap ?? {}).forEach((u) => {
+      tokens += u.tokens;
+      msgs += u.messages;
+    });
+    return { tokens, msgs };
+  }, [subUsageMap]);
+
+  // Tổng số msg (user + assistant không lỗi) + msg của sub-agent; trước khi tải dùng messageCount
   const totalMsgs = React.useMemo(() => {
-    if (!messages.length) return item.messageCount ?? 0;
-    return messages.filter((m: any) => m.role === 'user' || !m.isError).length;
-  }, [messages, item.messageCount]);
+    const own = !messages.length
+      ? (item.messageCount ?? 0)
+      : messages.filter((m: any) => m.role === 'user' || !m.isError).length;
+    return own + subUsage.msgs;
+  }, [messages, item.messageCount, subUsage.msgs]);
 
   const messagesModel = React.useMemo(() => {
     const m = messages.find(
@@ -285,8 +256,15 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     : null;
   const showFavicon = !!favicon && failedFavicon !== favicon;
 
-  const tokens = item.totalTokenUsage ?? 0;
+  const tokens = (item.totalTokenUsage ?? 0) + subUsage.tokens;
   const tone = getTokenTone(tokens);
+  const agentCount = useWorkflowStore((s) =>
+    item.workflowAgentId === 'orchestrator'
+      ? s.agents.filter(
+          (a) => a.id !== 'orchestrator' && a.conversationId === item.id,
+        ).length + 1
+      : 0,
+  );
 
   const timestamp = item.lastModified || item.timestamp || item.createdAt || 0;
   const timeText = formatTimeText(timestamp);
@@ -299,7 +277,6 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     setShouldLoad(true);
   }, [shouldLoad, isLoadingMessages, messages.length]);
 
-  const hideTooltip = React.useCallback(() => setTooltip(null), []);
 
   // ── Effects ──
   React.useLayoutEffect(() => {
@@ -327,37 +304,31 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
       requestId,
     });
 
-    const handler = (event: MessageEvent) => {
-      const data = event.data;
-      if (
-        data.command === 'conversationResult' &&
-        data.requestId === requestId
-      ) {
-        window.removeEventListener('message', handler);
-        if (data.data?.messages) {
-          setMessages(data.data.messages);
-          if ((window as any).ConversationCache) {
-            (window as any).ConversationCache.set(item.id, {
-              messages: data.data.messages,
-              conversationId: item.id,
-            });
-          }
-        } else {
-          setMessageFetchError('No messages found');
+    const dispose = extensionService.onEvent('conversationResult', (data) => {
+      if (data.requestId !== requestId) return;
+      dispose();
+      if (data.data?.messages) {
+        setMessages(data.data.messages);
+        if ((window as any).ConversationCache) {
+          (window as any).ConversationCache.set(item.id, {
+            messages: data.data.messages,
+            conversationId: item.id,
+          });
         }
-        setIsLoadingMessages(false);
+      } else {
+        setMessageFetchError('No messages found');
       }
-    };
+      setIsLoadingMessages(false);
+    });
 
-    window.addEventListener('message', handler);
     loadTimeoutRef.current = setTimeout(() => {
-      window.removeEventListener('message', handler);
+      dispose();
       setIsLoadingMessages(false);
     }, 5000);
 
     return () => {
       if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
-      window.removeEventListener('message', handler);
+      dispose();
     };
   }, [shouldLoad, item.id]);
 
@@ -368,16 +339,9 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     return () => document.removeEventListener('click', close);
   }, [menuVisible]);
 
-  // Ẩn tooltip khi cuộn danh sách
-  React.useEffect(() => {
-    if (!tooltip) return;
-    window.addEventListener('scroll', hideTooltip, true);
-    return () => window.removeEventListener('scroll', hideTooltip, true);
-  }, [!!tooltip, hideTooltip]);
 
   // ── Handlers ──
   const handleOpen = () => {
-    hideTooltip();
     triggerLoad();
     onClick();
   };
@@ -389,29 +353,23 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
       conversationId: item.id,
       requestId,
     });
-    const handler = (event: MessageEvent) => {
-      const data = event.data;
-      if (
-        data.command === 'conversationResult' &&
-        data.requestId === requestId
-      ) {
-        window.removeEventListener('message', handler);
-        if (data.data?.messages) {
-          const text = data.data.messages
-            .map((msg: any) => {
-              const content =
-                msg.role === 'user'
-                  ? parseUserContent(msg.content) || msg.content
-                  : msg.content;
-              return `[${String(msg.role).toUpperCase()}]\n${content}`;
-            })
-            .join('\n\n');
-          navigator.clipboard.writeText(text.trim());
-        }
+    const dispose = extensionService.onEvent('conversationResult', (data) => {
+      if (data.requestId !== requestId) return;
+      dispose();
+      if (data.data?.messages) {
+        const text = data.data.messages
+          .map((msg: any) => {
+            const content =
+              msg.role === 'user'
+                ? parseUserContent(msg.content) || msg.content
+                : msg.content;
+            return `[${String(msg.role).toUpperCase()}]\n${content}`;
+          })
+          .join('\n\n');
+        navigator.clipboard.writeText(text.trim());
       }
-    };
-    window.addEventListener('message', handler);
-    setTimeout(() => window.removeEventListener('message', handler), 5000);
+    });
+    setTimeout(dispose, 5000);
   };
 
   const handleOpenConversationFolder = () => {
@@ -458,24 +416,10 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
             handleOpen();
           }
         }}
-        onMouseEnter={(e) => {
-          triggerLoad();
-          setTooltip({ x: e.clientX, y: e.clientY });
-        }}
-        onMouseMove={(e) => setTooltip({ x: e.clientX, y: e.clientY })}
-        onMouseLeave={hideTooltip}
-        onFocus={(e) => {
-          triggerLoad();
-          // Chỉ hiện tooltip khi focus bằng bàn phím (không có tọa độ chuột)
-          if (e.currentTarget.matches(':focus-visible')) {
-            const r = e.currentTarget.getBoundingClientRect();
-            setTooltip({ x: r.left + 24, y: r.bottom - TOOLTIP_OFFSET });
-          }
-        }}
-        onBlur={hideTooltip}
+        onMouseEnter={triggerLoad}
+        onFocus={triggerLoad}
         onContextMenu={(e) => {
           e.preventDefault();
-          hideTooltip();
           triggerLoad();
           setMenuPosition({ x: e.clientX, y: e.clientY });
           setMenuVisible(true);
@@ -522,7 +466,6 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
                   aria-label='Delete conversation'
                   onClick={(e) => {
                     e.stopPropagation();
-                    hideTooltip();
                     onDelete(item.id, e);
                   }}
                 >
@@ -539,6 +482,12 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
               {totalMsgs} msg
             </span>
             <span className='hc-spacer' />
+            {agentCount > 0 && (
+              <span className='hc-agents' title={`${agentCount} agents`}>
+                <Users size={9} />
+                {agentCount} {agentCount === 1 ? 'agent' : 'agents'}
+              </span>
+            )}
             {tokens > 0 && (
               <span
                 className='hc-token'
@@ -553,66 +502,6 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
         </div>
       </div>
 
-      {/* Custom tooltip (bám theo chuột, không delay) */}
-      {tooltip &&
-        createPortal(
-          <div
-            className='hc-tip'
-            role='tooltip'
-            style={getTooltipStyle(tooltip)}
-          >
-            <div className='hc-tip-title'>{displayTitle}</div>
-
-            <div className='hc-tip-chips'>
-              {providerId && (
-                <span className='hc-tip-chip'>
-                  {showFavicon && <img src={favicon as string} alt='' />}
-                  {providerId}
-                </span>
-              )}
-              {modelId && <span className='hc-tip-chip'>{modelId}</span>}
-              {timestamp > 0 && (
-                <span className='hc-tip-chip'>
-                  <Clock size={10} />
-                  {new Date(timestamp).toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            <div className='hc-tip-stats'>
-              <div className='hc-tip-stat'>
-                <b>{totalMsgs}</b>
-                <span>msg</span>
-              </div>
-              <div className='hc-tip-stat'>
-                <b style={{ color: tokens > 0 ? tone : undefined }}>
-                  {formatTokens(tokens)}
-                </b>
-                <span>tok</span>
-              </div>
-            </div>
-
-            <div className='hc-tip-label'>Latest message</div>
-            {isLoadingMessages ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div className='hc-skel' style={{ width: '92%' }} />
-                <div className='hc-skel' style={{ width: '78%' }} />
-                <div className='hc-skel' style={{ width: '54%' }} />
-              </div>
-            ) : messageFetchError ? (
-              <div className='hc-tip-muted'>{messageFetchError}</div>
-            ) : userContent || item.preview ? (
-              <div className='hc-tip-preview'>
-                {(userContent || item.preview).slice(0, TOOLTIP_PREVIEW_CHARS)}
-              </div>
-            ) : (
-              <div className='hc-tip-muted'>No content</div>
-            )}
-
-            <div className='hc-tip-hint'>Click to open · Right-click for more</div>
-          </div>,
-          document.body,
-        )}
 
       {/* Context menu */}
       {menuVisible &&

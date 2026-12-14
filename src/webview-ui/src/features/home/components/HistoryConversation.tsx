@@ -1,3 +1,4 @@
+import { extensionService } from "@/shared/platform/extension.service";
 /**
  * ------------------------------------------------------------------
  * HistoryConversation
@@ -15,15 +16,17 @@
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ─
 import React from "react";
+import { motion } from "motion/react";
+import { slideInX } from "@/shared/motion/motion.presets";
 
 // ── UI ──
 import { Loader2 } from "lucide-react";
 
 // ── Components ──
-import HistoryCard from "../../history/components/HistoryCard";
+import { HistoryCard } from "@/features/history/history.exports";
 
 // ── Types ──
-import { ConversationItem } from "../../history/types";
+import type { ConversationItem } from "@/features/history/history.exports";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface HistoryConversationProps {
@@ -55,9 +58,9 @@ const HistoryConversation: React.FC<HistoryConversationProps> = ({
   // ── Handlers ──
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const vscodeApi = (window as any).vscodeApi;
-    if (vscodeApi) {
-      vscodeApi.postMessage({ command: "deleteConversation", conversationId: id });
+    const hostApi = extensionService;
+    if (hostApi) {
+      hostApi.postMessage({ command: "deleteConversation", conversationId: id });
     }
   };
 
@@ -109,10 +112,11 @@ const HistoryConversation: React.FC<HistoryConversationProps> = ({
           </div>
         ) : conversations.length > 0 ? (
           conversations
+            .filter((item) => !!item.modelId)
             .slice(0, 10)
-            .map((item) => (
+            .map((item, index) => (
+              <motion.div key={item.id} {...slideInX(index, 40)}>
               <HistoryCard
-                key={item.id}
                 item={item}
                 onClick={() =>
                   onLoadConversation?.(item.id, item.tabId, item.folderPath)
@@ -121,6 +125,7 @@ const HistoryConversation: React.FC<HistoryConversationProps> = ({
                 formatDate={formatDate}
                 providerFavicons={providerFavicons}
               />
+              </motion.div>
             ))
         ) : (
           <div

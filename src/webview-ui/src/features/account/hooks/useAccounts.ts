@@ -21,11 +21,12 @@ import { useState, useEffect, useCallback } from "react";
 import { useSettings } from "../../../context/SettingsContext";
 
 // ── Types ──
-import { FlatAccount, Pagination } from "../types";
+import { FlatAccount, Pagination } from "../types/account.types";
 
 // ── Utils ──
-import { extractAccessToken, isJwtExpired } from "../../../utils/jwt";
-import { compareAccountsByUsage } from "../../../utils/accountSort";
+import { extractAccessToken, isJwtExpired } from "../utils/jwt.util";
+import { compareAccountsByUsage } from "../utils/account_sort.util";
+import { getEffectiveUsage } from "../utils/timezone.util";
 
 /** Trạng thái tài khoản dùng cho status badges ở AccountPanel. */
 export type AccountStatus = "active" | "expired" | "error" | "inactive";
@@ -240,9 +241,13 @@ export const useAccounts = (isOpen: boolean) => {
             }),
           );
 
-          setAllAccounts(accountsWithDailyStats);
+          const normalizedAccounts = accountsWithDailyStats.map((acc: any) => ({
+            ...acc,
+            usage: getEffectiveUsage(acc),
+          }));
+          setAllAccounts(normalizedAccounts);
           if (emailFilter.length === 0 && statsPeriod === "day") {
-            writeCache(ACCOUNTS_CACHE_KEY, accountsWithDailyStats);
+            writeCache(ACCOUNTS_CACHE_KEY, normalizedAccounts);
           }
           setPagination({
             total: result.data.pagination?.total || 0,

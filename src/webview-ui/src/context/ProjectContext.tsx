@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { extensionService } from "../services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
 
 interface ProjectContextType {
   rootPath: string;
@@ -15,19 +15,17 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [treeView, setTreeView] = useState("");
 
   useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      const message = event.data;
-      if (message.command === "projectContextResult" && message.data) {
+    const dispose = extensionService.onEvent("projectContextResult", (message) => {
+      if (message.data) {
         setRootPath(message.data.rootPath || "");
         setHomedir(message.data.homedir || "");
         setTreeView(message.data.treeView || "");
       }
-    };
+    });
 
-    window.addEventListener("message", handleMessage);
     extensionService.postMessage({ command: "getProjectContext", requestId: "init" });
 
-    return () => window.removeEventListener("message", handleMessage);
+    return dispose;
   }, []);
 
   return (

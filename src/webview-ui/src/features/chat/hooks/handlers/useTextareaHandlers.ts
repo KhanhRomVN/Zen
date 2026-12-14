@@ -1,3 +1,4 @@
+import { extensionService } from "@/shared/platform/extension.service";
 import { useCallback, useRef, useEffect } from "react";
 
 interface UseTextareaHandlersProps {
@@ -93,9 +94,9 @@ export const useTextareaHandlers = ({
   );
 
   const handleOpenImage = useCallback((file: any) => {
-    const vscodeApi = (window as any).vscodeApi;
-    if (vscodeApi) {
-      vscodeApi.postMessage({
+    const hostApi = extensionService;
+    if (hostApi) {
+      hostApi.postMessage({
         command: "openTempImage",
         content: file.content,
         filename: file.name,

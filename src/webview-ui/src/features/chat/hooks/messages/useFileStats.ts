@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
-import { Message } from "../../types/message";
+import { Message } from "../../types/message.types";
+import { getAllToolLogic, useToolLogicVersion } from "../../tools/tool-logic";
 
 interface FileStats {
   totalFiles: number;
@@ -20,9 +21,14 @@ export const useFileStats = (messages: Message[]): FileStats => {
     Map<string, { additions: number; deletions: number }>
   >(new Map());
 
+  const logicVersion = useToolLogicVersion();
+  const lastLogicVersionRef = useRef(-1);
+
   const conversationFileStats = useMemo(() => {
     // PERF OPTIMIZATION: Incremental computation - only scan new messages
-    const canUseIncremental = messages.length >= lastFileStatsLengthRef.current;
+    const canUseIncremental =
+      messages.length >= lastFileStatsLengthRef.current &&
+      lastLogicVersionRef.current === logicVersion;
 
     let fileChanges: Map<string, { additions: number; deletions: number }>;
 
@@ -42,6 +48,7 @@ export const useFileStats = (messages: Message[]): FileStats => {
 
     // Cache map for next incremental update
     lastFileStatsLengthRef.current = messages.length;
+    lastLogicVersionRef.current = logicVersion;
     lastFileStatsMapRef.current = fileChanges;
 
     const totalFiles = fileChanges.size;
@@ -59,7 +66,7 @@ export const useFileStats = (messages: Message[]): FileStats => {
       totalAdditions,
       totalDeletions,
     };
-  }, [messages]);
+  }, [messages, logicVersion]);
 
   return conversationFileStats;
 };
@@ -73,48 +80,8 @@ function scanMessagesForFileChanges(
 ) {
   messagesToScan.forEach((msg) => {
     if (msg.role === "assistant" && msg.content) {
-      // Match write_to_file
-      const writeMatches = msg.content.matchAll(
-        /<write_to_file>\s*<file_path>([^<]+)<\/file_path>\s*<content>([\s\S]*?)<\/content>\s*<\/write_to_file>/g,
-      );
-
-      for (const match of writeMatches) {
-        const filePath = match[1];
-        const content = match[2];
-
-        if (filePath) {
-          if (!fileChanges.has(filePath)) {
-            fileChanges.set(filePath, { additions: 0, deletions: 0 });
-          }
-
-          const stats = fileChanges.get(filePath)!;
-          const lines = content.split("\n").length;
-          stats.additions += lines;
-        }
-      }
-
-      // Match str_replace
-      const replaceMatches = msg.content.matchAll(
-        /<str_replace>\s*<file_path>([^<]+)<\/file_path>\s*<old_str>([\s\S]*?)<\/old_str>\s*<new_str>([\s\S]*?)<\/new_str>\s*<\/str_replace>/g,
-      );
-
-      for (const match of replaceMatches) {
-        const filePath = match[1];
-        const oldStr = match[2];
-        const newStr = match[3];
-
-        if (filePath) {
-          if (!fileChanges.has(filePath)) {
-            fileChanges.set(filePath, { additions: 0, deletions: 0 });
-          }
-
-          const stats = fileChanges.get(filePath)!;
-          const oldLines = oldStr.split("\n").length;
-          const newLines = newStr.split("\n").length;
-
-          stats.deletions += oldLines;
-          stats.additions += newLines;
-        }
+      for (const logic of getAllToolLogic()) {
+        logic.scanXmlFileChanges?.(msg.content, fileChanges);
       }
     }
   });

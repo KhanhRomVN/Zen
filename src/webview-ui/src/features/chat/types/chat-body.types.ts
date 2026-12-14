@@ -17,12 +17,12 @@
 import React from "react";
 
 // ── Types & Constants ──
-import { Message } from "./message";
+import { Message } from "./message.types";
 import {
   EXECUTION_STATUS,
   TOOL_ACTION_TYPES,
   TERMINAL_STATUS,
-} from "../constants/constants";
+} from "../constants/chat.constants";
 
 // ─── Interfaces ────────────────────────────────────────────────────────
 export interface ChatBodyProps {
@@ -76,12 +76,7 @@ export interface ChatBodyProps {
   onAutoScrollPausedChange?: (paused: boolean) => void;
   scrollToBottomRef?: React.MutableRefObject<(() => void) | null>;
   isContinuing?: boolean;
-  onGitConfirm?: (items: any[]) => void;
-  onGitCancel?: () => void;
-  gitStatusItems?: any[];
-  gitStatusBranch?: string;
-  isGitProcessing?: boolean;
-  isGitStatusVisible?: boolean;
+
   onBackToHome?: (summary: string) => void;
   /** Loading state when restoring conversation from history */
   isLoadingConversation?: boolean;
@@ -104,6 +99,7 @@ export interface ExtendedChatBodyProps extends ChatBodyProps {
   activeTerminalIds?: Set<string>;
   attachedTerminalIds?: Set<string>;
   conversationId?: string;
+  workflowAgentId?: string | null;
   previousAssistantMessage?: Message;
   isRestored?: boolean;
   onContinue?: () => void;

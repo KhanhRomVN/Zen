@@ -1,3 +1,4 @@
+import { extensionService } from "@/shared/platform/extension.service";
 /**
  * ------------------------------------------------------------------
  * ChatFooter
@@ -13,11 +14,23 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
-import React from "react";
+import React, { useEffect, useMemo, useRef } from "react";
+import { useBackendConnection } from "@/context/BackendConnectionContext";
+
+// ── Hooks & Stores ──
+import { useBrowserSession } from "../hooks/llm/useBrowserSession";
+import { ProviderConnectionStore } from "../stores/provider_connection.store";
+import { useDraftManagement } from "../hooks/conversation/useDraftManagement";
+import { useExternalMessages } from "../hooks/events/useExternalMessages";
+import { useMessageHandlers } from "../hooks/handlers/useMessageHandlers";
+import { useTextareaHandlers } from "../hooks/handlers/useTextareaHandlers";
+import { useChatAttachments } from "../hooks/workspace/useChatAttachments";
+import type { ChatSessionState } from "../hooks/llm/useChatSession";
+import type { useUIState } from "../hooks/ui/useUIState";
+import type { ChatSession } from "../types/chat.types";
 
 // ── Components ──
-import MessageInput from "@/components/MessageInput";
-import FilesPreviews from "@/components/MessageInput/FilesPreviews";
+import { Composer, FilesPreviews } from "@/features/composer";
 
 // ─── Interfaces ────────────────────────────────────────────────────────
 interface ChatFooterProps {
@@ -53,10 +66,7 @@ interface ChatFooterProps {
   showBrowserWarning: boolean;
   isLaunchingBrowser: boolean;
   onLaunchBrowserSession: () => void;
-  onGitPullRequest?: () => void;
-  onRequestGitRepoPicker?: () => void;
-  gitLoading: boolean;
-  isGitStatusVisible?: boolean;
+
   removeAttachedItem: (id: string) => void;
   onOpenImage: (file: any) => void;
   removeFile: (id: string) => void;
@@ -66,20 +76,7 @@ interface ChatFooterProps {
   ) => void;
   handleFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   footerPaddingBottom: string;
-  gitStatus?: { items?: any[]; branch?: string } | null;
-  onOpenGitStatus?: () => void;
-  onModelSwitch?: (
-    newModel: any,
-    newAccount: any,
-    contextData: {
-      fileChanges: Array<{
-        path: string;
-        additions: number;
-        deletions: number;
-      }>;
-      userMessages: Array<{ content: string; responseNumber: number }>;
-    },
-  ) => void;
+
   onRevertConversation?: (messageId: string, timestamp: number) => void;
   autoScrollPaused?: boolean;
   scrollToBottom?: () => void;
@@ -91,7 +88,7 @@ interface ChatFooterProps {
 }
 
 // ─── Component ──────────────────────────────────────────────────────────
-const ChatFooter: React.FC<ChatFooterProps> = ({
+const ChatFooterView: React.FC<ChatFooterProps> = ({
   message,
   setMessage,
   isHistoryMode,
@@ -124,10 +121,7 @@ const ChatFooter: React.FC<ChatFooterProps> = ({
   showBrowserWarning,
   isLaunchingBrowser,
   onLaunchBrowserSession,
-  onGitPullRequest,
-  onRequestGitRepoPicker,
-  gitLoading,
-  isGitStatusVisible,
+
   removeAttachedItem,
   onOpenImage,
   removeFile,
@@ -135,9 +129,7 @@ const ChatFooter: React.FC<ChatFooterProps> = ({
   handleExternalFileInputChange,
   handleFileInputChange,
   footerPaddingBottom,
-  gitStatus,
-  onOpenGitStatus,
-  onModelSwitch,
+
   onRevertConversation,
   autoScrollPaused = false,
   scrollToBottom,
@@ -206,10 +198,10 @@ const ChatFooter: React.FC<ChatFooterProps> = ({
           onRemoveAttachedItem={removeAttachedItem}
           onOpenImage={onOpenImage}
           onAttachedItemClick={(item) => {
-            const vscodeApi = (window as any).vscodeApi;
-            if (!vscodeApi) return;
+            const hostApi = extensionService;
+            if (!hostApi) return;
             if (item.type === "file") {
-              vscodeApi.postMessage({
+              hostApi.postMessage({
                 command: "openFile",
                 path: item.path,
               });
@@ -221,7 +213,7 @@ const ChatFooter: React.FC<ChatFooterProps> = ({
         />
 
         <div style={{ position: "relative" }}>
-          <MessageInput
+          <Composer
             message={message}
             setMessage={setMessage}
             isHistoryMode={isHistoryMode}
@@ -254,15 +246,9 @@ const ChatFooter: React.FC<ChatFooterProps> = ({
             showBrowserWarning={showBrowserWarning}
             isLaunchingBrowser={isLaunchingBrowser}
             onLaunchBrowserSession={onLaunchBrowserSession}
-            onGitPullRequest={onGitPullRequest}
-            onRequestGitRepoPicker={onRequestGitRepoPicker}
-            isGitLoading={gitLoading}
-            isGitStatusVisible={isGitStatusVisible}
-            gitStatus={gitStatus || undefined}
-            onOpenGitStatus={onOpenGitStatus}
+
             onReviewClick={() => {}}
             onRevertConversation={onRevertConversation}
-            onModelSwitch={onModelSwitch}
             autoScrollPaused={autoScrollPaused}
             scrollToBottom={scrollToBottom}
             onSelectSkills={onSelectSkills}
@@ -277,4 +263,156 @@ const ChatFooter: React.FC<ChatFooterProps> = ({
 
 // 🚀 PERF: Wrap with React.memo to prevent re-renders when parent ChatPanel re-renders
 // TEMPORARY: Disable React.memo for debugging
+// ─── Container ──────────────────────────────────────────────────────────
+interface ChatFooterContainerProps {
+  session: ChatSessionState;
+
+  ui: ReturnType<typeof useUIState>;
+  currentChat: ChatSession | null;
+  hasInitialMessage: boolean;
+}
+
+const ChatFooter: React.FC<ChatFooterContainerProps> = ({
+  session,
+  ui,
+  currentChat,
+  hasInitialMessage,
+}) => {
+  const { apiUrl: backendApiUrl } = useBackendConnection();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const {
+    message,
+    setMessage,
+    clearDraft,
+    handleKeyDown: handleDraftKeyDown,
+    undoStackRef,
+    undoIndexRef,
+  } = useDraftManagement(session.currentConversationId, session.revertInput);
+
+  const att = useChatAttachments({
+    accountId: session.currentAccount?.id,
+    modelId: session.currentModel?.id,
+    folderPath: currentChat?.folderPath || null,
+  });
+
+  const { showBrowserWarning, isLaunchingBrowser, launchBrowserSession } =
+    useBrowserSession(session.currentModel, session.currentAccount, backendApiUrl);
+
+  const { handleSend, handleStopGeneration } = useMessageHandlers({
+    message,
+    setMessage,
+    uploadedFiles: att.uploadedFiles,
+    attachedItems: att.attachedItems,
+    invalidExternalFiles: att.invalidExternalFiles,
+    currentModelRef: session.currentModelRef,
+    currentAccountRef: session.currentAccountRef,
+    textareaRef,
+    clearDraft,
+    clearFiles: att.clearFiles,
+    clearAttachedItems: att.clearAttachedItems,
+    clearInvalidExternalFiles: att.clearInvalidExternalFiles,
+    undoStackRef,
+    undoIndexRef,
+    wrappedSendMessage: session.wrappedSendMessage,
+    currentConversationId: session.currentConversationId,
+    currentChat,
+    stopGeneration: session.stopGeneration,
+    setIsProcessing: session.setIsProcessing,
+    setMessages: session.setMessages,
+    isStoppedRef: session.isStoppedRef,
+  });
+
+  const { handleTextareaChange, handleKeyDown, handleOpenImage } =
+    useTextareaHandlers({ setMessage, handleDraftKeyDown });
+
+  useExternalMessages({
+    currentChat,
+    currentConversationId: session.currentConversationId,
+    messages: session.messages,
+    setMessages: session.setMessages,
+    setProjectContext: ui.setProjectContext,
+    addAttachedItem: att.addAttachedItem,
+  });
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+      textareaRef.current.style.height = `${Math.min(
+        textareaRef.current.scrollHeight,
+        240,
+      )}px`;
+    }
+  }, [message]);
+
+  const isHistoryMode = useMemo(() => {
+    return !!(currentChat as any)?.conversationId && !currentChat?.canAccept;
+  }, [currentChat]);
+
+  const footerPaddingBottom =
+    (showBrowserWarning && session.currentModel?.providerId === "zai-browser") ||
+    (ProviderConnectionStore.get(session.currentModel?.providerId) === "mcp" &&
+      !session.currentAccount?.id)
+      ? "20px"
+      : "8px";
+  const footerModel = session.currentModel;
+
+  return (
+    <ChatFooterView
+      message={message}
+      setMessage={setMessage}
+      isHistoryMode={isHistoryMode}
+      uploadedFiles={att.uploadedFiles}
+      attachedItems={att.attachedItems}
+      textareaRef={textareaRef}
+      handleTextareaChange={handleTextareaChange}
+      handleKeyDown={handleKeyDown}
+      handlePaste={att.handlePaste}
+      handleDragOver={att.handleDragOver}
+      handleDrop={att.handleDrop}
+      handleFileSelect={att.handleFileSelect}
+      fileInputRef={att.fileInputRef}
+      onOpenProjectStructure={() => ui.setShowProjectStructureDrawer(true)}
+      showChangesDropdown={ui.showChangesDropdown}
+      setShowChangesDropdown={ui.setShowChangesDropdown}
+      messages={session.messages}
+      handleSend={handleSend}
+      hasProjectContext={!!ui.projectContext}
+      onOpenProjectContext={() => ui.setShowProjectContextModal(true)}
+      folderPath={currentChat?.folderPath || null}
+      isConversationStarted={session.messages.length > 0 || hasInitialMessage}
+      currentModel={footerModel}
+      setCurrentModel={session.setCurrentModel}
+      currentAccount={session.currentAccount}
+      setCurrentAccount={session.setCurrentAccount}
+      isProcessing={
+        session.isProcessing || session.executionState.status === "running"
+      }
+      isStreaming={session.isStreaming}
+      onStopGeneration={handleStopGeneration}
+      showBrowserWarning={showBrowserWarning}
+      isLaunchingBrowser={isLaunchingBrowser}
+      onLaunchBrowserSession={launchBrowserSession}
+      removeAttachedItem={att.handleRemoveAttachedItem}
+      onOpenImage={handleOpenImage}
+      removeFile={att.removeFile}
+      externalFileInputRef={att.externalFileInputRef}
+      handleExternalFileInputChange={att.handleExternalFileInputChange}
+      handleFileInputChange={att.handleFileInputChange}
+      footerPaddingBottom={footerPaddingBottom}
+      onRevertConversation={session.handleRevertConversation}
+      autoScrollPaused={ui.autoScrollPaused}
+      scrollToBottom={session.scrollToBottomRef.current || undefined}
+      onSelectSkills={(items) => {
+        att.attachedItems
+          .filter((i: any) => i.type === "skill")
+          .forEach((i: any) => att.handleRemoveAttachedItem(i.id));
+        items.forEach((item) => att.addAttachedItemWithCache(item));
+      }}
+      conversationToolFormat={session.conversationToolFormat}
+      onConversationToolFormatToggle={session.handleToolFormatToggle}
+    />
+  );
+};
+
 export default ChatFooter;

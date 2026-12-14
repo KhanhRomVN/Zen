@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { extensionService } from "../../../../services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
 
 /**
  * Manages the draft message state for the chat footer, including:

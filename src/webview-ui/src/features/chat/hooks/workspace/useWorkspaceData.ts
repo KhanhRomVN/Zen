@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { WorkspaceItem } from "../../types/workspace";
+import { WorkspaceItem } from "../../types/workspace.types";
+import { extensionService } from "@/shared/platform/extension.service";
 
 export const useWorkspaceData = () => {
   const renderCountRef = useRef(0);
@@ -14,33 +15,24 @@ export const useWorkspaceData = () => {
 
   // Listen for workspace files/folders responses from extension
   useEffect(() => {
-    const handleWorkspaceResponse = (event: MessageEvent) => {
-      const data = event.data;
-
-      if (data.command === "workspaceFilesResponse") {
+    const disposers = [
+      extensionService.onHostEvent("workspaceFilesResponse", (data) => {
         if (data.files && !data.error) {
           filesUpdateCountRef.current += 1;
-          setAvailableFiles(data.files);
+          setAvailableFiles([...data.files]);
         }
-      } else if (data.command === "workspaceFoldersResponse") {
+      }),
+      extensionService.onHostEvent("workspaceFoldersResponse", (data) => {
         if (data.folders && !data.error) {
           foldersUpdateCountRef.current += 1;
-          setAvailableFolders(data.folders);
+          setAvailableFolders([...data.folders]);
         }
-      }
-    };
+      }),
+    ];
 
-    window.addEventListener("message", handleWorkspaceResponse);
+    extensionService.send("getWorkspaceFolders");
 
-    // Eagerly fetch workspace folders to ensure we have a fallback path
-    const vscodeApi = (window as any).vscodeApi;
-    if (vscodeApi) {
-      vscodeApi.postMessage({ command: "getWorkspaceFolders" });
-    }
-
-    return () => {
-      window.removeEventListener("message", handleWorkspaceResponse);
-    };
+    return () => disposers.forEach((dispose) => dispose());
   }, []);
 
   return {

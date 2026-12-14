@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { Message } from "../../types/message";
+import { Message } from "../../types/message.types";
 
 interface ContextUsage {
   prompt: number;

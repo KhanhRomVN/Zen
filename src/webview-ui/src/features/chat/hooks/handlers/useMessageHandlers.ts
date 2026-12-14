@@ -1,8 +1,8 @@
 import { useCallback, useRef, useEffect } from "react";
-import { Message } from "../../types/message";
-import { ChatSession } from "../../types/chat";
-import { extensionService } from "../../../../services/ExtensionService";
-import { saveConversation } from "../../services/ConversationService";
+import { Message } from "../../types/message.types";
+import { ChatSession } from "../../types/chat.types";
+import { extensionService } from "@/shared/platform/extension.service";
+import { saveConversation } from "../../services/conversation.service";
 
 interface UseMessageHandlersProps {
   message: string;
@@ -120,10 +120,10 @@ export const useMessageHandlers = ({
         console.error(`[Zen] handleSend | BLOCKED - has invalid files: ${currentInvalidFiles.length}`);
         console.error(`[Zen] handleSend | Invalid files:`, currentInvalidFiles);
         
-        const vscodeApi = (window as any).vscodeApi;
+        const hostApi = extensionService;
         const message = `Cannot send message due to invalid file(s):\n${currentInvalidFiles.map((f) => `• ${f.name}: ${f.reason}`).join("\n")}\n\nPlease remove these files and try again.`;
-        if (vscodeApi) {
-          vscodeApi.postMessage({
+        if (hostApi) {
+          hostApi.postMessage({
             command: "showError",
             message: message,
           });

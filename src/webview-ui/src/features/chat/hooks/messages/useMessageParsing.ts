@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
-import { Message } from "../../types/message";
-import { parseAIResponse } from "../../services/ResponseParser";
+import { Message } from "../../types/message.types";
+import { parseAIResponse } from "../../processing/parsers/response/response.parser";
 
 /**
  * Hook to parse messages with advanced caching for performance optimization

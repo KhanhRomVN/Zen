@@ -17,9 +17,10 @@
 // ─── Imports ───────────────────────────────────────────────────────────
 // ── React ──
 import React, { useMemo, useState } from "react";
+import { motion } from "motion/react";
 
 // ── Components ──
-import { formatTokens } from "../utils/format";
+import { formatTokens } from "../utils/account_usage_format.util";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface ModelEntry {
@@ -102,7 +103,7 @@ const ModelDistribution: React.FC<Props> = ({
       <style>{`
         .zen-dist-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 16px; min-height: 0; }
         .zen-dist-body[data-multi="true"] { justify-content: center; }
-        .zen-dist-donut { width: 112px; height: 112px; flex-shrink: 0; display: block; }
+        .zen-dist-donut { width: 96px; height: 96px; flex-shrink: 0; display: block; }
         .zen-dist-list {
           width: 100%; display: flex; flex-direction: column; gap: ${ROW_GAP}px; min-width: 0;
           max-height: ${MAX_VISIBLE * ROW_H + (MAX_VISIBLE - 1) * ROW_GAP}px;
@@ -115,7 +116,7 @@ const ModelDistribution: React.FC<Props> = ({
         .zen-dist-list::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground, rgba(128,128,128,0.6)); }
         @container zen-dist (min-width: 400px) {
           .zen-dist-body { flex-direction: row; gap: 20px; }
-          .zen-dist-donut { width: 128px; height: 128px; }
+          .zen-dist-donut { width: 110px; height: 110px; }
           .zen-dist-list { flex: 1; width: auto; }
         }
         .zen-dist-row { transition: background-color 0.15s ease, opacity 0.15s ease; }
@@ -203,7 +204,7 @@ const ModelDistribution: React.FC<Props> = ({
               {arcs.map((a) => {
                 const active = hovered === a.i;
                 return (
-                  <circle
+                  <motion.circle
                     key={a.i}
                     cx={cx}
                     cy={cx}
@@ -211,7 +212,9 @@ const ModelDistribution: React.FC<Props> = ({
                     fill="none"
                     stroke={a.color}
                     strokeWidth={active ? STROKE + 3 : STROKE}
-                    strokeDasharray={`${a.dash} ${CIRC - a.dash}`}
+                    initial={{ strokeDasharray: `0 ${CIRC}` }}
+                    animate={{ strokeDasharray: `${a.dash} ${CIRC - a.dash}` }}
+                    transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: a.i * 0.08 }}
                     strokeDashoffset={-a.offset}
                     strokeLinecap="butt"
                     opacity={hovered === null || active ? 1 : 0.4}
@@ -258,9 +261,12 @@ const ModelDistribution: React.FC<Props> = ({
               const favicon = providerFavicons[m.provider_id];
               const active = hovered === i;
               return (
-                <div
+                <motion.div
                   key={`${m.provider_id}:${m.model_id}`}
                   className="zen-dist-row"
+                  initial={{ x: 32 }}
+                  animate={{ x: 0 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 22, delay: 0.2 + i * 0.07 }}
                   title={`${m.model_id} · ${m.provider_id}\n${m.total_requests} requests · ${m.total_tokens.toLocaleString()} tokens`}
                   onMouseEnter={() => setHovered(i)}
                   style={{
@@ -351,9 +357,11 @@ const ModelDistribution: React.FC<Props> = ({
                           "var(--vscode-widget-border, rgba(128,128,128,0.15))",
                       }}
                     >
-                      <div
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.1 + i * 0.06 }}
                         style={{
-                          width: `${pct}%`,
                           height: "100%",
                           backgroundColor: color,
                           borderRadius: "2px",
@@ -371,7 +379,7 @@ const ModelDistribution: React.FC<Props> = ({
                       {m.total_requests} req · {formatTokens(m.total_tokens)}
                     </span>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>

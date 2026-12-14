@@ -6,6 +6,7 @@ const excludes = [
   path.join(targetDir, "types/css.d.ts"),
   path.join(targetDir, "types/window.d.ts"),
   path.join(targetDir, "types/storage.d.ts"),
+  path.join(targetDir, "types/txt.d.ts"),
 ].map((p) => path.normalize(p));
 
 function cleanDir(dir) {

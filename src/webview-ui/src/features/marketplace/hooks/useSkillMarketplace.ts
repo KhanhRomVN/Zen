@@ -28,7 +28,7 @@ import {
   installSkill,
   uninstallSkill,
   type InstalledSkill,
-} from "../services/skillInstall.service";
+} from "../services/skill_install.service";
 import type { SkillSummary, SkillDetail } from "../types/skill.types";
 
 const SEARCH_DEBOUNCE_MS = 400;

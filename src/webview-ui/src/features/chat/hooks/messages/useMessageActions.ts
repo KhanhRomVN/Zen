@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Message } from "../../types/message";
+import { Message } from "../../types/message.types";
 
 interface UseMessageActionsProps {
   messages: Message[];

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { X, Plus, FolderPlus, Search, Trash2 } from "lucide-react";
+import { Plus, FolderPlus, Search, Trash2 } from "lucide-react";
+import { Drawer } from "@/shared/components/ui/Drawer";
 import type { SkillSummary } from "../../types/skill.types";
 import { isReservedGroupName } from "../../hooks/useSkillWorkspaceState";
 import { IconPicker } from "../shared/IconPicker";
-import { DEFAULT_GROUP_ICON } from "../shared/iconLibrary";
+import { DEFAULT_GROUP_ICON } from "../shared/icon_library";
 import {
   GroupTree,
   GROUP_ACCENT_COLORS,
@@ -304,94 +305,14 @@ export function SkillGroupDrawer({
 
   const content = (
     <>
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed",
-          inset: 0,
-          backgroundColor: "rgba(0,0,0,0.55)",
-          zIndex: 10000,
-          animation: "skDrawerFadeIn 0.15s ease",
-        }}
-      />
-      <div
-        style={{
-          position: "fixed",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: "75%",
-          backgroundColor: "var(--tertiary-bg)",
-          borderTop: "1px solid var(--border-color)",
-          boxShadow: "0 -8px 32px rgba(0,0,0,0.25)",
-          zIndex: 10001,
-          display: "flex",
-          flexDirection: "column",
-          animation: "skDrawerSlideUp 0.22s ease",
-        }}
+      <Drawer
+        open
+        onClose={onClose}
+        title={skill ? "Install Skill" : "Manage Groups"}
+        description={skill ? skill.name : "Create and organize skill groups"}
+        height="75%"
+        zIndex={10000}
       >
-        <div
-          style={{
-            padding: "12px 16px",
-            borderBottom: "1px solid var(--border-color)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexShrink: 0,
-          }}
-        >
-          <div>
-            <div
-              style={{
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "var(--primary-text)",
-              }}
-            >
-              {skill ? "Install Skill" : "Manage Groups"}
-            </div>
-            <div
-              style={{
-                fontSize: "12px",
-                color: "var(--secondary-text)",
-                opacity: 0.7,
-                marginTop: "3px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                maxWidth: "240px",
-              }}
-            >
-              {skill ? skill.name : "Create and organize skill groups"}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              padding: "6px",
-              borderRadius: "4px",
-              border: "none",
-              background: "transparent",
-              color: "var(--secondary-text)",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              transition: "all 0.2s ease",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "rgba(244,67,54,0.15)";
-              e.currentTarget.style.color = "#f44336";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "transparent";
-              e.currentTarget.style.color = "var(--secondary-text)";
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
         <div
           style={{
             padding: "10px 16px",
@@ -702,7 +623,7 @@ export function SkillGroupDrawer({
             </button>
           </div>
         )}
-      </div>
+      </Drawer>
 
       {preview && <SkillPreviewTooltip {...preview} />}
 

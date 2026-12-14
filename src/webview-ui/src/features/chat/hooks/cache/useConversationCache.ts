@@ -1,6 +1,6 @@
 import { useEffect, useRef, useMemo, useState } from "react";
-import { Message } from "../../types/message";
-import { ConversationCache } from "../../services/ConversationCache";
+import { Message } from "../../types/message.types";
+import { ConversationCache } from "../../services/conversation_cache.service";
 
 interface UseConversationCacheProps {
   currentConversationId: string | null;

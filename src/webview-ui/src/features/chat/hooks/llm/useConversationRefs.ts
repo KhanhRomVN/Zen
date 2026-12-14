@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Message } from "../../types/message";
+import { Message } from "../../types/message.types";
 
 export const useConversationRefs = () => {
   const messagesRef = useRef<Message[]>([]);

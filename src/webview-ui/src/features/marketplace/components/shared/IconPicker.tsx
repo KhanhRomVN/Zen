@@ -4,7 +4,7 @@ import {
   GROUP_ICONS,
   GROUP_ICON_NAMES,
   getGroupIcon,
-} from "./iconLibrary";
+} from "./icon_library";
 
 interface IconPickerProps {
   value?: string;

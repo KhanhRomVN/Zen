@@ -1,4 +1,6 @@
 import React from "react";
+import { motion } from "motion/react";
+import { FADE_UP } from "@/shared/motion/motion.presets";
 import {
   Eye,
   Download,
@@ -8,13 +10,13 @@ import {
   ExternalLink,
 } from "lucide-react";
 import type { SkillSummary } from "../../../types/skill.types";
-import { formatNumber } from "../../../utils/formatNumber";
+import { formatNumber } from "../../../utils/format_number.util";
 import {
   Dropdown,
   DropdownTrigger,
   DropdownContent,
   DropdownItem,
-} from "../../../../../components/ui/Dropdown";
+} from "@/shared/components/ui/Dropdown";
 
 interface SkillCardProps {
   skill: SkillSummary;
@@ -28,10 +30,7 @@ interface SkillCardProps {
 
 /**
  * Thẻ hiển thị tóm tắt 1 skill: name, author, description (2 dòng),
- * views và installs. Button ở góc phải trên có 3 state:
- * - "Install"    : chưa cài, soft-style (bg vscode-foreground 12% + text vscode-foreground)
- * - "Installed"  : đã cài, solid (bg button + text trắng)
- * - "Uninstall"  : hover vào "Installed", soft-style error
+ * views và installs. Cài/gỡ skill qua context menu (chuột phải).
  */
 export function SkillCard({
   skill,
@@ -41,17 +40,6 @@ export function SkillCard({
   onUninstall,
 }: SkillCardProps) {
   const [hovered, setHovered] = React.useState(false);
-  const [btnHovered, setBtnHovered] = React.useState(false);
-
-  const handlePrimaryClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (installed) {
-      onUninstall(skill);
-    } else {
-      onInstallClick(skill);
-    }
-  };
-
   const handleOpenHomepage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (skill.sourceUrl) {
@@ -59,30 +47,8 @@ export function SkillCard({
     }
   };
 
-  const buttonStyle: React.CSSProperties = !installed
-    ? {
-        backgroundColor:
-          "color-mix(in srgb, var(--vscode-foreground) 12%, transparent)",
-        color: "var(--vscode-foreground)",
-      }
-    : btnHovered
-      ? {
-          backgroundColor:
-            "color-mix(in srgb, var(--vscode-errorForeground, #ef4444) 18%, transparent)",
-          color: "var(--vscode-errorForeground, #ef4444)",
-        }
-      : {
-          backgroundColor: "var(--vscode-button-background)",
-          color: "#fff",
-        };
-
-  const buttonLabel = installed
-    ? btnHovered
-      ? "Uninstall"
-      : "Installed"
-    : "Install";
-
   return (
+    <motion.div {...FADE_UP} style={{ height: "100%" }}>
     <Dropdown trigger="contextmenu" align="end" side="right">
       <DropdownTrigger asChild>
         <div
@@ -99,32 +65,6 @@ export function SkillCard({
             height: "100%",
           }}
         >
-          {/* Install / Installed / Uninstall — góc phải trên */}
-          <button
-            type="button"
-            onClick={handlePrimaryClick}
-            onMouseEnter={() => setBtnHovered(true)}
-            onMouseLeave={() => setBtnHovered(false)}
-            style={{
-              position: "absolute",
-              top: "10px",
-              right: "10px",
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "5px 14px",
-              borderRadius: "4px",
-              border: "none",
-              fontSize: "12px",
-              fontWeight: 500,
-              cursor: "pointer",
-              transition: "all 0.15s ease",
-              zIndex: 1,
-              ...buttonStyle,
-            }}
-          >
-            {buttonLabel}
-          </button>
-
           {/* Title */}
           <div
             style={{
@@ -134,7 +74,6 @@ export function SkillCard({
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              paddingRight: "72px",
               marginBottom: "4px",
             }}
           >
@@ -240,5 +179,6 @@ export function SkillCard({
         )}
       </DropdownContent>
     </Dropdown>
+    </motion.div>
   );
 }

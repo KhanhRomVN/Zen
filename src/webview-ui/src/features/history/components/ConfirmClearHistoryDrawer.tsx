@@ -9,6 +9,7 @@
 // ─── Imports ────────────────────────────────────────────────────────────
 import React from "react";
 import { Trash2 } from "lucide-react";
+import { Drawer } from "@/shared/components/ui/Drawer";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface ConfirmClearHistoryDrawerProps {
@@ -25,50 +26,14 @@ const ConfirmClearHistoryDrawer: React.FC<ConfirmClearHistoryDrawerProps> = ({
   onConfirm,
   totalCount,
 }) => {
-  if (!open) return null;
-
   return (
     <>
-      {/* Backdrop */}
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          zIndex: 200,
-          animation: "cchFadeIn 0.15s ease",
-        }}
-        onClick={() => onOpenChange(false)}
-      />
-
-      {/* Bottom Sheet */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          backgroundColor: "var(--tertiary-bg)",
-          borderTop: "1px solid var(--border-color)",
-          borderTopLeftRadius: "16px",
-          borderTopRightRadius: "16px",
-          boxShadow: "0 -8px 32px rgba(0,0,0,0.25)",
-          zIndex: 201,
-          animation: "cchSlideUp 0.22s ease",
-        }}
+      <Drawer
+        open={open}
+        onClose={() => onOpenChange(false)}
+        height="auto"
+        showHandle
       >
-        {/* Drag handle */}
-        <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 6px" }}>
-          <div
-            style={{
-              width: "32px",
-              height: "3px",
-              borderRadius: "2px",
-              backgroundColor: "var(--border-color)",
-            }}
-          />
-        </div>
-
         {/* Content */}
         <div
           style={{
@@ -178,7 +143,7 @@ const ConfirmClearHistoryDrawer: React.FC<ConfirmClearHistoryDrawerProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </Drawer>
 
       <style>{`
         @keyframes cchSlideUp {

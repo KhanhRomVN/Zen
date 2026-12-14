@@ -23,7 +23,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 import { useState, useEffect, useRef } from "react";
-import { extensionService } from "../../../services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 export type StatsPeriod = "day" | "week" | "month" | "year" | "all";

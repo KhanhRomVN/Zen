@@ -12,7 +12,9 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from "react";
-import OnlineBadge from "../../../components/OnlineUserBadge/OnlineUserBadge";
+import { AnimatePresence, motion } from "motion/react";
+import { SPRING_SOFT } from "@/shared/motion/motion.presets";
+
 
 // ─── Constants ──────────────────────────────────────────────────────────
 const SLOGANS = [
@@ -46,7 +48,7 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
   // ── Render ──
   return (
     <div className="zen-home-header-inner" style={{ position: "relative" }}>
-      <OnlineBadge style={{ position: "absolute", top: -16, right: 0 }} />
+
       <style>{`
         .zen-home-header-inner { 
           display: flex; 
@@ -58,7 +60,12 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
       `}</style>
 
       {/* Logo & Title Row */}
-      <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.4, rotate: -25, y: 20 }}
+        animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
+        transition={SPRING_SOFT}
+        style={{ display: "flex", alignItems: "center", gap: "14px" }}
+      >
         <div
           style={{
             width: "42px",
@@ -89,7 +96,7 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
         >
           Zen
         </h1>
-      </div>
+      </motion.div>
 
       {/* Slogan Row */}
       <div
@@ -101,18 +108,23 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
           overflow: "hidden",
         }}
       >
-        <div
-          key={sloganIndex}
-          style={{
-            fontSize: "14px",
-            color: "var(--vscode-descriptionForeground, #888)",
-            fontWeight: 500,
-            animation: "slideUp 0.4s ease-out",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {SLOGANS[sloganIndex]}
-        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={sloganIndex}
+            initial={{ opacity: 0, y: 18, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -18, filter: "blur(4px)" }}
+            transition={{ duration: 0.3 }}
+            style={{
+              fontSize: "14px",
+              color: "var(--vscode-descriptionForeground, #888)",
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {SLOGANS[sloganIndex]}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

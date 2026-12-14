@@ -4,7 +4,7 @@ import {
   saveSkillWorkspaceState,
   DEFAULT_SKILL_WORKSPACE_STATE,
   type SkillWorkspaceState,
-} from "../services/skillWorkspaceState.service";
+} from "../services/skill_workspace_state.service";
 
 /** Tên group mặc định cho skill không thuộc group nào. */
 export const DEFAULT_GROUP_NAME = "Others";

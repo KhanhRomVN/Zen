@@ -1,15 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { extensionService } from "../services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
 import type {
   SystemPromptMode,
   PromptLengthMode,
-} from "@/features/chat/prompts";
+} from "@/features/chat/prompts/code";
 
 interface SettingsContextType {
   aiLanguage: string;
   setAiLanguage: (lang: string) => void;
-  commitMessageLanguage: string;
-  setCommitMessageLanguage: (lang: string) => void;
+
   apiUrl: string;
   setApiUrl: (url: string) => void;
   liveWritePreview: boolean;
@@ -27,18 +26,12 @@ interface SettingsContextType {
   /** Tự động tạo checkpoint trước khi write/replace/delete file */
   checkpointEnabled: boolean;
   setCheckpointEnabled: (value: boolean) => void;
-  /** Lấy diagnostics (lỗi/cảnh báo) từ language server sau khi sửa file */
-  diagnosticEnabled: boolean;
-  setDiagnosticEnabled: (value: boolean) => void;
-  /** Hiển thị ResponseMetadataBar (token usage) dưới mỗi response */
+  /** Hiển thị MessageBar (token usage) dưới mỗi response */
   showMetadataBar: boolean;
   setShowMetadataBar: (value: boolean) => void;
   /** Đính kèm danh sách SKILL (tên + mô tả) vào system-prompt */
   useSkillEnabled: boolean;
   setUseSkillEnabled: (value: boolean) => void;
-  /** Bật/tắt tính năng Memory (đọc/ghi memory.md dự án) */
-  memoryEnabled: boolean;
-  setMemoryEnabled: (value: boolean) => void;
 
 }
 
@@ -56,14 +49,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (e) {}
     return "English";
   });
-  const [commitMessageLanguage, setCommitMessageLanguageState] =
-    useState<string>(() => {
-      try {
-        const saved = localStorage.getItem("zen_commit_message_language");
-        if (saved) return saved;
-      } catch (e) {}
-      return "en";
-    });
+
   const [apiUrl, setApiUrlState] = useState("http://localhost:8888");
   const [liveWritePreview, setLiveWritePreviewState] = useState<boolean>(true);
   const [systemPromptModeState, setSystemPromptModeState] =
@@ -132,17 +118,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
   const [checkpointEnabled, setCheckpointEnabledState] = useState<boolean>(() =>
     loadBool("zen_checkpoint_enabled", true),
   );
-  const [diagnosticEnabled, setDiagnosticEnabledState] = useState<boolean>(() =>
-    loadBool(workspaceKey("zen_diagnostic_enabled"), false),
-  );
   const [showMetadataBar, setShowMetadataBarState] = useState<boolean>(() =>
     loadBool("zen_show_metadata_bar", true),
   );
   const [useSkillEnabled, setUseSkillEnabledState] = useState<boolean>(() =>
     loadBool(workspaceKey("zen_use_skill_enabled"), true),
-  );
-  const [memoryEnabled, setMemoryEnabledState] = useState<boolean>(() =>
-    loadBool("zen_memory_enabled", true),
   );
 
 
@@ -158,15 +138,14 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   }, []);
 
-  // Đồng bộ cờ checkpoint/diagnostic sang extension host (FeatureSettingsService)
+  // Đồng bộ cờ checkpoint sang extension host (FeatureSettingsService)
   // vì các Manager/Service đó chạy độc lập, không đọc được localStorage của webview.
   useEffect(() => {
     extensionService.postMessage({
       command: "syncFeatureSettings",
       checkpointEnabled,
-      diagnosticEnabled,
     });
-  }, [checkpointEnabled, diagnosticEnabled]);
+  }, [checkpointEnabled]);
 
   // Khi apiUrl đổi → fetch config từ backend để đồng bộ (backend là nguồn chân lý).
   useEffect(() => {
@@ -202,14 +181,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     storage.set("zen_ai_language", lang);
   };
 
-  const setCommitMessageLanguage = (lang: string) => {
-    setCommitMessageLanguageState(lang);
-    try {
-      localStorage.setItem("zen_commit_message_language", lang);
-    } catch (e) {}
-    const storage = extensionService.getStorage();
-    storage.set("zen_commit_message_language", lang);
-  };
 
   const setApiUrl = (url: string) => {
     setApiUrlState(url);
@@ -302,11 +273,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     persistBool("zen_checkpoint_enabled", value);
   };
 
-  const setDiagnosticEnabled = (value: boolean) => {
-    setDiagnosticEnabledState(value);
-    persistBool(workspaceKey("zen_diagnostic_enabled"), value);
-  };
-
   const setShowMetadataBar = (value: boolean) => {
     setShowMetadataBarState(value);
     persistBool("zen_show_metadata_bar", value);
@@ -317,10 +283,6 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
     persistBool(workspaceKey("zen_use_skill_enabled"), value);
   };
 
-  const setMemoryEnabled = (value: boolean) => {
-    setMemoryEnabledState(value);
-    persistBool("zen_memory_enabled", value);
-  };
 
 
 
@@ -329,8 +291,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         aiLanguage,
         setAiLanguage,
-        commitMessageLanguage,
-        setCommitMessageLanguage,
+
         apiUrl,
         setApiUrl,
         liveWritePreview,
@@ -345,14 +306,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
         setChromiumProfileSubpath,
         checkpointEnabled,
         setCheckpointEnabled,
-        diagnosticEnabled,
-        setDiagnosticEnabled,
         showMetadataBar,
         setShowMetadataBar,
         useSkillEnabled,
         setUseSkillEnabled,
-        memoryEnabled,
-        setMemoryEnabled,
       }}
     >
       {children}

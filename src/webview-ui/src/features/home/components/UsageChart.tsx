@@ -23,8 +23,9 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 import React, { useMemo, useRef, useState, useEffect } from "react";
+import { motion } from "motion/react";
 import { StatsPeriod } from "../hooks/useStatsPeriod";
-import { formatTokens } from "../utils/format";
+import { formatTokens } from "../utils/account_usage_format.util";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface UsageEntry {
@@ -49,10 +50,10 @@ const CHART_W = 600;
 const Y_TICKS = 4;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const METRIC_META: Record<Metric, { label: string; color: string }> = {
-  requests: { label: "Requests", color: "var(--vscode-textLink-foreground, #3b82f6)" },
+  requests: { label: "Requests", color: "var(--vscode-charts-blue, #3b82f6)" },
   tokens: {
     label: "Tokens",
-    color: "var(--vscode-gitDecoration-addedResourceForeground, #10b981)",
+    color: "var(--vscode-charts-purple, #a855f7)",
   },
 };
 const SLOT_UNIT: Record<StatsPeriod, string> = {
@@ -326,10 +327,15 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
             const active = show[m];
             const c = METRIC_META[m].color;
             return (
-              <button
+              <motion.button
                 key={m}
                 type="button"
                 className="zen-usage-chip"
+                initial={{ scale: 0.5 }}
+                animate={{ scale: 1 }}
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.92 }}
+                transition={{ type: "spring", stiffness: 400, damping: 18, delay: 0.3 }}
                 onClick={() => toggle(m)}
                 title={active ? `Hide ${METRIC_META[m].label}` : `Show ${METRIC_META[m].label}`}
                 style={{
@@ -360,7 +366,7 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
                   }}
                 />
                 {METRIC_META[m].label}
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -453,9 +459,17 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
                     }}
                   >
                     {show.requests && reqVals[i] > 0 && (
-                      <div
+                      <motion.div
                         className="zen-usage-bar"
+                        initial={{ scaleY: 0 }}
+                        animate={{ scaleY: 1 }}
+                        transition={{
+                          duration: 0.5,
+                          ease: [0.22, 1, 0.36, 1],
+                          delay: Math.min(i, 30) * 0.015,
+                        }}
                         style={{
+                          transformOrigin: "bottom",
                           position: "absolute",
                           left: "12%",
                           right: "12%",
@@ -476,7 +490,11 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
 
             {/* Line + area: Tokens */}
             {show.tokens && (
-              <svg
+              <motion.svg
+                key={period}
+                initial={{ clipPath: "inset(-10% 100% -10% 0%)" }}
+                animate={{ clipPath: "inset(-10% 0% -10% 0%)" }}
+                transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
                 viewBox={`0 0 ${CHART_W} ${CHART_H}`}
                 preserveAspectRatio="none"
                 style={{
@@ -494,7 +512,15 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
                     <stop offset="100%" style={{ stopColor: tokColor }} stopOpacity="0" />
                   </linearGradient>
                 </defs>
-                {tokArea && <path d={tokArea} fill="url(#uc-tok-grad)" />}
+                {tokArea && (
+                  <motion.path
+                    d={tokArea}
+                    fill="url(#uc-tok-grad)"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.8, delay: 0.7 }}
+                  />
+                )}
                 {tokLine && (
                   <path
                     d={tokLine}
@@ -506,7 +532,7 @@ const UsageChart: React.FC<Props> = ({ usage, title, period = "day" }) => {
                     vectorEffect="non-scaling-stroke"
                   />
                 )}
-              </svg>
+              </motion.svg>
             )}
 
             {/* Dot trên đường tokens khi hover */}

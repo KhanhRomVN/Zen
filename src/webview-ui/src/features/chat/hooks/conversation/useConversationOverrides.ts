@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from "react";
+import { getConversationKey } from "../../services/conversation.service";
+import { extensionService } from "@/shared/platform/extension.service";
+import type { ChatSession } from "../../types/chat.types";
+
+export interface ConversationOverrides {
+  useSkillEnabled?: boolean;
+  toolFormat?: "xml" | "json";
+  workflowAgentId?: string | null;
+}
+
+interface UseConversationOverridesOptions {
+  currentChat: ChatSession | null;
+  initialMessageData:
+    | { conversationOverrides?: ConversationOverrides }
+    | null
+    | undefined;
+  setConversationToolFormat: (format: "xml" | "json") => void;
+}
+
+export const useConversationOverrides = ({
+  currentChat,
+  initialMessageData,
+  setConversationToolFormat,
+}: UseConversationOverridesOptions) => {
+  const [restoredConversationOverrides, setRestoredConversationOverrides] =
+    useState<ConversationOverrides | undefined>(undefined);
+  const [conversationTitle, setConversationTitle] = useState<string>("");
+
+  const pendingConversationOverridesRef = useRef<
+    ConversationOverrides | undefined
+  >(initialMessageData?.conversationOverrides);
+  useEffect(() => {
+    if (initialMessageData?.conversationOverrides !== undefined) {
+      pendingConversationOverridesRef.current =
+        initialMessageData.conversationOverrides;
+    }
+  }, [initialMessageData]);
+
+  useEffect(() => {
+    if (restoredConversationOverrides?.toolFormat !== undefined) {
+      setConversationToolFormat(restoredConversationOverrides.toolFormat);
+    }
+  }, [restoredConversationOverrides?.toolFormat]);
+
+  useEffect(() => {
+    if (pendingConversationOverridesRef.current?.toolFormat !== undefined) {
+      setConversationToolFormat(
+        pendingConversationOverridesRef.current.toolFormat,
+      );
+    }
+  }, [initialMessageData]);
+
+  useEffect(() => {
+    const convId = (currentChat as any)?.conversationId;
+    if (!convId) {
+      setRestoredConversationOverrides(undefined);
+      return;
+    }
+    if (initialMessageData) return;
+
+    const loadOverrides = async () => {
+      try {
+        const storage = (window as any).storage;
+        if (!storage) return;
+        const key = getConversationKey(
+          currentChat?.sessionId ?? -1,
+          currentChat?.folderPath ?? null,
+          convId,
+        );
+        const raw = await storage.get(key, false);
+        if (raw?.value) {
+          const parsed = JSON.parse(raw.value);
+          const meta = parsed?.metadata;
+          if (
+            meta &&
+            (meta.useSkillEnabled !== undefined ||
+              meta.toolFormat !== undefined ||
+              meta.workflowAgentId != null)
+          ) {
+            setRestoredConversationOverrides({
+              useSkillEnabled: meta.useSkillEnabled,
+              toolFormat: meta.toolFormat,
+              workflowAgentId: meta.workflowAgentId,
+            });
+          } else {
+            setRestoredConversationOverrides(undefined);
+          }
+          if (meta?.title) {
+            setConversationTitle(meta.title);
+          } else {
+            setConversationTitle("");
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+    loadOverrides();
+  }, [
+    currentChat?.sessionId,
+    currentChat?.folderPath,
+    (currentChat as any)?.conversationId,
+    initialMessageData,
+  ]);
+
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const data = event.data;
+      if (data.command === "setConversationTitleResult" && !data.error) {
+        if (data.title) setConversationTitle(data.title);
+      }
+    };
+    extensionService.addMessageListener(handler);
+    return () => extensionService.removeMessageListener(handler);
+  }, []);
+
+  return {
+    conversationTitle,
+    setConversationTitle,
+    restoredConversationOverrides,
+    pendingConversationOverridesRef,
+  };
+};

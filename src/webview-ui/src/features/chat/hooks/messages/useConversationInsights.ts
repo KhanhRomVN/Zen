@@ -6,7 +6,6 @@
  * dùng cho right sidebar của Chat.
  *
  * Main features:
- * - Files changed: gom write_to_file / replace_in_file / delete_file theo path,
  *   cộng dòng thêm/xóa, file vừa được chạm xếp trước
  * - Tool activity: đếm số lần gọi và số lần lỗi theo từng tool
  * - Mốc thời gian đầu/cuối và số lượt hỏi của user
@@ -22,7 +21,9 @@
  */
 
 // ─── Imports ────────────────────────────────────────────────────────────
-import { useMemo } from "react";
+import { useMemo } from 'react';
+import { getToolLogic, useToolLogicVersion } from '../../tools/tool-logic';
+import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 export interface FileChange {
@@ -61,34 +62,26 @@ interface FileOp {
 }
 
 interface MessageInsight {
+  version: number;
   files: FileOp[];
   tools: Array<{ type: string; error: boolean }>;
 }
 
 // ─── Constants ──────────────────────────────────────────────────────────
 /** Các type không phải tool thật nên không tính vào Tool activity. */
-const IGNORED_TYPES = new Set([
-  "conversation_title",
-  "markdown",
-  "code",
-  "question",
-  "thinking",
-]);
+const IGNORED_TYPES = new Set([TOOL_REGISTRY.conversationTitle.id, 'markdown', 'code', 'question', 'thinking']);
 
 // WeakMap theo object parsed: message đã xong dùng lại kết quả, message đang
 // stream có parsed mới mỗi lần nên tự tính lại.
 const messageCache = new WeakMap<object, MessageInsight>();
 
 // ─── Helpers ────────────────────────────────────────────────────────────
-const countLines = (s: unknown): number =>
-  typeof s === "string" && s.length > 0 ? s.split("\n").length : 0;
-
 /** Phân tích các action của một message assistant (có cache). */
-function analyze(parsed: any): MessageInsight {
+function analyze(parsed: any, logicVersion: number): MessageInsight {
   const cached = messageCache.get(parsed);
-  if (cached) return cached;
+  if (cached && cached.version === logicVersion) return cached;
 
-  const out: MessageInsight = { files: [], tools: [] };
+  const out: MessageInsight = { version: logicVersion, files: [], tools: [] };
   for (const a of parsed.actions ?? []) {
     if (!a?.type || IGNORED_TYPES.has(a.type)) continue;
     const isError = !!a.isError || !!a.params?._validationError;
@@ -98,23 +91,8 @@ function analyze(parsed: any): MessageInsight {
     const path: string | undefined = a.params?.file_path ?? a.params?.path;
     if (!path) continue;
 
-    if (a.type === "write_to_file") {
-      out.files.push({
-        path,
-        additions: countLines(a.params.content),
-        deletions: 0,
-        deleted: false,
-      });
-    } else if (a.type === "replace_in_file") {
-      out.files.push({
-        path,
-        additions: countLines(a.params.new_content),
-        deletions: countLines(a.params.old_content),
-        deleted: false,
-      });
-    } else if (a.type === "delete_file") {
-      out.files.push({ path, additions: 0, deletions: 0, deleted: true });
-    }
+    const change = getToolLogic(a.type)?.getFileChange?.(a.params);
+    if (change) out.files.push({ path, ...change });
   }
 
   messageCache.set(parsed, out);
@@ -123,9 +101,8 @@ function analyze(parsed: any): MessageInsight {
 
 // ─── Hook ───────────────────────────────────────────────────────────────
 /** Truyền vào parsedMessages (message đã có trường `parsed`). */
-export function useConversationInsights(
-  messages: any[],
-): ConversationInsights {
+export function useConversationInsights(messages: any[]): ConversationInsights {
+  const logicVersion = useToolLogicVersion();
   return useMemo(() => {
     const fileMap = new Map<string, FileChange>();
     const toolMap = new Map<string, ToolStat>();
@@ -137,14 +114,14 @@ export function useConversationInsights(
 
     for (const m of messages) {
       if (m.uiHidden || m.isCancelled) continue;
-      if (m.role === "user") userTurns++;
+      if (m.role === 'user') userTurns++;
       if (m.timestamp) {
         first = first ? Math.min(first, m.timestamp) : m.timestamp;
         last = Math.max(last, m.timestamp);
       }
-      if (m.role !== "assistant" || !m.parsed) continue;
+      if (m.role !== 'assistant' || !m.parsed) continue;
 
-      const insight = analyze(m.parsed);
+      const insight = analyze(m.parsed, logicVersion);
 
       for (const t of insight.tools) {
         const stat = toolMap.get(t.type) ?? {
@@ -187,5 +164,5 @@ export function useConversationInsights(
       firstTimestamp: first,
       lastTimestamp: last,
     };
-  }, [messages]);
+  }, [messages, logicVersion]);
 }

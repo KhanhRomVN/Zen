@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import { Message } from "../../types/message";
-import { ChatSession } from "../../types/chat";
-import { saveConversation } from "../../services/ConversationService";
+import { Message } from "../../types/message.types";
+import { ChatSession } from "../../types/chat.types";
+import { saveConversation } from "../../services/conversation.service";
 
 interface UseConversationPersistenceProps {
   currentConversationId: string | null;

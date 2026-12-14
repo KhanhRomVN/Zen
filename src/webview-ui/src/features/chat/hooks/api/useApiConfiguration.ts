@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { extensionService } from "../../../../services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
+import { ProviderConnectionStore } from "../../stores/provider_connection.store";
 
 /**
  * Hook to manage API URL and providers configuration
@@ -40,6 +41,7 @@ export const useApiConfiguration = () => {
       .then((res: any) => {
         const data = Array.isArray(res) ? res : res?.data;
         if (Array.isArray(data)) {
+          ProviderConnectionStore.sync(data);
           setProviders(data);
         }
       })

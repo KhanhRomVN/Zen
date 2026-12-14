@@ -13,8 +13,8 @@ import {
   DropdownTrigger,
   DropdownContent,
   DropdownItem,
-} from "../../../../components/ui/Dropdown";
-import { getGroupIcon } from "./iconLibrary";
+} from "@/shared/components/ui/Dropdown";
+import { getGroupIcon } from "./icon_library";
 
 export const GROUP_ACCENT_COLORS = [
   "#3b82f6",

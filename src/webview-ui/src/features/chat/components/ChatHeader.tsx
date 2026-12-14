@@ -17,13 +17,33 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ─
-import React from "react";
+import React, { useMemo } from 'react';
 
 // ── Hooks ─
-import { useAccountStats } from "../../../hooks/useAccountStats";
+import { useAccountStats } from '@/shared/hooks/useAccountStats';
+import { useSettings } from '@/context/SettingsContext';
+import { useContextUsage } from '../hooks/messages/useContextUsage';
+import { useChatTokenStats } from '../hooks/messages/useChatTokenStats';
+import { useConversationMenuActions } from '../hooks/conversation/useConversationMenuActions';
+import type { ChatSessionState } from '../hooks/llm/useChatSession';
+import type { useUIState } from '../hooks/ui/useUIState';
+
+// ── Stores ─
+import { isAgentInCurrentWorkflow, useWorkflowStore } from '@/features/chat/stores/workflow.store';
+import { AGENT_TYPE_COLORS, ORCHESTRATOR_AGENT } from '@/features/chat/types/agents.types';
+import { FOCUS_AGENT_PANEL_EVENT } from '@/features/chat/tools/create-agent/create-agent.executor';
+import { CLOSE_AGENT_PANEL_EVENT } from '@/features/chat/tools/delete-agent/delete-agent.executor';
 
 // ── Components ─
-import OnlineBadge from "../../../components/OnlineUserBadge/OnlineUserBadge";
+
+// ── Utils ─
+import {
+  PROMPT_LENGTH_COLOR,
+  PROMPT_LENGTH_LABEL,
+  fmt,
+  extractFirstUserMessage,
+  getFaviconUrl,
+} from '@/features/chat/utils/chat_header.util';
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface ChatHeaderProps {
@@ -36,7 +56,7 @@ interface ChatHeaderProps {
   currentConversationId?: string | null;
   currentTaskName: string | null;
 
-  promptLengthMode?: "none" | "short" | "medium" | "long";
+  promptLengthMode?: 'none' | 'short' | 'medium' | 'long';
   systemPromptMode?: string;
 
   contextUsage: { prompt: number; completion: number; total: number };
@@ -54,109 +74,6 @@ interface ChatHeaderProps {
   onExportAsJson?: () => void;
 }
 
-// ─── Constants & Helpers ────────────────────────────────────────────────
-const PROMPT_LENGTH_COLOR: Record<string, string> = {
-  none: "#64748b",
-  short: "#14b8a6",
-  medium: "#f59e0b",
-  long: "#8b5cf6",
-};
-const PROMPT_LENGTH_LABEL: Record<string, string> = {
-  none: "No Prompt",
-  short: "Short",
-  medium: "Medium",
-  long: "Long",
-};
-
-const fmt = (num: number) => {
-  if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + "M";
-  if (num >= 1_000) return (num / 1_000).toFixed(1) + "K";
-  return num.toString();
-};
-
-const parseUserContent = (content: string): string => {
-  const regex = /## User Message\n<user-message>\n([\s\S]*?)\n<\/user-message>/;
-  const match = content.match(regex);
-  if (match) return match[1];
-
-  let cleaned = content
-    .replace(/^<user-message>\n?/, "")
-    .replace(/\n?<\/user-message>[\s\S]*$/, "");
-
-  if (cleaned.startsWith("```") && cleaned.includes("```", 3)) {
-    cleaned = cleaned.split("```")[1]?.trim() || cleaned;
-  }
-  return cleaned || "";
-};
-
-const extractFirstUserMessage = (messages: any[]): string => {
-  if (!messages || !messages.length) return "";
-  const firstUserMsg = messages.find((msg) => msg.role === "user");
-  if (!firstUserMsg) return "";
-
-  const rawContent =
-    typeof firstUserMsg.content === "string" ? firstUserMsg.content : "";
-  const parsed = parseUserContent(rawContent).trim();
-
-  // Take first line or truncate to reasonable length for title
-  const lines = parsed.split("\n").filter((l) => l.trim());
-  const titleCandidate = lines[0] || parsed.substring(0, 60);
-
-  return titleCandidate.length > 60
-    ? titleCandidate.substring(0, 57) + "..."
-    : titleCandidate;
-};
-
-const getFaviconUrl = (providerId: string, fallback?: string): string => {
-  if (fallback) return fallback;
-  const pid = providerId.toLowerCase();
-  const domain = (() => {
-    if (
-      pid.includes("openai") ||
-      pid.includes("chatgpt") ||
-      pid.includes("gpt")
-    )
-      return "openai.com";
-    if (pid.includes("anthropic") || pid.includes("claude"))
-      return "anthropic.com";
-    if (pid.includes("google") || pid.includes("gemini")) return "google.com";
-    if (pid.includes("openrouter")) return "openrouter.ai";
-    if (pid.includes("deepseek")) return "deepseek.com";
-    if (pid.includes("grok") || pid.includes("xai") || pid.includes("x.ai"))
-      return "x.ai";
-    if (pid.includes("zenmux")) return "zenmux.ai";
-    if (pid.includes("moonshot") || pid.includes("kimi")) return "moonshot.cn";
-    if (
-      pid.includes("qwen") ||
-      pid.includes("alibaba") ||
-      pid.includes("aliyun") ||
-      pid.includes("dashscope")
-    )
-      return "qwen.ai";
-    if (pid.includes("groq")) return "groq.com";
-    if (pid.includes("mistral")) return "mistral.ai";
-    if (
-      pid.includes("glm") ||
-      pid.includes("zai") ||
-      pid.includes("z-ai") ||
-      pid.includes("zhipu") ||
-      pid.includes("bigmodel")
-    )
-      return "bigmodel.cn";
-    if (pid.includes("cohere")) return "cohere.com";
-    if (pid.includes("perplexity")) return "perplexity.ai";
-    if (pid.includes("together")) return "together.ai";
-    if (pid.includes("fireworks")) return "fireworks.ai";
-    if (pid.includes("meta") || pid.includes("llama")) return "meta.com";
-    if (pid.includes("siliconflow")) return "siliconflow.cn";
-    if (pid.includes("baichuan")) return "baichuan-ai.com";
-    if (pid.includes("minimax")) return "minimaxi.com";
-    if (pid.includes("01wanwu") || pid.includes("yi-")) return "01.ai";
-    return `${pid}.com`;
-  })();
-  return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
-};
-
 // ─── Sub-components ─────────────────────────────────────────────────────
 // ── Square Icon Button ──
 const SqButton: React.FC<{
@@ -166,7 +83,7 @@ const SqButton: React.FC<{
   children: React.ReactNode;
 }> = ({ title, active = false, onClick, children }) => {
   const [hov, setHov] = React.useState(false);
-  const SIZE = "24px";
+  const SIZE = '24px';
   return (
     <button
       onClick={onClick}
@@ -177,20 +94,20 @@ const SqButton: React.FC<{
         width: SIZE,
         height: SIZE,
         padding: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         flexShrink: 0,
-        borderRadius: "4px",
-        border: "none",
-        outline: "none",
-        cursor: "pointer",
-        background: "transparent",
+        borderRadius: '4px',
+        border: 'none',
+        outline: 'none',
+        cursor: 'pointer',
+        background: 'transparent',
         color: active
-          ? "var(--vscode-button-background, var(--vscode-textLink-foreground))"
-          : "var(--vscode-icon-foreground, var(--secondary-text))",
+          ? 'var(--vscode-button-background, var(--vscode-textLink-foreground))'
+          : 'var(--vscode-icon-foreground, var(--secondary-text))',
         opacity: active ? 1 : hov ? 1 : 0.6,
-        transition: "opacity 0.15s ease",
+        transition: 'opacity 0.15s ease',
       }}
     >
       {children}
@@ -204,6 +121,7 @@ interface ConversationMenuProps {
   onCopyAsJson?: () => void;
   onDelete?: () => void;
   onExportAsJson?: () => void;
+  onSearch?: () => void;
 }
 
 const ConversationMenu: React.FC<ConversationMenuProps> = ({
@@ -211,6 +129,7 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
   onCopyAsJson,
   onDelete,
   onExportAsJson,
+  onSearch,
 }) => {
   const [open, setOpen] = React.useState(false);
   const [hov, setHov] = React.useState(false);
@@ -219,11 +138,10 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
   React.useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node))
-        setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
   }, [open]);
 
   const items: {
@@ -234,7 +152,27 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
     sep?: boolean;
   }[] = [
     {
-      label: "Copy as Markdown",
+      label: 'Search in chat',
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m21 21-4.3-4.3" />
+          <circle cx="11" cy="11" r="8" />
+        </svg>
+      ),
+      action: onSearch,
+    },
+    {
+      label: 'Copy as Markdown',
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -254,7 +192,7 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
       action: onCopyAsMarkdown,
     },
     {
-      label: "Copy as JSON",
+      label: 'Copy as JSON',
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -274,7 +212,7 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
       action: onCopyAsJson,
     },
     {
-      label: "Export as JSON",
+      label: 'Export as JSON',
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -295,7 +233,7 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
       action: onExportAsJson,
     },
     {
-      label: "Delete Conversation",
+      label: 'Delete Conversation',
       icon: (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -319,9 +257,9 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
     },
   ];
 
-  const SIZE = "24px";
+  const SIZE = '24px';
   return (
-    <div ref={ref} style={{ position: "relative" }}>
+    <div ref={ref} style={{ position: 'relative' }}>
       <button
         onClick={() => setOpen((v) => !v)}
         title="More options"
@@ -331,20 +269,20 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
           width: SIZE,
           height: SIZE,
           padding: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           flexShrink: 0,
-          borderRadius: "4px",
-          border: "none",
-          outline: "none",
-          cursor: "pointer",
-          background: "transparent",
+          borderRadius: '4px',
+          border: 'none',
+          outline: 'none',
+          cursor: 'pointer',
+          background: 'transparent',
           color: open
-            ? "var(--vscode-button-background, var(--vscode-textLink-foreground))"
-            : "var(--vscode-icon-foreground, var(--secondary-text))",
+            ? 'var(--vscode-button-background, var(--vscode-textLink-foreground))'
+            : 'var(--vscode-icon-foreground, var(--secondary-text))',
           opacity: open || hov ? 1 : 0.6,
-          transition: "opacity 0.15s ease",
+          transition: 'opacity 0.15s ease',
         }}
       >
         {/* vertical ellipsis */}
@@ -368,19 +306,18 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
       {open && (
         <div
           style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
             right: 0,
             zIndex: 9999,
             backgroundColor:
-              "var(--vscode-menu-background, var(--vscode-editorWidget-background, #1e1e1e))",
-            border:
-              "1px solid var(--vscode-menu-border, var(--vscode-widget-border, #454545))",
-            borderRadius: "6px",
-            boxShadow: "0 4px 16px rgba(0,0,0,0.35)",
-            minWidth: "180px",
-            padding: "4px 0",
-            overflow: "hidden",
+              'var(--vscode-menu-background, var(--vscode-editorWidget-background, #1e1e1e))',
+            border: '1px solid var(--vscode-menu-border, var(--vscode-widget-border, #454545))',
+            borderRadius: '6px',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.35)',
+            minWidth: '180px',
+            padding: '4px 0',
+            overflow: 'hidden',
           }}
         >
           {items.map((item) => (
@@ -388,10 +325,9 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
               {item.sep && (
                 <div
                   style={{
-                    height: "1px",
-                    backgroundColor:
-                      "var(--vscode-widget-border, rgba(255,255,255,0.08))",
-                    margin: "4px 0",
+                    height: '1px',
+                    backgroundColor: 'var(--vscode-widget-border, rgba(255,255,255,0.08))',
+                    margin: '4px 0',
                   }}
                 />
               )}
@@ -402,37 +338,37 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
                 }}
                 disabled={!item.action}
                 style={{
-                  width: "100%",
-                  padding: "6px 12px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  background: "transparent",
-                  border: "none",
-                  cursor: item.action ? "pointer" : "not-allowed",
+                  width: '100%',
+                  padding: '6px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: item.action ? 'pointer' : 'not-allowed',
                   color: item.danger
-                    ? "var(--vscode-editorError-foreground, #ef4444)"
-                    : "var(--vscode-menu-foreground, var(--vscode-foreground))",
-                  fontSize: "12px",
-                  textAlign: "left",
+                    ? 'var(--vscode-editorError-foreground, #ef4444)'
+                    : 'var(--vscode-menu-foreground, var(--vscode-foreground))',
+                  fontSize: '12px',
+                  textAlign: 'left',
                   opacity: item.action ? 1 : 0.4,
-                  transition: "background 0.1s ease",
+                  transition: 'background 0.1s ease',
                 }}
                 onMouseEnter={(e) => {
                   if (item.action)
                     e.currentTarget.style.backgroundColor = item.danger
-                      ? "color-mix(in srgb, var(--vscode-editorError-foreground, #ef4444) 12%, transparent)"
-                      : "var(--vscode-menu-selectionBackground, rgba(255,255,255,0.06))";
+                      ? 'color-mix(in srgb, var(--vscode-editorError-foreground, #ef4444) 12%, transparent)'
+                      : 'var(--vscode-menu-selectionBackground, rgba(255,255,255,0.06))';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = "transparent";
+                  e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
                 <span
                   style={{
                     flexShrink: 0,
-                    display: "flex",
-                    alignItems: "center",
+                    display: 'flex',
+                    alignItems: 'center',
                   }}
                 >
                   {item.icon}
@@ -447,26 +383,14 @@ const ConversationMenu: React.FC<ConversationMenuProps> = ({
   );
 };
 
-
-
 // ── Usage Circle ──
-const UsageCircle: React.FC<{ pct: number; color: string }> = ({
-  pct,
-  color,
-}) => {
+const UsageCircle: React.FC<{ pct: number; color: string }> = ({ pct, color }) => {
   const R = 6;
   const circ = 2 * Math.PI * R;
   const dash = Math.min(pct / 100, 1) * circ;
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" style={{ flexShrink: 0 }}>
-      <circle
-        cx="8"
-        cy="8"
-        r={R}
-        fill="none"
-        stroke="rgba(128,128,128,0.2)"
-        strokeWidth="2.5"
-      />
+      <circle cx="8" cy="8" r={R} fill="none" stroke="rgba(128,128,128,0.2)" strokeWidth="2.5" />
       <circle
         cx="8"
         cy="8"
@@ -501,7 +425,7 @@ const StatsBadge: React.FC<StatsBadgeProps> = ({
   dayTokens,
   dayRequests,
   usageNum,
-  usageColor = "var(--vscode-charts-purple, #a855f7)",
+  usageColor = 'var(--vscode-charts-purple, #a855f7)',
   promptLengthMode,
   systemPromptMode,
 }) => {
@@ -514,23 +438,22 @@ const StatsBadge: React.FC<StatsBadgeProps> = ({
   const handleMouseEnter = () => {
     if (!ref.current) return;
     const rect = ref.current.getBoundingClientRect();
-    setTooltipPos({ x: rect.right, y: rect.bottom + 6 });
+    setTooltipPos({ x: Math.max(rect.right, 216), y: rect.bottom + 6 });
   };
   const handleMouseLeave = () => setTooltipPos(null);
 
   const hasChatStats = chatTokens != null || chatRequests != null;
-  const hasDayStats =
-    dayTokens != null || dayRequests != null || usageNum != null;
+  const hasDayStats = dayTokens != null || dayRequests != null || usageNum != null;
   const hasAny = hasChatStats || hasDayStats;
 
   if (!hasAny) return null;
 
   const plLabel = promptLengthMode
     ? (PROMPT_LENGTH_LABEL[promptLengthMode] ?? promptLengthMode)
-    : "—";
+    : '—';
   const plColor = promptLengthMode
-    ? (PROMPT_LENGTH_COLOR[promptLengthMode] ?? "#64748b")
-    : "#64748b";
+    ? (PROMPT_LENGTH_COLOR[promptLengthMode] ?? '#64748b')
+    : '#64748b';
 
   return (
     <>
@@ -539,39 +462,28 @@ const StatsBadge: React.FC<StatsBadgeProps> = ({
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "8px",
-          padding: "1px 7px",
-          borderRadius: "4px",
-          height: "20px",
-          boxSizing: "border-box",
-          cursor: "default",
-          backgroundColor:
-            "color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 8%, transparent)",
-          border:
-            "1px solid color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 14%, transparent)",
-          fontSize: "12px",
-          color: "var(--secondary-text)",
-          whiteSpace: "nowrap",
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '1px 0',
+          height: '20px',
+          boxSizing: 'border-box',
+          cursor: 'default',
+          fontSize: '12px',
+          color: 'var(--secondary-text)',
+          whiteSpace: 'nowrap',
         }}
       >
         {/* tokens */}
         {chatTokens != null && (
           <span>
-            <span style={{ color: "var(--primary-text)" }}>
-              {fmt(chatTokens)}
-            </span>{" "}
-            tok
+            <span style={{ color: 'var(--primary-text)' }}>{fmt(chatTokens)}</span> tok
           </span>
         )}
         {/* messages */}
         {chatRequests != null && (
           <span>
-            <span style={{ color: "var(--primary-text)" }}>
-              {fmt(chatRequests)}
-            </span>{" "}
-            msg
+            <span style={{ color: 'var(--primary-text)' }}>{fmt(chatRequests)}</span> msg
           </span>
         )}
         {/* usage circle + percent */}
@@ -587,32 +499,32 @@ const StatsBadge: React.FC<StatsBadgeProps> = ({
       {tooltipPos && (
         <div
           style={{
-            position: "fixed",
+            position: 'fixed',
             left: tooltipPos.x,
             top: tooltipPos.y,
-            transform: "translateX(-100%)",
+            transform: 'translateX(-100%)',
             zIndex: 99999,
-            backgroundColor: "var(--sidebar-bg, var(--input-bg))",
-            border: "1px solid var(--border-color)",
-            borderRadius: "10px",
-            padding: "10px 12px",
-            minWidth: "200px",
-            boxShadow: "0 4px 24px rgba(0,0,0,0.28)",
-            pointerEvents: "none",
-            fontSize: "11px",
-            color: "var(--vscode-foreground)",
+            backgroundColor: 'var(--sidebar-bg, var(--input-bg))',
+            border: '1px solid var(--border-color)',
+            borderRadius: '10px',
+            padding: '10px 12px',
+            minWidth: '200px',
+            boxShadow: '0 4px 24px rgba(0,0,0,0.28)',
+            pointerEvents: 'none',
+            fontSize: '11px',
+            color: 'var(--vscode-foreground)',
             lineHeight: 1.5,
           }}
         >
           {/* ── This conversation ── */}
           <div
             style={{
-              fontSize: "10px",
+              fontSize: '10px',
               fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.07em",
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
               opacity: 0.5,
-              marginBottom: "5px",
+              marginBottom: '5px',
             }}
           >
             This conversation
@@ -620,30 +532,30 @@ const StatsBadge: React.FC<StatsBadgeProps> = ({
           <TooltipRow
             icon="token"
             label="Tokens"
-            value={chatTokens != null ? fmt(chatTokens) : "—"}
+            value={chatTokens != null ? fmt(chatTokens) : '—'}
           />
           <TooltipRow
             icon="req"
             label="Messages"
-            value={chatRequests != null ? String(chatRequests) : "—"}
+            value={chatRequests != null ? String(chatRequests) : '—'}
           />
 
           {/* ── Account (day) ── */}
           <div
             style={{
-              height: "1px",
-              backgroundColor: "rgba(255,255,255,0.07)",
-              margin: "7px 0",
+              height: '1px',
+              backgroundColor: 'rgba(255,255,255,0.07)',
+              margin: '7px 0',
             }}
           />
           <div
             style={{
-              fontSize: "10px",
+              fontSize: '10px',
               fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.07em",
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
               opacity: 0.5,
-              marginBottom: "5px",
+              marginBottom: '5px',
             }}
           >
             Account (day)
@@ -651,49 +563,369 @@ const StatsBadge: React.FC<StatsBadgeProps> = ({
           <TooltipRow
             icon="token"
             label="Tokens"
-            value={dayTokens != null ? fmt(dayTokens) : "—"}
+            value={dayTokens != null ? fmt(dayTokens) : '—'}
           />
           <TooltipRow
             icon="req"
             label="Messages"
-            value={dayRequests != null ? String(dayRequests) : "—"}
+            value={dayRequests != null ? String(dayRequests) : '—'}
           />
           <TooltipRow
             icon="usage"
             label="Usage"
-            value={usageNum != null ? `${usageNum.toFixed(1)}%` : "—"}
+            value={usageNum != null ? `${usageNum.toFixed(1)}%` : '—'}
             valueColor={usageColor}
           />
 
           {/* ── Config ── */}
           <div
             style={{
-              height: "1px",
-              backgroundColor: "rgba(255,255,255,0.07)",
-              margin: "7px 0",
+              height: '1px',
+              backgroundColor: 'rgba(255,255,255,0.07)',
+              margin: '7px 0',
             }}
           />
           <div
             style={{
-              fontSize: "10px",
+              fontSize: '10px',
               fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.07em",
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
               opacity: 0.5,
-              marginBottom: "5px",
+              marginBottom: '5px',
             }}
           >
             Config
           </div>
-          <TooltipRow
-            icon="pl"
-            label="Prompt Length"
-            value={plLabel}
-            valueColor={plColor}
-          />
-          {systemPromptMode && (
-            <TooltipRow icon="cs" label="Code Style" value={systemPromptMode} />
-          )}
+          <TooltipRow icon="pl" label="Prompt Length" value={plLabel} valueColor={plColor} />
+          {systemPromptMode && <TooltipRow icon="cs" label="Code Style" value={systemPromptMode} />}
+        </div>
+      )}
+    </>
+  );
+};
+
+// ── Badge Icon ──
+const BadgeIcon: React.FC<{ src: string }> = ({ src }) => (
+  <span
+    style={{
+      width: '26px',
+      height: '26px',
+      flexShrink: 0,
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxSizing: 'border-box',
+      borderRadius: '4px',
+      backgroundColor:
+        'color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 8%, transparent)',
+      border:
+        '1px solid color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 14%, transparent)',
+    }}
+  >
+    <img
+      src={src}
+      alt="provider"
+      style={{
+        width: '16px',
+        height: '16px',
+        borderRadius: '3px',
+        objectFit: 'contain',
+      }}
+      onError={(e) => {
+        (e.target as HTMLImageElement).style.display = 'none';
+      }}
+    />
+  </span>
+);
+
+// ── Stats Row (stats | Sub-agent badge + list) ──
+const SUB_AGENT_ROW_HEIGHT = 40;
+const SUB_AGENT_MAX_VISIBLE = 5;
+const SECTION_BORDER_TOP =
+  '1px solid color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 40%, transparent)';
+const FOCUS_OUTLINE =
+  '1px dashed var(--vscode-button-background, var(--vscode-textLink-foreground))';
+
+const StatsRow: React.FC<StatsBadgeProps> = (props) => {
+  const agents = useWorkflowStore((s) => s.agents);
+  const openAgentIds = useWorkflowStore((s) => s.openAgentIds);
+  const configs = useWorkflowStore((s) => s.configs);
+  const agentStats = useWorkflowStore((s) => s.stats);
+  const subAgents = React.useMemo(
+    () =>
+      agents.filter(
+        (a) =>
+          a.id !== ORCHESTRATOR_AGENT.id &&
+          openAgentIds.includes(a.id) &&
+          isAgentInCurrentWorkflow(a),
+      ),
+    [agents, openAgentIds],
+  );
+  const [open, setOpen] = React.useState(false);
+  const [badgeFocused, setBadgeFocused] = React.useState(false);
+  const [activeId, setActiveId] = React.useState<string>(ORCHESTRATOR_AGENT.id);
+
+  const rows = React.useMemo(() => {
+    const getIcon = (id: string): string => {
+      const model = configs[id]?.model;
+      return getFaviconUrl(model?.providerId ?? model?.provider_id ?? '');
+    };
+    const getUsage = (id: string): number | null => {
+      const usage = configs[id]?.account?.usage;
+      return usage != null && !Number.isNaN(Number(usage)) ? Number(usage) : null;
+    };
+    const getDetail = (id: string): string => {
+      const model = configs[id]?.model;
+      const account = configs[id]?.account;
+      return [
+        model?.providerId ?? model?.provider_id,
+        model?.modelId ?? model?.id,
+        account?.email,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    };
+    return [
+      {
+        id: ORCHESTRATOR_AGENT.id as string,
+        label: 'orchestrator',
+        name: 'Orchestrator',
+        title: 'Orchestrator',
+        color: ORCHESTRATOR_AGENT.color,
+        closable: false,
+        detail: getDetail(ORCHESTRATOR_AGENT.id as string),
+        icon: getIcon(ORCHESTRATOR_AGENT.id as string),
+        usage: getUsage(ORCHESTRATOR_AGENT.id as string),
+        stats: agentStats[ORCHESTRATOR_AGENT.id as string],
+      },
+      ...subAgents.map((a) => {
+        const label = a.type;
+        const typeName = `${a.type.charAt(0).toUpperCase()}${a.type.slice(1)}`;
+        return {
+          id: a.id as string,
+          label,
+          name: a.name,
+          title: `${typeName} - ${a.name}`,
+          color: AGENT_TYPE_COLORS[a.type],
+          closable: true,
+          detail: getDetail(a.id as string),
+          icon: getIcon(a.id as string),
+          usage: getUsage(a.id as string),
+          stats: agentStats[a.id as string],
+        };
+      }),
+    ];
+  }, [subAgents, configs, agentStats]);
+
+  React.useEffect(() => {
+    const onFocus = (e: Event) => {
+      const { agentId } = (e as CustomEvent).detail ?? {};
+      if (agentId) setActiveId(agentId);
+    };
+    const onClose = (e: Event) => {
+      const { agentId } = (e as CustomEvent).detail ?? {};
+      setActiveId((cur) => (cur === agentId ? ORCHESTRATOR_AGENT.id : cur));
+    };
+    window.addEventListener(FOCUS_AGENT_PANEL_EVENT, onFocus);
+    window.addEventListener(CLOSE_AGENT_PANEL_EVENT, onClose);
+    return () => {
+      window.removeEventListener(FOCUS_AGENT_PANEL_EVENT, onFocus);
+      window.removeEventListener(CLOSE_AGENT_PANEL_EVENT, onClose);
+    };
+  }, []);
+
+  const selectRow = (row: (typeof rows)[number]) => {
+    window.dispatchEvent(
+      new CustomEvent(FOCUS_AGENT_PANEL_EVENT, {
+        detail: { agentId: row.id, title: row.title },
+      }),
+    );
+    setOpen(false);
+  };
+
+  const closeRow = (id: string) => {
+    window.dispatchEvent(new CustomEvent(CLOSE_AGENT_PANEL_EVENT, { detail: { agentId: id } }));
+    useWorkflowStore.getState().removeAgent(id);
+  };
+
+  return (
+    <>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          minWidth: 0,
+        }}
+      >
+        <StatsBadge {...props} />
+        <div style={{ flex: 1 }} />
+        <button
+          onClick={() => setOpen((v) => !v)}
+          onFocus={() => setBadgeFocused(true)}
+          onBlur={() => setBadgeFocused(false)}
+          title="Danh sách sub-agent"
+          style={{
+            outline: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            height: '20px',
+            padding: '1px 7px',
+            boxSizing: 'border-box',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '12px',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+            color: open
+              ? 'var(--vscode-button-background, var(--vscode-textLink-foreground))'
+              : 'var(--secondary-text)',
+            backgroundColor:
+              'color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 8%, transparent)',
+            border:
+              open || badgeFocused
+                ? FOCUS_OUTLINE
+                : '1px solid color-mix(in srgb, var(--vscode-icon-foreground, var(--secondary-text)) 14%, transparent)',
+          }}
+        >
+          Sub-agent {subAgents.length}
+        </button>
+      </div>
+
+      {open && (
+        <div
+          style={{
+            borderTop: SECTION_BORDER_TOP,
+            margin: '0 -16px -11px',
+            borderRadius: 0,
+            maxHeight: `${SUB_AGENT_MAX_VISIBLE * SUB_AGENT_ROW_HEIGHT}px`,
+            overflowY: 'auto',
+          }}
+        >
+          {rows.map((row) => {
+            const active = row.id === activeId;
+            return (
+              <div
+                key={row.id}
+                role="button"
+                tabIndex={0}
+                title={row.title}
+                onClick={() => selectRow(row)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    selectRow(row);
+                  }
+                }}
+                style={{
+                  height: `${SUB_AGENT_ROW_HEIGHT}px`,
+                  boxSizing: 'border-box',
+                  padding: '0 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  whiteSpace: 'nowrap',
+                  color: active ? 'var(--primary-text)' : 'var(--secondary-text)',
+                  backgroundColor: active
+                    ? 'var(--vscode-menu-selectionBackground, rgba(255,255,255,0.06))'
+                    : 'transparent',
+                }}
+              >
+                <BadgeIcon src={row.icon} />
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      minWidth: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        fontWeight: 600,
+                        color: 'var(--primary-text)',
+                      }}
+                    >
+                      {row.name}
+                    </span>
+                    <span
+                      style={{
+                        marginLeft: 'auto',
+                        flexShrink: 0,
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '.06em',
+                        color: row.color,
+                        background: `color-mix(in srgb, ${row.color} 16%, transparent)`,
+                      }}
+                    >
+                      {row.label}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      minWidth: 0,
+                      fontSize: '11px',
+                      opacity: 0.7,
+                    }}
+                  >
+                    <span
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {row.detail || 'no model'}
+                    </span>
+                    <span style={{ flexShrink: 0 }}>
+                      {[
+                        row.stats ? `${row.stats.tokens.toLocaleString()} tok` : null,
+                        row.stats ? `${row.stats.messages} msg` : null,
+                        row.usage != null ? `${Math.round(row.usage)}%` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </div>
+                </div>
+                {row.closable && (
+                  <span
+                    title="Đóng agent"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeRow(row.id);
+                    }}
+                    style={{ flexShrink: 0, opacity: 0.6 }}
+                  >
+                    ×
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </>
@@ -708,7 +940,7 @@ const TooltipRow: React.FC<{
   valueColor?: string;
 }> = ({ icon, label, value, valueColor }) => {
   const iconEl = (() => {
-    if (icon === "token")
+    if (icon === 'token')
       return (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -727,7 +959,7 @@ const TooltipRow: React.FC<{
           <path d="m16.71 13.88.7.71-2.82 2.82" />
         </svg>
       );
-    if (icon === "req")
+    if (icon === 'req')
       return (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -743,7 +975,7 @@ const TooltipRow: React.FC<{
           <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
         </svg>
       );
-    if (icon === "usage")
+    if (icon === 'usage')
       return (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -760,36 +992,12 @@ const TooltipRow: React.FC<{
           <path d="m19 9-5 5-4-4-3 3" />
         </svg>
       );
-    if (icon === "pl")
+    if (icon === 'pl')
       return (
         <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
-          <rect
-            x="1"
-            y="11"
-            width="3"
-            height="3"
-            rx="0.75"
-            fill="currentColor"
-            opacity="0.6"
-          />
-          <rect
-            x="6"
-            y="8"
-            width="3"
-            height="6"
-            rx="0.75"
-            fill="currentColor"
-            opacity="0.6"
-          />
-          <rect
-            x="11"
-            y="5"
-            width="3"
-            height="9"
-            rx="0.75"
-            fill="currentColor"
-            opacity="0.6"
-          />
+          <rect x="1" y="11" width="3" height="3" rx="0.75" fill="currentColor" opacity="0.6" />
+          <rect x="6" y="8" width="3" height="6" rx="0.75" fill="currentColor" opacity="0.6" />
+          <rect x="11" y="5" width="3" height="9" rx="0.75" fill="currentColor" opacity="0.6" />
         </svg>
       );
     // cs, fallback
@@ -814,16 +1022,16 @@ const TooltipRow: React.FC<{
   return (
     <div
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "6px",
-        marginBottom: "3px",
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        marginBottom: '3px',
       }}
     >
       <span
         style={{
-          display: "flex",
-          alignItems: "center",
+          display: 'flex',
+          alignItems: 'center',
           flexShrink: 0,
           opacity: 0.7,
         }}
@@ -834,7 +1042,7 @@ const TooltipRow: React.FC<{
       <span
         style={{
           fontWeight: 600,
-          color: valueColor ?? "var(--vscode-foreground)",
+          color: valueColor ?? 'var(--vscode-foreground)',
         }}
       >
         {value}
@@ -844,7 +1052,7 @@ const TooltipRow: React.FC<{
 };
 
 // ─── Component ─────────────────────────────────────────────────────────
-const ChatHeader: React.FC<ChatHeaderProps> = ({
+const ChatHeaderView: React.FC<ChatHeaderProps> = ({
   displayedModel,
   currentAccount,
   setCurrentAccount,
@@ -875,19 +1083,18 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   });
 
   // ── Derived ──
-  const providerId = displayedModel?.providerId || "";
+  const providerId = displayedModel?.providerId || '';
   const faviconUrl = getFaviconUrl(providerId, displayedModel?.favicon);
 
-  const usageNum =
-    currentAccount?.usage != null ? Number(currentAccount.usage) : null;
+  const usageNum = currentAccount?.usage != null ? Number(currentAccount.usage) : null;
   const usageColor =
     usageNum == null
-      ? "var(--vscode-charts-purple, #a855f7)"
+      ? 'var(--vscode-charts-purple, #a855f7)'
       : usageNum >= 90
-        ? "var(--vscode-editorError-foreground, #ef4444)"
+        ? 'var(--vscode-editorError-foreground, #ef4444)'
         : usageNum >= 70
-          ? "var(--vscode-editorWarning-foreground, #f97316)"
-          : "var(--vscode-charts-purple, #a855f7)";
+          ? 'var(--vscode-editorWarning-foreground, #f97316)'
+          : 'var(--vscode-charts-purple, #a855f7)';
 
   const dayRequests = currentAccount?.period_requests ?? null;
   const dayTokens = currentAccount?.period_tokens ?? null;
@@ -898,7 +1105,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
     if (conversationTitle) return conversationTitle;
     if (currentTaskName) return currentTaskName;
     // Fallback for req1 when no title is set yet
-    return firstMsgTitle || "Untitled";
+    return firstMsgTitle || 'Untitled';
   }, [conversationTitle, currentTaskName, messages]);
 
   const displayTitle = derivedTitle;
@@ -907,161 +1114,194 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   return (
     <div
       style={{
-        borderBottom: "1px solid var(--border-color)",
-        backgroundColor: "var(--primary-bg)",
-        display: "flex",
-        flexDirection: "column",
+        borderBottom: '1px solid var(--border-color)',
+        backgroundColor: 'var(--primary-bg)',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       {/* ── Wrapper: padding chung cho cả 2 rows ── */}
       <div
         style={{
-          padding: "8px 16px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "4px",
+          padding: '11px 16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
         }}
       >
-        {/* ── Row 1: title | [Search] [3-dot] ── */}
+        {/* ── Badge icon chung cho row 1 + row 2 ── */}
         <div
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "5px",
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
             minWidth: 0,
           }}
         >
-          {/* title */}
-          <span
-            title={displayTitle}
+          <BadgeIcon src={faviconUrl} />
+          <div
             style={{
               flex: 1,
-              fontSize: "13px",
-              fontWeight: 600,
-              color: "var(--primary-text)",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
               minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
             }}
           >
-            {displayTitle}
-          </span>
-
-          <OnlineBadge />
-
-          {/* Search */}
-          <SqButton
-            title="Search in chat"
-            active={isSearchOpen}
-            onClick={() => {
-              setIsSearchOpen((v) => !v);
-              if (isSearchOpen) setSearchQuery("");
-            }}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            {/* ── Row 1: title | [Search] [3-dot] ── */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                minWidth: 0,
+              }}
             >
-              <path d="m13 13.5 2-2.5-2-2.5" />
-              <path d="m21 21-4.3-4.3" />
-              <path d="M9 8.5 7 11l2 2.5" />
-              <circle cx="11" cy="11" r="8" />
-            </svg>
-          </SqButton>
+              {/* title */}
+              <span
+                title={displayTitle}
+                style={{
+                  flex: 1,
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--primary-text)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  minWidth: 0,
+                }}
+              >
+                {displayTitle}
+              </span>
+            </div>
 
-          {/* 3-dot */}
+            {/* ── Row 2: provider/model · email (1 dòng, ellipsis ở cuối width) ── */}
+            <div
+              style={{
+                marginTop: '-3px',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontSize: '11px',
+                color: 'var(--secondary-text)',
+              }}
+            >
+              <span>
+                {displayedModel?.providerId || '?'}/{displayedModel?.id || 'chat'}
+              </span>
+              {currentAccount?.email && (
+                <span
+                  title={currentAccount.email}
+                  style={{ marginLeft: '6px', fontStyle: 'italic' }}
+                >
+                  {currentAccount.email}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* 3-dot: giữa 2 dòng, cùng cấp BadgeIcon */}
           <ConversationMenu
             onCopyAsMarkdown={onCopyAsMarkdown}
             onCopyAsJson={onCopyAsJson}
             onDelete={onDeleteConversation}
             onExportAsJson={onExportAsJson}
-          />
-        </div>
-
-        {/* ── Row 2: favicon · provider/model · email · [StatsBadge] ── */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-            minWidth: 0,
-          }}
-        >
-          {/* favicon */}
-          <img
-            src={faviconUrl}
-            alt="provider"
-            style={{
-              width: "14px",
-              height: "14px",
-              borderRadius: "2px",
-              objectFit: "contain",
-              flexShrink: 0,
+            onSearch={() => {
+              setIsSearchOpen((v) => !v);
+              if (isSearchOpen) setSearchQuery('');
             }}
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
-
-          {/* provider/model */}
-          <span
-            style={{
-              fontSize: "11px",
-              fontWeight: 600,
-              color: "var(--primary-text)",
-              whiteSpace: "nowrap",
-              opacity: 0.85,
-              flexShrink: 0,
-            }}
-          >
-            {displayedModel?.providerId || "?"}/{displayedModel?.id || "chat"}
-          </span>
-
-          {/* email */}
-          {currentAccount?.email && (
-            <span
-              title={currentAccount.email}
-              style={{
-                fontSize: "11px",
-                opacity: 0.6,
-                fontStyle: "italic",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                maxWidth: "120px",
-                flexShrink: 1,
-              }}
-            >
-              {currentAccount.email}
-            </span>
-          )}
-
-          {/* push stats badge to right */}
-          <div style={{ flex: 1 }} />
-
-          {/* Stats badge */}
-          <StatsBadge
-            chatTokens={chatTokens}
-            chatRequests={chatRequests}
-            dayTokens={dayTokens}
-            dayRequests={dayRequests}
-            usageNum={usageNum}
-            usageColor={usageColor}
-            promptLengthMode={promptLengthMode}
-            systemPromptMode={systemPromptMode}
           />
         </div>
         {/* end row 2 */}
+
+        {/* ── Row 3: stats | Sub-agent ── */}
+        <StatsRow
+          chatTokens={chatTokens}
+          chatRequests={chatRequests}
+          dayTokens={dayTokens}
+          dayRequests={dayRequests}
+          usageNum={usageNum}
+          usageColor={usageColor}
+          promptLengthMode={promptLengthMode}
+          systemPromptMode={systemPromptMode}
+        />
       </div>
       {/* end wrapper */}
     </div>
+  );
+};
+
+// ─── Container ──────────────────────────────────────────────────────────
+interface ChatHeaderContainerProps {
+  session: ChatSessionState;
+  displayedModel: any;
+  ui: ReturnType<typeof useUIState>;
+  onBack: (contentToReturn?: string) => void;
+}
+
+const ChatHeader: React.FC<ChatHeaderContainerProps> = ({
+  session,
+  displayedModel,
+  ui,
+  onBack,
+}) => {
+  const { promptLengthMode, systemPromptMode } = useSettings();
+  const { messages, parsedMessages, currentConversationId } = session;
+
+  const contextUsage = useContextUsage(messages);
+  const chatStats = useChatTokenStats(
+    messages,
+    session.providers,
+    session.currentModel?.providerId,
+  );
+
+  const currentTaskName = useMemo(() => {
+    for (let i = parsedMessages.length - 1; i >= 0; i--) {
+      const msg = parsedMessages[i];
+      if (msg.isCancelled) continue;
+      if (msg.role === 'user') break;
+      if (msg.role === 'assistant' && msg.parsed.taskName)
+        return msg.parsed.taskName;
+    }
+    return null;
+  }, [parsedMessages]);
+
+  const {
+    handleCopyAsMarkdown,
+    handleCopyAsJson,
+    handleExportAsJson,
+    handleDeleteConversation,
+  } = useConversationMenuActions({
+    messages,
+    currentConversationId,
+    conversationTitle: session.conversationTitle,
+    onBack,
+  });
+
+  return (
+    <ChatHeaderView
+      displayedModel={displayedModel}
+      currentAccount={session.currentAccount}
+      setCurrentAccount={session.setCurrentAccount}
+      messages={messages}
+      conversationTitle={session.conversationTitle}
+      currentConversationId={currentConversationId}
+      currentTaskName={currentTaskName}
+      promptLengthMode={promptLengthMode}
+      systemPromptMode={systemPromptMode}
+      contextUsage={contextUsage}
+      chatTokens={chatStats.tokens}
+      chatRequests={chatStats.requests}
+      isSearchOpen={ui.isSearchOpen}
+      setIsSearchOpen={ui.setIsSearchOpen}
+      searchQuery={ui.searchQuery}
+      setSearchQuery={ui.setSearchQuery}
+      onCopyAsMarkdown={handleCopyAsMarkdown}
+      onCopyAsJson={handleCopyAsJson}
+      onDeleteConversation={handleDeleteConversation}
+      onExportAsJson={handleExportAsJson}
+    />
   );
 };
 

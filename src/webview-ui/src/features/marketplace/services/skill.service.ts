@@ -20,7 +20,7 @@ import {
 import {
   messageDispatcher,
   extensionService,
-} from "../../../services/ExtensionService";
+} from "@/shared/platform/extension.service";
 
 const REQUEST_TIMEOUT_MS = 15000;
 const CACHE_TTL_MS = 5 * 60 * 1000;

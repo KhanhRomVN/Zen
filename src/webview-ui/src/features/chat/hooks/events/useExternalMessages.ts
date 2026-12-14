@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { Message } from "../../types/message";
-import { ChatSession } from "../../types/chat";
+import { Message } from "../../types/message.types";
+import { ChatSession } from "../../types/chat.types";
+import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseExternalMessagesProps {
   currentChat: ChatSession | null;
@@ -48,34 +49,5 @@ export const useExternalMessages = ({
     addAttachedItemRef.current = addAttachedItem;
   }, [currentChat, currentConversationId, messages, setMessages, setProjectContext, addAttachedItem]);
 
-  useEffect(() => {
-    const vscodeApi = (window as any).vscodeApi;
-    if (vscodeApi) {
-      vscodeApi.postMessage({ command: "loadProjectContext" });
-    }
 
-    const handleMessage = (event: MessageEvent) => {
-      messageCountRef.current += 1;
-
-      const message = event.data;
-
-      if (message.command === "projectContextResponse") {
-        setProjectContextRef.current(message.context);
-      } else if (message.command === "addAttachedItem") {
-        attachCountRef.current += 1;
-
-        addAttachedItemRef.current({
-          id: Math.random().toString(36).substring(7),
-          path: message.uri,
-          type: "file",
-        });
-      }
-    };
-
-    window.addEventListener("message", handleMessage);
-
-    return () => {
-      window.removeEventListener("message", handleMessage);
-    };
-  }, []);
 };

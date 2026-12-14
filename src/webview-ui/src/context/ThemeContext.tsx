@@ -1,10 +1,7 @@
 import React, { createContext, ReactNode } from "react";
-import { useVSCodeTheme } from "../hooks/useVSCodeTheme";
+import { useVSCodeTheme } from "@/shared/platform/use-vscode-theme";
 
-interface ThemeContextType {
-  // Fields reserved for future use or consumed by external consumers via context
-  // Currently unused in this module's rendering logic
-}
+interface ThemeContextType {}
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 

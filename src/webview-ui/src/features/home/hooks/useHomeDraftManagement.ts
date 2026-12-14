@@ -17,7 +17,7 @@
 import { useState, useRef, useEffect } from "react";
 
 // ── Services ──
-import { extensionService } from "../../../services/ExtensionService";
+import { extensionService } from "@/shared/platform/extension.service";
 
 // ─── Hook ───────────────────────────────────────────────────────────────
 export const useHomeDraftManagement = (folderPath: string | null) => {

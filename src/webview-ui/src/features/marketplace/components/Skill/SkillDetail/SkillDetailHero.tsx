@@ -1,7 +1,7 @@
 import React from "react";
 import { Download, ExternalLink, Eye, Plus, Trash2 } from "lucide-react";
 import type { SkillDetail as SkillDetailData } from "../../../types/skill.types";
-import { formatNumber } from "../../../utils/formatNumber";
+import { formatNumber } from "../../../utils/format_number.util";
 
 interface SkillDetailHeroProps {
   skill: SkillDetailData;
