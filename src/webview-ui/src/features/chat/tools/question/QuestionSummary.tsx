@@ -90,52 +90,11 @@ const QuestionSummary: React.FC<QuestionSummaryProps> = ({
   const wrapperStyle = {
     display: "flex",
     flexDirection: "column" as const,
-    paddingBottom: "12px",
     width: "100%",
   };
 
   return (
-    <div style={wrapperStyle}>
-      <div
-        className="terminal-block-header"
-        style={{
-          paddingTop: "4px",
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          width: "100%",
-        }}
-      >
-        <div className="terminal-info" style={{ flex: 1, minWidth: 0 }}>
-          <div className="terminal-header-top">
-            <div
-              style={{
-                marginTop: "1px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "2px",
-                flex: 1,
-                minWidth: 0,
-                width: "100%",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "8px",
-                  flexWrap: "nowrap",
-                }}
-              >
-                <span
-                  className="codicon codicon-question"
-                  style={{ fontSize: "14px", marginTop: "2px" }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="tr-flat" style={wrapperStyle}>
 
       <div>
         {title && (
@@ -164,7 +123,7 @@ const QuestionSummary: React.FC<QuestionSummaryProps> = ({
                   display: "flex",
                   flexDirection: "column",
                   gap: "2px",
-                  padding: "6px 0",
+                  padding: "0 0 6px",
                   borderRadius: "0",
                 }}
               >

@@ -34,8 +34,6 @@ import { getToolDef, getToolRenderer } from '../../../tools';
 
 import { CodeBlock } from '@/shared/components/CodeBlock';
 
-
-
 import { isActionHiddenByApproval } from '../../../services/tool_action.service';
 
 interface TagRouterProps {
@@ -151,7 +149,14 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
     const isAnswered = hasQuestions
       ? (group.questions ?? []).every((q: any) => group.questionAnswers?.[q.id] !== undefined)
       : !!group.selectedOption;
-    if (!isAnswered && (!isLastMessage || !!nextUserMessage)) return null;
+    if (!isAnswered && (!isLastMessage || !!nextUserMessage)) {
+      const dbgWin = window as any;
+      dbgWin.__zenQHidden = dbgWin.__zenQHidden || {};
+      if (!dbgWin.__zenQHidden[messageId]) {
+        dbgWin.__zenQHidden[messageId] = true;
+      }
+      return null;
+    }
     return (
       <QuestionRenderer
         questions={hasQuestions ? group.questions : undefined}

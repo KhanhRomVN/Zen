@@ -83,7 +83,9 @@ export class PromptBuilder {
     // Skip wrapping for tool execution results (they start with "Output:" or "[tool_name for '...'] Result:")
     const trimmedContent = content.trim();
     const isToolResult =
-      trimmedContent.startsWith('Output:') || /^\[.+?\] Result:/.test(trimmedContent); // Match any tool result format: [tool_name ...] Result:
+      trimmedContent.startsWith('Output:') ||
+      trimmedContent.startsWith('<agent-message') ||
+      /^\[.+?\] Result:/.test(trimmedContent); // Match any tool result format: [tool_name ...] Result:
     const fullContent =
       skipFirstRequestLogic || isToolResult
         ? content

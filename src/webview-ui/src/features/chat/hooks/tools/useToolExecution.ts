@@ -14,12 +14,16 @@ import {
 } from '../../services/tool-result.service';
 import { useToolHostEvents } from './useToolHostEvents';
 import { extensionService, messageDispatcher } from '@/shared/platform/extension.service';
-import { EXECUTION_STATUS, TOOL_ACTION_TYPES, TERMINAL_STATUS } from "../../constants/chat.constants";
-import { getToolTimeout } from "../../tools/tool-tag.registry";
+import {
+  EXECUTION_STATUS,
+  TOOL_ACTION_TYPES,
+  TERMINAL_STATUS,
+} from '../../constants/chat.constants';
+import { getToolTimeout } from '../../tools/tool-tag.registry';
 import { getExecutor } from '../../executors';
 import { ProviderConnectionStore } from '../../stores/provider_connection.store';
 import type { ExecutorContext, ExecutorOptions } from '../../types/executor.types';
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
 
 interface UseToolExecutionProps {
   sendMessage: (
@@ -168,7 +172,6 @@ export const useToolExecution = ({
     async (action: any, bypassIgnore: boolean = false): Promise<string | null> => {
       const context = buildExecutorContext(action.responseNumber);
       const options: ExecutorOptions = { bypassIgnore };
-
 
       const executor = await getExecutor(
         action.type,
@@ -337,7 +340,10 @@ export const useToolExecution = ({
             const cleanOutput = stripToolResultFormatting(result);
             const isError = isToolResultError(result);
 
-            if (action.type !== TOOL_REGISTRY.runCommand.id && action.type !== TOOL_REGISTRY.listFiles.id) {
+            if (
+              action.type !== TOOL_REGISTRY.runCommand.id &&
+              action.type !== TOOL_REGISTRY.listFiles.id
+            ) {
               setToolOutputs((prev) => {
                 const existing = prev[actionId];
 
@@ -438,7 +444,6 @@ export const useToolExecution = ({
             if (!isQuestionAnswered) {
             } else {
               flushedMessageIdsRef.current.add(message.id);
-
               const hasAnyError = buffer.some(isToolResultError);
 
               // 🔧 Check if any error is from malformed tool (MISSING_PARAMS, INVALID_XML, etc.)

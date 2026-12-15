@@ -239,9 +239,7 @@ export const useChatSession = ({
     onTurnComplete: handleTurnComplete,
     onRequestError: (error: string) => {
       if (!isSubAgent || !workflowAgentId || isStoppedRef.current) return;
-      useWorkflowStore
-        .getState()
-        .deliver(workflowAgentId, 'orchestrator', buildErrorReport(error));
+      useWorkflowStore.getState().deliver(workflowAgentId, 'orchestrator', buildErrorReport(error));
     },
   });
 
@@ -257,6 +255,7 @@ export const useChatSession = ({
   const { wrappedSendMessage, memoizedWrappedSendMessage } = useChatSendMessage({
     sendMessage,
     currentConversationId,
+    workflowAgentId,
     isStoppedRef,
     scrollToBottomRef,
     revertParentMessageIdRef,
@@ -352,12 +351,16 @@ export const useChatSession = ({
     workflowAgentId ? s.activity[workflowAgentId]?.state : undefined,
   );
   // ASSUMED: chỉ nhận tin khi agent rảnh: không stream/chờ response, không chạy tool, không chờ duyệt, không ở QuestionUI
+  // ASSUMED: có conversationId mà messages còn rỗng nghĩa là đang restore, chưa được nhận tin vì sẽ bị coi là req1
   const inboxBlocked =
+    isLoadingConversation ||
     isStreaming ||
     isProcessing ||
+    (!!currentConversationId && messages.length === 0) ||
     (activityState !== undefined && activityState !== 'idle') ||
     (lastParsedMessage?.role === 'assistant' &&
       !!lastParsedMessage.parsed?.contentBlocks?.some((b: any) => b.type === 'question'));
+
   useWorkflowInbox({
     agentId: workflowAgentId,
     isProcessing,

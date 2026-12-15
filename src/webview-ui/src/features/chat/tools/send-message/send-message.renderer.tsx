@@ -22,6 +22,7 @@ import { getFaviconUrl } from "@/features/chat/utils/chat_header.util";
 import ErrorBlock from "../error/ErrorBlock";
 import { humanizeAgentId, useAgentConfigInfo } from "../shared/agent-card";
 import { ToolRow } from "../shared/tool-row";
+import { Reveal } from "../shared/reveal";
 
 /**
  * Renderer cho tool send_message.
@@ -152,7 +153,8 @@ export const SendMessageRenderer: React.FC<BaseRendererProps> = ({
           />
         )}
 
-        {canToggle && !isCollapsed && (
+        {canToggle && (
+          <Reveal open={!isCollapsed}>
           <div
             style={{
               padding: "6px 10px",
@@ -167,6 +169,7 @@ export const SendMessageRenderer: React.FC<BaseRendererProps> = ({
           >
             {message}
           </div>
+          </Reveal>
         )}
       </ToolRow>
     </div>

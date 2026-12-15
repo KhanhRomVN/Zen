@@ -1,8 +1,7 @@
-import { Message } from "../types/message.types";
-import { calculateTokens } from "./conversation.service";
+import { Message } from '../types/message.types';
+import { calculateTokens } from './conversation.service';
 
-
-import mockResponse from "../__mock__/mock-response.txt";
+import mockResponse from '../__mock__/mock-response.txt';
 
 const MOCK_CHUNK_SIZE = 40;
 
@@ -12,15 +11,13 @@ const createMockResponse = (text: string): Response => {
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
       if (offset >= text.length) {
-        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         controller.close();
         return;
       }
       const content = text.slice(offset, offset + MOCK_CHUNK_SIZE);
       offset += MOCK_CHUNK_SIZE;
-      controller.enqueue(
-        encoder.encode(`data: ${JSON.stringify({ content })}\n\n`),
-      );
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`));
     },
   });
   return new Response(stream, { status: 200 });
@@ -69,16 +66,12 @@ export class StreamingService {
     assistantMessage: Message,
     callbacks: StreamCallbacks,
   ): string {
-    let backendConversationId = "";
+    let backendConversationId = '';
 
-    if (dataStr === "[DONE]") return backendConversationId;
+    if (dataStr === '[DONE]') return backendConversationId;
 
     // Handle UUID conversation_id
-    if (
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        dataStr,
-      )
-    ) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dataStr)) {
       return dataStr;
     }
 
@@ -87,7 +80,7 @@ export class StreamingService {
 
       // Handle stream error
       if (data.error) {
-        const code = data.error_code ? `[${data.error_code}] ` : "";
+        const code = data.error_code ? `[${data.error_code}] ` : '';
         const err = new Error(`${code}${data.error}`);
         (err as any).isServerError = true;
         throw err;
@@ -103,12 +96,10 @@ export class StreamingService {
       // Metadata
       const metaObj = data.meta || data.metadata;
       if (metaObj) {
-        if (metaObj.providerId)
-          assistantMessage.providerId = metaObj.providerId;
+        if (metaObj.providerId) assistantMessage.providerId = metaObj.providerId;
         if (metaObj.modelId) assistantMessage.modelId = metaObj.modelId;
         if (metaObj.accountId) assistantMessage.accountId = metaObj.accountId;
-        if (metaObj.websiteUrl)
-          assistantMessage.websiteUrl = metaObj.websiteUrl;
+        if (metaObj.websiteUrl) assistantMessage.websiteUrl = metaObj.websiteUrl;
         if (metaObj.email) assistantMessage.email = metaObj.email;
         if (metaObj.response_message_id)
           assistantMessage.response_message_id = metaObj.response_message_id;
@@ -134,8 +125,7 @@ export class StreamingService {
       }
 
       if (data.thinking) {
-        assistantMessage.thinking =
-          (assistantMessage.thinking || "") + data.thinking;
+        assistantMessage.thinking = (assistantMessage.thinking || '') + data.thinking;
       }
     } catch (e) {
       if (e instanceof Error && (e as any).isServerError) throw e;
@@ -149,10 +139,8 @@ export class StreamingService {
     callbacks: StreamCallbacks,
   ): Promise<{ message: Message; backendConversationId: string }> {
     // 🐛 DEBUG: Read thinking/search state from localStorage
-    const thinkingEnabled =
-      localStorage.getItem("zen-thinking-enabled") === "true";
-    const searchEnabled = localStorage.getItem("zen-search-enabled") === "true";
-
+    const thinkingEnabled = localStorage.getItem('zen-thinking-enabled') === 'true';
+    const searchEnabled = localStorage.getItem('zen-search-enabled') === 'true';
 
     const body = {
       modelId: config.model?.id,
@@ -160,23 +148,15 @@ export class StreamingService {
       accountId: config.account?.id,
       messages: config.messages,
       stream: true,
-      ...(config.conversationId
-        ? { conversationId: config.conversationId }
-        : {}),
-      ...(config.parentMessageId
-        ? { parent_message_id: config.parentMessageId }
-        : {}),
+      ...(config.conversationId ? { conversationId: config.conversationId } : {}),
+      ...(config.parentMessageId ? { parent_message_id: config.parentMessageId } : {}),
       thinking: thinkingEnabled,
       search: searchEnabled,
       ...(config.userAction ? { user_action: config.userAction } : {}),
-      ...(config.editMessageId
-        ? { edit_message_id: config.editMessageId }
-        : {}),
+      ...(config.editMessageId ? { edit_message_id: config.editMessageId } : {}),
       // For Qwen normal chat: pass pre-generated fid so server stores the exact UUID.
       // edit flow already sets edit_message_id which doubles as the fid.
-      ...(config.messageFid && !config.editMessageId
-        ? { message_fid: config.messageFid }
-        : {}),
+      ...(config.messageFid && !config.editMessageId ? { message_fid: config.messageFid } : {}),
       ...(config.refFileIds && config.refFileIds.length > 0
         ? { ref_file_ids: config.refFileIds }
         : {}),
@@ -185,8 +165,8 @@ export class StreamingService {
     let response = mockResponse.trim()
       ? createMockResponse(mockResponse)
       : await fetch(`${config.apiUrl}/v1/chat/accounts/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
           signal: config.abortController.signal,
         });
@@ -196,32 +176,30 @@ export class StreamingService {
       try {
         const errBody = await response.json();
         const raw = errBody.error || errBody.message;
-        const msg = typeof raw === "string" ? raw : JSON.stringify(raw);
+        const msg = typeof raw === 'string' ? raw : JSON.stringify(raw);
         errorDetail = msg || errorDetail;
-        if (errBody.error_code)
-          errorDetail = `[${errBody.error_code}] ${errorDetail}`;
+        if (errBody.error_code) errorDetail = `[${errBody.error_code}] ${errorDetail}`;
       } catch {}
       throw new Error(errorDetail);
     }
 
-
-    if (!response.body) throw new Error("No response body");
+    if (!response.body) throw new Error('No response body');
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
+    let rawSse = '';
 
     let assistantMessage: Message = {
       id: `msg-${Date.now()}-assistant`,
-      role: "assistant",
-      content: "",
+      role: 'assistant',
+      content: '',
       timestamp: Date.now(),
     };
 
-    let backendConversationId = "";
+    let backendConversationId = '';
     let done = false;
-    let buffer = "";
+    let buffer = '';
     let firstChunkReceived = false;
-
 
     // First-chunk timeout — P0-01 FIX: call abort() on controller, not dispatchEvent
     const FIRST_CHUNK_TIMEOUT_MS = 305_000;
@@ -232,35 +210,36 @@ export class StreamingService {
     }, FIRST_CHUNK_TIMEOUT_MS);
 
     try {
-    while (!done) {
-      const { value, done: readerDone } = await reader.read();
-      done = readerDone;
+      while (!done) {
+        const { value, done: readerDone } = await reader.read();
+        done = readerDone;
 
-      if (value) {
-        if (!firstChunkReceived) {
-          firstChunkReceived = true;
-          clearTimeout(firstChunkTimer);
-        }
+        if (value) {
+          if (!firstChunkReceived) {
+            firstChunkReceived = true;
+            clearTimeout(firstChunkTimer);
+          }
 
-        const chunk = decoder.decode(value, { stream: true });
-        buffer += chunk;
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
+          const chunk = decoder.decode(value, { stream: true });
+          rawSse += chunk;
+          buffer += chunk;
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
 
-        // P0-02 FIX: Use shared processing function
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const dataStr = line.slice(6).trim();
-            const convId = StreamingService.processSseDataLine(
-              dataStr,
-              assistantMessage,
-              callbacks,
-            );
-            if (convId) backendConversationId = convId;
+          // P0-02 FIX: Use shared processing function
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              const convId = StreamingService.processSseDataLine(
+                dataStr,
+                assistantMessage,
+                callbacks,
+              );
+              if (convId) backendConversationId = convId;
+            }
           }
         }
       }
-    }
     } finally {
       // P0-01 FIX: cleanup timer in finally block
       clearTimeout(firstChunkTimer);
@@ -268,18 +247,15 @@ export class StreamingService {
 
     // P0-02 FIX: Flush decoder and process remaining buffer BEFORE onContent callback
     const finalChunk = decoder.decode(undefined, { stream: false });
-    if (finalChunk) buffer += finalChunk;
+    if (finalChunk) {
+      buffer += finalChunk;
+      rawSse += finalChunk;
+    }
 
-    const remainingLines = buffer
-      .split("\n")
-      .filter((l) => l.trim().startsWith("data: "));
+    const remainingLines = buffer.split('\n').filter((l) => l.trim().startsWith('data: '));
     for (const line of remainingLines) {
       const dataStr = line.slice(6).trim();
-      const convId = StreamingService.processSseDataLine(
-        dataStr,
-        assistantMessage,
-        callbacks,
-      );
+      const convId = StreamingService.processSseDataLine(dataStr, assistantMessage, callbacks);
       if (convId) backendConversationId = convId;
     }
 
@@ -304,7 +280,6 @@ export class StreamingService {
     assistantMessage.rawResponse = assistantMessage.thinking
       ? `${assistantMessage.thinking}\n\n${assistantMessage.content}`
       : assistantMessage.content;
-
 
     return { message: assistantMessage, backendConversationId };
   }

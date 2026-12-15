@@ -23,6 +23,7 @@ import {
 
 // COMPONENTS
 import { ToolRow } from "../shared/tool-row";
+import { Reveal } from "../shared/reveal";
 import { FOCUS_AGENT_PANEL_EVENT } from "../create-agent/create-agent.executor";
 
 interface AgentItem {
@@ -268,7 +269,8 @@ export const ListAgentsRenderer: React.FC<BaseRendererProps> = ({
           </div>
         )}
 
-        {hasList && !isCollapsed && (
+        {hasList && (
+          <Reveal open={!isCollapsed}>
           <div
             style={{
               display: "flex",
@@ -286,6 +288,7 @@ export const ListAgentsRenderer: React.FC<BaseRendererProps> = ({
               />
             ))}
           </div>
+          </Reveal>
         )}
       </ToolRow>
     </div>

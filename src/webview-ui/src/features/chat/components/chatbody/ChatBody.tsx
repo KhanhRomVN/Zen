@@ -48,6 +48,7 @@ import RetryConfirmDrawer from '../revert/RetryConfirmDrawer';
 // ── Types ─
 import { ExtendedChatBodyProps } from '../../types/chat-body.types';
 import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
+import { parseQuestionAnswerTag } from '@/features/chat/utils/question-answer.util';
 
 export type { ExtendedChatBodyProps };
 // ─── Component ─────────────────────────────────────────────────────────
@@ -292,6 +293,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
 
   // Refs to manage waiting timer without causing unnecessary re-renders of the whole list
   const requestStartTimeRef = useRef<number | null>(null);
+  const hasProcessedRef = useRef(false);
+  if (isProcessing) hasProcessedRef.current = true;
   const prevIsProcessingRef = useRef<boolean>(false);
 
   // Detect rising edge of isProcessing to capture start time synchronously during render
@@ -343,7 +346,12 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
   }, [scrollToBottom, scrollToBottomRef]);
 
   const visibleMessages = useMemo(
-    () => messages.filter((msg) => !msg.uiHidden && !msg.isCancelled),
+    () =>
+      messages.filter(
+        (msg) =>
+          (!msg.uiHidden || (msg.role === 'user' && !!parseAgentMessage(msg.content))) &&
+          !msg.isCancelled,
+      ),
     [messages, firstRequestMessageId],
   );
 
@@ -442,14 +450,20 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               return (
                 <MessageBoxWithErrorBoundary
                   key={message.id}
-                  message={message}
+                  message={{
+                    ...message,
+                    questionAnswers: getAnswers(message) ?? message.questionAnswers,
+                  }}
                   parsedContent={
                     inSection
                       ? {
                           ...parsedMessage.parsed,
                           contentBlocks: parsedMessage.parsed.contentBlocks.filter(
                             (b: any) =>
-                              b.type === 'tool' && (!actionFilter || actionFilter(b.actionIndex)),
+                              (b.type === 'tool' &&
+                                (!actionFilter || actionFilter(b.actionIndex))) ||
+                              // ASSUMED: actionFilter(Infinity) = bộ lọc phần đuôi (idx >= doneCount) nên giữ lại question chưa trả lời
+                              (b.type === 'question' && (!actionFilter || actionFilter(Infinity))),
                           ),
                         }
                       : parsedMessage.parsed
@@ -502,6 +516,21 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
 
             // ASSUMED: message cuối có action xong lẫn chờ duyệt thì tách: action xong đầu message vào section, phần còn lại hiện bình thường
             const leadingDoneByMessage = new Map<string, number>();
+            // ASSUMED: questionAnswers có thể mất khỏi message (cache/sync), nên suy lại từ thẻ <question-answer> của user message ngay sau
+            const getAnswers = (
+              m: (typeof visibleMessages)[number],
+            ): Record<string, any> | undefined => {
+              if (m.role !== 'assistant') return undefined;
+              if (m.questionAnswers && Object.keys(m.questionAnswers).length > 0)
+                return m.questionAnswers;
+              const at = messages.findIndex((x) => x.id === m.id);
+              const answerMsg = messages
+                .slice(at + 1)
+                .find((x) => x.role === 'user' && parseQuestionAnswerTag(x.content));
+              return answerMsg
+                ? (parseQuestionAnswerTag(answerMsg.content) ?? undefined)
+                : undefined;
+            };
             const isAnsweredQuestion = (m: (typeof visibleMessages)[number]): boolean => {
               if (m.role !== 'assistant') return false;
               const blocks: any[] =
@@ -510,12 +539,12 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               return (
                 questions.length > 0 &&
                 blocks.every((b) =>
-                  ['question', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                  ['question', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
                 ) &&
                 questions.every(
                   (b) =>
                     b.questions?.length > 0 &&
-                    b.questions.every((q: any) => m.questionAnswers?.[q.id] !== undefined),
+                    b.questions.every((q: any) => getAnswers(m)?.[q.id] !== undefined),
                 )
               );
             };
@@ -559,16 +588,31 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 return false;
               const parsed = parsedMessages.find((pm) => pm.id === message.id)?.parsed;
               if (!parsed) return false;
-              if (message.thinking?.trim()) return false;
+              if (message.thinking?.trim()) {
+                return false;
+              }
               if (!parsed.actions || parsed.actions.length === 0) return false;
               const blocks: any[] = parsed.contentBlocks ?? [];
+              // ASSUMED: message vừa có tool vừa có question chỉ gộp vào section khi mọi question đã được trả lời
+              const mixedAnswers = getAnswers(message);
+              const hasOpenQuestion = blocks.some(
+                (b) =>
+                  b.type === 'question' &&
+                  b.questions?.length > 0 &&
+                  !b.questions.every((q: any) => mixedAnswers?.[q.id] !== undefined),
+              );
               if (
                 blocks.some(
-                  (b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                  (b) =>
+                    !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type) &&
+                    !(
+                      b.type === 'question' &&
+                      b.questions?.length > 0 &&
+                      (hasOpenQuestion || b.questions.every((q: any) => mixedAnswers?.[q.id] !== undefined))
+                    ),
                 )
               )
                 return false;
-              // markdown giữa các tool không hiển thị được trong section nên không gộp; markdown sau tool cuối được đưa xuống tail
               const firstTool = blocks.findIndex((b) => b.type === 'tool');
               const lastTool = blocks.map((b) => b.type).lastIndexOf('tool');
               if (blocks.slice(firstTool + 1, lastTool).some((b) => b.type === 'markdown'))
@@ -605,7 +649,7 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               )
                 leadingDone++;
               leadingDoneByMessage.set(message.id, isLastInConversation ? leadingDone : 0);
-              return groupable;
+              return groupable && !hasOpenQuestion;
             };
 
             const getTrailingMarkdown = (messageId: string): string => {
@@ -736,6 +780,7 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 return (
                   <ToolSection
                     key={`tool-section-${m.id}-${k}`}
+                    collapseOnMount={hasProcessedRef.current}
                     barProps={
                       k === 0
                         ? {
@@ -808,7 +853,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 let tailIdx = end;
                 while (
                   visibleMessages[tailIdx]?.role === 'user' &&
-                  !visibleMessages[tailIdx].content.includes('## User Message')
+                  !visibleMessages[tailIdx].content.includes('## User Message') &&
+                  !isIncoming(visibleMessages[tailIdx])
                 )
                   tailIdx++;
                 const tailCandidate = visibleMessages[tailIdx];
@@ -847,9 +893,16 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   isAnsweredQuestion(m)
                     ? ['question']
                     : m.role === 'assistant'
-                      ? (parsedMessages
-                          .find((pm) => pm.id === m.id)
-                          ?.parsed?.actions?.map((a: any) => a.type) ?? [])
+                      ? [
+                          ...(parsedMessages
+                            .find((pm) => pm.id === m.id)
+                            ?.parsed?.actions?.map((a: any) => a.type) ?? []),
+                          ...((
+                            parsedMessages.find((pm) => pm.id === m.id)?.parsed?.contentBlocks ?? []
+                          ).some((b: any) => b.type === 'question')
+                            ? ['question']
+                            : []),
+                        ]
                       : [TOOL_REGISTRY.receiveMessage.id],
                 );
                 toolTypes.push(...afterIncoming.map(() => TOOL_REGISTRY.receiveMessage.id));
@@ -872,6 +925,7 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 nodes.push(
                   <ToolSection
                     key={`tool-section-${run[0].id}`}
+                    collapseOnMount={hasProcessedRef.current}
                     barProps={{
                       range: {
                         label:
@@ -961,7 +1015,10 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 const partialActions: any[] =
                   parsedMessages.find((pm) => pm.id === partialMsg.id)?.parsed?.actions ?? [];
                 const doneCount = leadingDoneByMessage.get(partialMsg.id) ?? 0;
-                if (doneCount > 0 && doneCount < partialActions.length) {
+                const partialHasQuestion = (
+                  parsedMessages.find((pm) => pm.id === partialMsg.id)?.parsed?.contentBlocks ?? []
+                ).some((b: any) => b.type === 'question');
+                if (doneCount > 0 && (doneCount < partialActions.length || partialHasQuestion)) {
                   const partialPrevUser =
                     messages
                       .slice(
@@ -974,6 +1031,7 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   nodes.push(
                     <ToolSection
                       key={`tool-section-${partialMsg.id}`}
+                      collapseOnMount={hasProcessedRef.current}
                       barProps={{
                         range: {
                           label: `[${partialNumber}]`,
@@ -1060,6 +1118,10 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 ),
               });
             });
+            const dbgMergeSig = `${nodes.flat().length}>${merged.length}`;
+            if ((window as any).__zenMergeSig !== dbgMergeSig) {
+              (window as any).__zenMergeSig = dbgMergeSig;
+            }
             return merged;
           })()}
 

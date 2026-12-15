@@ -1,6 +1,8 @@
-import { useCallback } from "react";
-import type { MutableRefObject } from "react";
-import { useQueuedMessageStore } from "../../stores/queued_message.store";
+import { useCallback } from 'react';
+import type { MutableRefObject } from 'react';
+import { useQueuedMessageStore } from '../../stores/queued_message.store';
+import { useWorkflowStore } from '../../stores/workflow.store';
+import { wrapAgentMessage } from '../workflow/useWorkflowInbox';
 
 export interface SendExtraOptions {
   user_action?: string;
@@ -11,6 +13,7 @@ export interface SendExtraOptions {
 interface UseChatSendMessageOptions {
   sendMessage: (...args: any[]) => any;
   currentConversationId: string | null;
+  workflowAgentId?: string | null;
   isStoppedRef: MutableRefObject<boolean>;
   scrollToBottomRef: MutableRefObject<(() => void) | null>;
   revertParentMessageIdRef: MutableRefObject<string | null>;
@@ -20,6 +23,7 @@ interface UseChatSendMessageOptions {
 export const useChatSendMessage = ({
   sendMessage,
   currentConversationId,
+  workflowAgentId,
   isStoppedRef,
   scrollToBottomRef,
   revertParentMessageIdRef,
@@ -46,20 +50,16 @@ export const useChatSendMessage = ({
       }
 
       const parentMsgId =
-        extraOptions?.parent_message_id ??
-        revertParentMessageIdRef.current ??
-        undefined;
+        extraOptions?.parent_message_id ?? revertParentMessageIdRef.current ?? undefined;
       if (!extraOptions?.parent_message_id) {
         revertParentMessageIdRef.current = null;
         if (parentMsgId && currentConversationId) {
-          sessionStorage.removeItem(
-            `zen-revert-parent:${currentConversationId}`,
-          );
+          sessionStorage.removeItem(`zen-revert-parent:${currentConversationId}`);
         }
       } else {
         revertParentMessageIdRef.current = null;
       }
-      const queued = useQueuedMessageStore.getState().take(currentConversationId ?? "");
+      const queued = useQueuedMessageStore.getState().take(currentConversationId ?? '');
       if (queued) {
         // ASSUMED: request tool-result không bọc user-message nên bọc message hàng đợi; request người dùng thì nối thẳng
         const isToolResult =
@@ -68,6 +68,20 @@ export const useChatSendMessage = ({
           ? `${content}\n\n## User Message\n<user-message>\n${queued.text}\n</user-message>`
           : `${content}\n${queued.text}`;
         files = [...(files ?? []), ...queued.files];
+      }
+
+      // ASSUMED: request tự động (tool result / question) gom toàn bộ tin trong inbox của agent vào cuối nội dung thay vì gửi request riêng
+      if (
+        workflowAgentId &&
+        (skipFirstRequestLogic || /^(Output:|\[.+?\] Result:)/.test(content.trim()))
+      ) {
+        const wf = useWorkflowStore.getState();
+        const pending = wf.inbox[workflowAgentId] ?? [];
+        if (pending.length > 0) {
+          pending.forEach(() => wf.shiftInbox(workflowAgentId));
+          const wrapped = pending.map((p) => wrapAgentMessage(p.from, p.content)).join('\n\n');
+          content = `${content}\n\n${wrapped}`;
+        }
       }
       return sendMessage(
         content,
@@ -81,7 +95,7 @@ export const useChatSendMessage = ({
         extraOptions,
       );
     },
-    [sendMessage, currentConversationId],
+    [sendMessage, currentConversationId, workflowAgentId],
   );
 
   const memoizedWrappedSendMessage = useCallback(

@@ -95,13 +95,14 @@ const changedOnlyStorage: PersistStorage<WorkflowState> = {
     return raw ? JSON.parse(raw) : null;
   },
   setItem: (name, value) => {
-    const { configs, agents, messages, agentUsage } = value.state;
+    const { configs, agents, messages, agentUsage, inbox } = value.state;
     if (
       lastSaved &&
       lastSaved.configs === configs &&
       lastSaved.agents === agents &&
       lastSaved.messages === messages &&
-      lastSaved.agentUsage === agentUsage
+      lastSaved.agentUsage === agentUsage &&
+      lastSaved.inbox === inbox
     )
       return;
     localStorage.setItem(name, JSON.stringify(value));
@@ -295,6 +296,7 @@ export const useWorkflowStore = create<WorkflowState>()(
           agents: s.agents,
           messages: s.messages,
           agentUsage: s.agentUsage,
+          inbox: s.inbox,
         }) as unknown as WorkflowState,
       merge: (persisted, current) => {
         const saved = (persisted as Partial<WorkflowState> | undefined) ?? {};
@@ -308,6 +310,7 @@ export const useWorkflowStore = create<WorkflowState>()(
           agents,
           messages: saved.messages ?? current.messages,
           agentUsage: saved.agentUsage ?? current.agentUsage,
+          inbox: saved.inbox ?? current.inbox,
         };
       },
     },

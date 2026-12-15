@@ -22,7 +22,9 @@ import { TOOL_REGISTRY } from "../tool.registry";
 
 const TOOL_ROW_CSS = `
 .tr-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 4px 8px; }
-.tr-wrap { border-left: 2px solid var(--tr-color); }
+.tr-wrap { border-left: 2px solid var(--tr-color); animation: tr-in .2s ease-out both; }
+@keyframes tr-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tr-wrap, .tr-row.partial { animation: none; } }
 .tr-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 2px 36px; }
 .tr-wrap .tr-body > * { margin-top: 0 !important; border-radius: 6px; background-color: var(--vscode-editor-background, var(--vscode-textCodeBlock-background)); }
 .tr-wrap .tr-body > *, .tr-wrap .tr-body > * > * { border-color: transparent !important; outline: none !important; }

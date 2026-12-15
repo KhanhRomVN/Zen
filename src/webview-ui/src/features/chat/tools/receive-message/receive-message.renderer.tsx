@@ -20,6 +20,7 @@ import { getFaviconUrl } from "@/features/chat/utils/chat_header.util";
 // COMPONENTS
 import { humanizeAgentId, useAgentConfigInfo } from "../shared/agent-card";
 import { ToolRow } from "../shared/tool-row";
+import { Reveal } from "../shared/reveal";
 import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
 
 /**
@@ -120,7 +121,8 @@ export const ReceiveMessageRow: React.FC<{
           ) : undefined
         }
       >
-        {canToggle && !isCollapsed && (
+        {canToggle && (
+          <Reveal open={!isCollapsed}>
           <div
             style={{
               padding: "6px 10px",
@@ -135,6 +137,7 @@ export const ReceiveMessageRow: React.FC<{
           >
             {body}
           </div>
+          </Reveal>
         )}
       </ToolRow>
     </div>

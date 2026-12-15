@@ -9,6 +9,7 @@ import MultiChoiceQuestion from "./MultiChoiceQuestion";
 import TextQuestion from "./TextQuestion";
 import ConfirmQuestion from "./ConfirmQuestion";
 import QuestionSummary from "./QuestionSummary";
+import { ToolRow } from "../shared/tool-row";
 import { deriveQuestionDraft } from "@/features/chat/utils/question_utils.util";
 import "./QuestionBlock.css";
 
@@ -657,66 +658,24 @@ const QuestionAnswerBlock: React.FC<QuestionAnswerBlockProps> = ({
   // If in summary mode, render summary view
   if (isSummaryMode && isPaginated) {
     return (
-      <QuestionSummary
-        questions={questions}
-        answers={answers}
-        title={title}
-      />
+      <ToolRow toolIcon="question" name="Question" tone="success">
+        <QuestionSummary
+          questions={questions}
+          answers={answers}
+          title={title}
+        />
+      </ToolRow>
     );
   }
 
   return (
-    <div style={wrapperStyle}>
-      <div
-        className="terminal-block-header"
-        style={{
-          paddingTop: "4px",
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          width: "100%",
-        }}
-      >
-        <div className="terminal-info" style={{ flex: 1, minWidth: 0 }}>
-          <div className="terminal-header-top">
-            <div
-              style={{
-                marginTop: "1px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "2px",
-                flex: 1,
-                minWidth: 0,
-                width: "100%",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "8px",
-                  flexWrap: "nowrap",
-                }}
-              >
-                <span
-                  className="codicon codicon-question"
-                  style={{ fontSize: "14px", marginTop: "2px" }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        {isAllAnswered && (
-          <div
-            className="header-actions"
-            style={{ flexShrink: 0, marginLeft: "8px" }}
-          >
-            {renderNavIcons()}
-          </div>
-        )}
-      </div>
-
-      <div style={{ marginTop: "8px" }}>
+    <ToolRow
+      toolIcon="question"
+      name="Question"
+      tone={isAllAnswered ? "success" : "pending"}
+      trailing={isAllAnswered ? renderNavIcons() : undefined}
+    >
+      <div className="tr-flat" style={{ marginTop: "8px" }}>
         <div
           style={{
             fontSize: "14px",
@@ -1004,7 +963,7 @@ const QuestionAnswerBlock: React.FC<QuestionAnswerBlockProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </ToolRow>
   );
 };
 

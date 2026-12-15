@@ -34,7 +34,7 @@ import {
 import { buildParseDebugInfo } from '../../services/response_processing.service';
 import { indexToolActions } from '../../services/tool_action.service';
 import { MAX_MOCK_REQUESTS, MAX_NO_TAG_RETRY } from '../../services/chat_retry.policy';
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
 
 export { parseQuestionAnswerTag };
 
@@ -170,8 +170,26 @@ export const useChatLLM = ({
     setMessages,
     currentConversationIdRef,
     backendConversationIdRef,
-    saveConversation: async (sessionId, folderPath, msgs, convId, session, skipTs, _uiHidden, backendId) => {
-      await saveConversation(sessionId, folderPath, msgs, convId, session, skipTs, undefined, backendId);
+    saveConversation: async (
+      sessionId,
+      folderPath,
+      msgs,
+      convId,
+      session,
+      skipTs,
+      _uiHidden,
+      backendId,
+    ) => {
+      await saveConversation(
+        sessionId,
+        folderPath,
+        msgs,
+        convId,
+        session,
+        skipTs,
+        undefined,
+        backendId,
+      );
     },
   });
   /**
@@ -405,7 +423,27 @@ export const useChatLLM = ({
       const updatedMessages = [...filteredMessages, userMessage];
 
       // Parse question answers
-      const parsedAnswers = parseQuestionAnswerTag(content);
+      // ASSUMED: request tự gửi sau khi trả lời question dùng dạng `[question: ".."] Answer: {json}` nên đọc thêm dạng này để message gắn đúng questionAnswers
+      const parsedAnswers =
+        parseQuestionAnswerTag(content) ??
+        (() => {
+          const line = content
+            .split('\n')
+            .find((l) => l.startsWith('[question: ') && l.includes('] Answer: '));
+          if (!line) return null;
+          try {
+            const payload = JSON.parse(
+              line.slice(line.indexOf('] Answer: ') + '] Answer: '.length),
+            );
+            return payload?.allAnswered &&
+              payload.answers &&
+              Object.keys(payload.answers).length > 0
+              ? payload.answers
+              : null;
+          } catch {
+            return null;
+          }
+        })();
       if (parsedAnswers) {
         for (let i = updatedMessages.length - 2; i >= 0; i--) {
           const msg = updatedMessages[i];
@@ -622,190 +660,188 @@ export const useChatLLM = ({
         const claudeParsedContentRef = { value: '' };
         const mcpResultsRef: { value: NonNullable<Message['mcpToolCalls']> } = { value: [] };
         const streamResult = await StreamingService.streamChat(
-            {
-              apiUrl,
-              model: finalModel,
-              account: finalAccount,
-              messages: payloadMessages,
-              conversationId: convIdToSend,
-              parentMessageId: effectiveParentMessageId,
-              refFileIds: ref_file_ids,
-              abortController: abortController,
-              // Pass the pre-generated fid so the provider stores the exact UUID we saved.
-              // For edit flow: editMessageId is the fid to overwrite (same value as messageFid).
-              // For chat flow: messageFid ensures the stored fid matches what Qwen server uses.
-              ...(qwenMessageFid ? { messageFid: qwenMessageFid } : {}),
-              ...(extraOptions?.user_action ? { userAction: extraOptions.user_action } : {}),
-              ...(extraOptions?.edit_message_id
-                ? { editMessageId: extraOptions.edit_message_id }
-                : {}),
-            },
-            {
-              onMetadata: (meta) => {
-                // Update qwen parent ID
-                if (meta.parent_id) {
-                  qwenParentIdRef.current = meta.parent_id;
-                }
+          {
+            apiUrl,
+            model: finalModel,
+            account: finalAccount,
+            messages: payloadMessages,
+            conversationId: convIdToSend,
+            parentMessageId: effectiveParentMessageId,
+            refFileIds: ref_file_ids,
+            abortController: abortController,
+            // Pass the pre-generated fid so the provider stores the exact UUID we saved.
+            // For edit flow: editMessageId is the fid to overwrite (same value as messageFid).
+            // For chat flow: messageFid ensures the stored fid matches what Qwen server uses.
+            ...(qwenMessageFid ? { messageFid: qwenMessageFid } : {}),
+            ...(extraOptions?.user_action ? { userAction: extraOptions.user_action } : {}),
+            ...(extraOptions?.edit_message_id
+              ? { editMessageId: extraOptions.edit_message_id }
+              : {}),
+          },
+          {
+            onMetadata: (meta) => {
+              // Update qwen parent ID
+              if (meta.parent_id) {
+                qwenParentIdRef.current = meta.parent_id;
+              }
 
-                const toolEvent = (meta as any).mcp_tool_event;
-                if (toolEvent) {
-                  const calls: any[] = [...mcpResultsRef.value];
-                  const index = calls.findIndex((c) => c.call_id === toolEvent.call_id);
-                  const record = {
-                    ...calls[index],
-                    call_id: toolEvent.call_id,
-                    name: toolEvent.name,
-                    ...(toolEvent.phase === 'call'
-                      ? { arguments: toolEvent.arguments ?? {} }
-                      : { output: toolEvent.output ?? '', is_error: !!toolEvent.is_error }),
-                  };
-                  if (index === -1) calls.push(record);
-                  else calls[index] = record;
-                  mcpResultsRef.value = calls;
+              const toolEvent = (meta as any).mcp_tool_event;
+              if (toolEvent) {
+                const calls: any[] = [...mcpResultsRef.value];
+                const index = calls.findIndex((c) => c.call_id === toolEvent.call_id);
+                const record = {
+                  ...calls[index],
+                  call_id: toolEvent.call_id,
+                  name: toolEvent.name,
+                  ...(toolEvent.phase === 'call'
+                    ? { arguments: toolEvent.arguments ?? {} }
+                    : { output: toolEvent.output ?? '', is_error: !!toolEvent.is_error }),
+                };
+                if (index === -1) calls.push(record);
+                else calls[index] = record;
+                mcpResultsRef.value = calls;
 
-                  if (toolEvent.phase === 'result') {
-                    const actionIndex = index === -1 ? calls.length - 1 : index;
-                    const actionId = `${assistantMessageId}-action-${actionIndex}`;
-                    window.postMessage(
-                      {
-                        command: 'setToolOutput',
-                        actionId,
-                        output: record.output,
-                        isError: record.is_error,
-                      },
-                      '*',
-                    );
-                    window.postMessage(
-                      {
-                        command: record.is_error ? 'markActionFailed' : 'markActionClicked',
-                        actionId,
-                      },
-                      '*',
-                    );
-                  }
-
-                  const liveContent = formatToolCalls(
-                    calls.map((c) => ({ tool: c.name, params: c.arguments ?? {} })),
-                    conversationOverridesRef.current?.toolFormat ?? 'xml',
+                if (toolEvent.phase === 'result') {
+                  const actionIndex = index === -1 ? calls.length - 1 : index;
+                  const actionId = `${assistantMessageId}-action-${actionIndex}`;
+                  window.postMessage(
+                    {
+                      command: 'setToolOutput',
+                      actionId,
+                      output: record.output,
+                      isError: record.is_error,
+                    },
+                    '*',
                   );
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantMessageId
-                        ? {
-                            ...m,
-                            providerId: finalModel?.providerId,
-                            content: liveContent,
-                            mcpToolCalls: calls,
-                          }
-                        : m,
-                    ),
+                  window.postMessage(
+                    {
+                      command: record.is_error ? 'markActionFailed' : 'markActionClicked',
+                      actionId,
+                    },
+                    '*',
                   );
                 }
 
-                if (Array.isArray((meta as any).mcp_tool_calls)) {
-                  mcpResultsRef.value = (meta as any).mcp_tool_calls;
-                }
-
-                // Update last used model/account
-                if (meta.providerId || meta.modelId) {
-                  const serverModelId = meta.modelId || lastUsedModelRef.current?.id;
-                  const serverProviderId = meta.providerId || lastUsedModelRef.current?.providerId;
-                  const sentModelId = finalModel?.id;
-                  const sentProviderId = finalModel?.providerId;
-
-                  if (
-                    !lastUsedModelRef.current ||
-                    (serverModelId === sentModelId && serverProviderId === sentProviderId)
-                  ) {
-                    lastUsedModelRef.current = {
-                      id: serverModelId,
-                      providerId: serverProviderId,
-                    };
-                  }
-                }
-
-                if (meta.accountId) {
-                  lastUsedAccountRef.current = { id: meta.accountId };
-                }
-              },
-              onContinuing: (isContinuing) => {
-                setIsContinuingSync(isContinuing);
-              },
-
-              onFirstContent: () => {
+                const liveContent = formatToolCalls(
+                  calls.map((c) => ({ tool: c.name, params: c.arguments ?? {} })),
+                  conversationOverridesRef.current?.toolFormat ?? 'xml',
+                );
                 setMessages((prev) =>
                   prev.map((m) =>
-                    m.id === assistantMessageId ? { ...m, hasReceivedContent: true } : m,
+                    m.id === assistantMessageId
+                      ? {
+                          ...m,
+                          providerId: finalModel?.providerId,
+                          content: liveContent,
+                          mcpToolCalls: calls,
+                        }
+                      : m,
                   ),
                 );
-              },
+              }
 
-              onContent: (content) => {
-                // Anti-injection provider → strip conversation_title + parse tool markers.
-                // Path mapping luôn bật vì claude.ai web dùng sandbox path
-                // /home/claude/work/... cần convert về workspace.
-                let finalContent = content;
-                if ((finalModel?.providerId ?? '').toLowerCase() === 'claude') {
-                  finalContent = cleanClaudeSandboxTools(content);
-                } else if ((finalModel?.providerId ?? '').toLowerCase() === 'deepseek') {
-                  const dsmlDetected = hasDeepseekDSML(content);
-                  // Debug log - có thể xóa sau khi fix
-                  console.warn(
-                    '[DEBUG][DeepseekRaw] dsmlDetected:',
-                    dsmlDetected,
-                    'length:',
-                    content.length,
-                  );
-                  console.warn('[DEBUG][DeepseekRaw] raw content:\n' + content);
+              if (Array.isArray((meta as any).mcp_tool_calls)) {
+                mcpResultsRef.value = (meta as any).mcp_tool_calls;
+              }
 
-                  const processed = processDeepseekContent(
-                    content,
-                    conversationOverridesRef.current?.toolFormat ?? 'xml',
-                  );
-                  if (processed.convertedToolCount > 0) {
-                    finalContent = processed.content;
-                  }
-                  dsmlConvertFailedRef.current = dsmlDetected && hasDeepseekDSML(processed.content);
-                }
+              // Update last used model/account
+              if (meta.providerId || meta.modelId) {
+                const serverModelId = meta.modelId || lastUsedModelRef.current?.id;
+                const serverProviderId = meta.providerId || lastUsedModelRef.current?.providerId;
+                const sentModelId = finalModel?.id;
+                const sentProviderId = finalModel?.providerId;
 
-
-                if (mcpResultsRef.value.length > 0) {
-                  const calls = mcpResultsRef.value.map((c: any) => ({
-                    tool: c.name,
-                    params: c.arguments ?? {},
-                  }));
-                  const toolFormat = conversationOverridesRef.current?.toolFormat ?? 'xml';
-                  finalContent = `${formatToolCalls(calls, toolFormat)}\n\n${finalContent}`;
-                }
-
-                // Lưu vào ref để apply vào assistantMessage sau khi streamChat return
-                claudeParsedContentRef.value = finalContent;
-
-                // Update UI with parsed content (called ONCE at the end with full content)
-                setMessages((prev) => {
-                  const targetIndex = prev.findIndex((m) => m.id === assistantMessageId);
-                  if (targetIndex === -1) return prev;
-
-                  const currentMessage = prev[targetIndex];
-
-                  // Replace content and clear thinking
-                  const updatedMessage = {
-                    ...currentMessage,
-                    content: finalContent, // Replace with full parsed content
-                    thinking: undefined, // Clear thinking field after parsing
+                if (
+                  !lastUsedModelRef.current ||
+                  (serverModelId === sentModelId && serverProviderId === sentProviderId)
+                ) {
+                  lastUsedModelRef.current = {
+                    id: serverModelId,
+                    providerId: serverProviderId,
                   };
-                  const newArray = prev.slice();
-                  newArray[targetIndex] = updatedMessage;
-                  return newArray;
-                });
-              },
+                }
+              }
+
+              if (meta.accountId) {
+                lastUsedAccountRef.current = { id: meta.accountId };
+              }
             },
-          );
+            onContinuing: (isContinuing) => {
+              setIsContinuingSync(isContinuing);
+            },
+
+            onFirstContent: () => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMessageId ? { ...m, hasReceivedContent: true } : m,
+                ),
+              );
+            },
+
+            onContent: (content) => {
+              // Anti-injection provider → strip conversation_title + parse tool markers.
+              // Path mapping luôn bật vì claude.ai web dùng sandbox path
+              // /home/claude/work/... cần convert về workspace.
+              let finalContent = content;
+              if ((finalModel?.providerId ?? '').toLowerCase() === 'claude') {
+                finalContent = cleanClaudeSandboxTools(content);
+              } else if ((finalModel?.providerId ?? '').toLowerCase() === 'deepseek') {
+                const dsmlDetected = hasDeepseekDSML(content);
+                // Debug log - có thể xóa sau khi fix
+                console.warn(
+                  '[DEBUG][DeepseekRaw] dsmlDetected:',
+                  dsmlDetected,
+                  'length:',
+                  content.length,
+                );
+                console.warn('[DEBUG][DeepseekRaw] raw content:\n' + content);
+
+                const processed = processDeepseekContent(
+                  content,
+                  conversationOverridesRef.current?.toolFormat ?? 'xml',
+                );
+                if (processed.convertedToolCount > 0) {
+                  finalContent = processed.content;
+                }
+                dsmlConvertFailedRef.current = dsmlDetected && hasDeepseekDSML(processed.content);
+              }
+
+              if (mcpResultsRef.value.length > 0) {
+                const calls = mcpResultsRef.value.map((c: any) => ({
+                  tool: c.name,
+                  params: c.arguments ?? {},
+                }));
+                const toolFormat = conversationOverridesRef.current?.toolFormat ?? 'xml';
+                finalContent = `${formatToolCalls(calls, toolFormat)}\n\n${finalContent}`;
+              }
+
+              // Lưu vào ref để apply vào assistantMessage sau khi streamChat return
+              claudeParsedContentRef.value = finalContent;
+
+              // Update UI with parsed content (called ONCE at the end with full content)
+              setMessages((prev) => {
+                const targetIndex = prev.findIndex((m) => m.id === assistantMessageId);
+                if (targetIndex === -1) return prev;
+
+                const currentMessage = prev[targetIndex];
+
+                // Replace content and clear thinking
+                const updatedMessage = {
+                  ...currentMessage,
+                  content: finalContent, // Replace with full parsed content
+                  thinking: undefined, // Clear thinking field after parsing
+                };
+                const newArray = prev.slice();
+                newArray[targetIndex] = updatedMessage;
+                return newArray;
+              });
+            },
+          },
+        );
 
         const { message: assistantMessage, backendConversationId } = streamResult;
 
         lastStreamEndRef.current = Date.now();
-
         // Merge the final message from StreamingService with our tracked message
         assistantMessage.id = assistantMessageId;
         if (mcpResultsRef.value.length > 0) assistantMessage.mcpToolCalls = mcpResultsRef.value;
@@ -1064,7 +1100,6 @@ export const useChatLLM = ({
           return;
         }
 
-
         const errorMessage: Message = {
           id: `msg-${Date.now()}-error`,
           role: 'assistant',
@@ -1163,9 +1198,10 @@ export const useChatLLM = ({
       }
 
       // Pure updater: only compute new state
-      const updatedMessages = messages.map((m) =>
+      const updatedMessages = messagesRef.current.map((m) =>
         m.id === messageId ? { ...m, selectedOption: option } : m,
       );
+      messagesRef.current = updatedMessages;
       setMessages(updatedMessages);
 
       // Side effects run after setState
@@ -1195,25 +1231,28 @@ export const useChatLLM = ({
       );
 
       if (parsedPayload && parsedPayload.answers) {
-        // Guard check before triggering sendMessage
-        if (isProcessingRef.current) {
-          console.warn(`[Zen][handleSelectOption] Race condition detected - canceling auto-send`);
-          return;
-        }
-
-        setTimeout(() => {
-          // Final guard check inside timeout
+        const payload = parsedPayload;
+        // ASSUMED: đang processing (vd queued receive_message chạy trước) thì chờ rảnh rồi mới gửi answer, tối đa ~2 phút; trước đây bị hủy nên answer mất
+        const sendAnswer = (attempt: number) => {
           if (isProcessingRef.current) {
-            console.warn(`[Zen][handleSelectOption] Timeout guard: still processing, canceling`);
+            if (attempt >= 600) {
+              console.warn(
+                `[Zen][handleSelectOption] Still processing after 2 minutes, dropping question answer`,
+                { messageId },
+              );
+              return;
+            }
+            setTimeout(() => sendAnswer(attempt + 1), 200);
             return;
           }
 
           const promptText = formatQuestionAnswerPrompt(
-            parsedPayload.questions || [],
-            parsedPayload.answers || {},
+            payload.questions || [],
+            payload.answers || {},
           );
           sendMessage(promptText, undefined, undefined, undefined, true, undefined, true);
-        }, 100);
+        };
+        setTimeout(() => sendAnswer(0), 100);
       }
     },
     [selectedTab, sendMessage],

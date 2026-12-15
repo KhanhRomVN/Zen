@@ -23,6 +23,7 @@ import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 import { TreeBlock } from "@/shared/components/ui/TreeBlock";
 import ErrorBlock from "../error/ErrorBlock";
 import { ToolRow } from "../shared/tool-row";
+import { Reveal } from "../shared/reveal";
 
 export const FindFilesRenderer: React.FC<BaseRendererProps> = ({
   action,
@@ -107,7 +108,8 @@ export const FindFilesRenderer: React.FC<BaseRendererProps> = ({
         <ErrorBlock content={errorMessage} compact={true} maxHeight="300px" />
       )}
 
-      {codeContent && !isError && !isCollapsed && (
+      {codeContent && !isError && (
+        <Reveal open={!isCollapsed}>
         <div style={{ marginTop: "8px" }}>
           {(() => {
             const filePaths: string[] = [];
@@ -168,6 +170,7 @@ export const FindFilesRenderer: React.FC<BaseRendererProps> = ({
             );
           })()}
         </div>
+        </Reveal>
       )}
       </ToolRow>
     </div>

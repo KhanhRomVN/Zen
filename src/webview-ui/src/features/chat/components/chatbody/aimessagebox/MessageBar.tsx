@@ -338,6 +338,10 @@ export const MessageBar: React.FC<MessageBarProps> = ({
 
   const resTokens = message.usage?.completion_tokens ?? message.token_usage ?? 0;
 
+  React.useEffect(() => {
+    if (isStreaming || message.role !== 'assistant' || resTokens !== 0) return;
+  }, [isStreaming, message.id, resTokens]);
+
   const reqTokens =
     previousUserMessage?.token_usage ?? previousUserMessage?.usage?.prompt_tokens ?? 0;
 

@@ -23,6 +23,7 @@ import { getFolderIconPath } from "@/shared/files/file_icon_mapper.util";
 import { TreeBlock } from "@/shared/components/ui/TreeBlock";
 import ErrorBlock from "../error/ErrorBlock";
 import { ToolRow } from "../shared/tool-row";
+import { Reveal } from "../shared/reveal";
 
 export const ListFilesRenderer: React.FC<BaseRendererProps> = ({
   action,
@@ -158,10 +159,9 @@ export const ListFilesRenderer: React.FC<BaseRendererProps> = ({
         <ErrorBlock content={errorMessage} compact={true} maxHeight="300px" />
       )}
 
-      {codeContent &&
-        !isError &&
-        !isCollapsed &&
-        (() => {
+      {codeContent && !isError && (
+        <Reveal open={!isCollapsed}>
+        {(() => {
           const isEmpty = codeContent.includes(
             "is empty (no files or folders inside)",
           );
@@ -230,6 +230,8 @@ export const ListFilesRenderer: React.FC<BaseRendererProps> = ({
             />
           );
         })()}
+        </Reveal>
+      )}
       </ToolRow>
     </div>
   );

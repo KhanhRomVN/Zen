@@ -9,6 +9,7 @@ import { BaseRendererProps } from "@/features/chat/types/renderer.types";
 
 // COMPONENTS
 import { ToolRow } from "../shared/tool-row";
+import { Reveal } from "../shared/reveal";
 
 /**
  * Renderer cho tool read_skill (SKILL marketplace).
@@ -65,7 +66,8 @@ export const ReadSkillRenderer: React.FC<BaseRendererProps> = ({
           ) : undefined
         }
       >
-        {hasResult && !isCollapsed && (
+        {hasResult && (
+          <Reveal open={!isCollapsed}>
           <div
             style={{
               padding: "10px 12px",
@@ -82,6 +84,7 @@ export const ReadSkillRenderer: React.FC<BaseRendererProps> = ({
           >
             {output || "(no output)"}
           </div>
+          </Reveal>
         )}
       </ToolRow>
     </div>
