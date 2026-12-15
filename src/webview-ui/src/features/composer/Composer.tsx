@@ -143,9 +143,9 @@ export const ComposerEditor = ({
           !isHistoryMode &&
           isConnected &&
           !isLoadingCache &&
-          !isProcessing &&
           !isTokenLimitExceeded
         ) {
+          // ASSUMED: khi isProcessing, handleSend đưa message vào hàng đợi thay vì gửi
           onSendMessage();
         }
       } else {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Terminal } from "xterm";
-import { Check, Copy } from "lucide-react";
+import { Check, CircleDot, Copy } from "lucide-react";
 import { FitAddon } from "xterm-addon-fit";
 import "xterm/css/xterm.css";
 import "./TerminalBlock.css";
@@ -17,6 +17,9 @@ interface TerminalBlockProps {
   status?: string;
   duration?: string;
 }
+
+const TERMINAL_DIVIDER =
+  "1px dashed var(--vscode-widget-border, rgba(255, 255, 255, 0.08))";
 
 const TerminalInputBar: React.FC<{ onInput: (data: string) => void }> = ({
   onInput,
@@ -55,8 +58,7 @@ const TerminalInputBar: React.FC<{ onInput: (data: string) => void }> = ({
         display: "flex",
         alignItems: "flex-end",
         padding: "4px 10px",
-        borderTop:
-          "1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.08))",
+        borderTop: TERMINAL_DIVIDER,
         backgroundColor: "var(--vscode-editor-background)",
       }}
     >
@@ -307,7 +309,15 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
           userSelect: "none",
         }}
       >
-        <span style={{ marginRight: "auto" }}>
+        <span
+          style={{
+            marginRight: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "4px",
+          }}
+        >
+          {status === "running" && <CircleDot size={12} />}
           {[status, duration].filter(Boolean).join(" · ")}
         </span>
         {[
@@ -340,7 +350,10 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
       </div>
 
       {/* ── OUTPUT AREA ── */}
-      <div className="terminal-output-area" style={{ position: "relative" }}>
+      <div
+        className="terminal-output-area"
+        style={{ position: "relative", borderTop: TERMINAL_DIVIDER }}
+      >
         <div
           style={{
             ...terminalTextStyle,

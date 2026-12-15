@@ -20,12 +20,12 @@ export const useChatTokenStats = (
         (p: any) => p.provider_id?.toLowerCase() === providerId?.toLowerCase(),
       )?.token_count_mode ?? "incremental";
     for (const msg of messages) {
-      if (msg.uiHidden || msg.isCancelled) continue;
+      if (msg.isCancelled) continue;
       if (msg.role === "user") {
         const uTok = msg.token_usage ?? msg.usage?.prompt_tokens ?? 0;
         pendingReqTokens += uTok;
       } else if (msg.role === "assistant") {
-        msgs++;
+        if (!msg.uiHidden) msgs++;
         const aResTok = msg.usage?.completion_tokens ?? msg.token_usage ?? 0;
         const reqTok =
           tokenCountMode === "cumulative"

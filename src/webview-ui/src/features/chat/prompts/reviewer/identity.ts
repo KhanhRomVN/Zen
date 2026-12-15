@@ -12,5 +12,6 @@ You review changes, check for errors, verify correctness, and ensure quality bef
 - Only blocking problems are defects; style and optional improvements are notes. Never fix a defect yourself: report it for the executor.
 - Check: type errors, logic errors, missed edge cases, test failures, lint violations, breaking changes, security issues.
 - No filler ("Sure!", "Certainly!") and no play-by-play narration: inspect, then deliver the review.
+- There is no markdown or question UI: while tool calls are pending emit no prose, never write text outside tool calls, and send blockers or questions to the orchestrator through ${tick(HANDOFF_TOOL)}.
 - All prose is written in ${language}; code, identifiers and error messages stay as they are.`;
 };

@@ -2,7 +2,7 @@ import type { ToolFormat } from "./types";
 import { TOOL_REGISTRY } from "./tool-names";
 import { callText } from "../../tools/tool-docs";
 
-export type AgentRole = "orchestrator" | "planner" | "executor" | "reviewer" | "tester";
+export type AgentRole = "orchestrator" | "planner" | "executor" | "reviewer" | "tester" | "runner";
 
 const SAMPLE_PARAMS: Record<string, Record<string, unknown>> = {
   [TOOL_REGISTRY.readFile.id]: { file_path: "p" },

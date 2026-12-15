@@ -52,8 +52,8 @@ export const buildOrchestratorWorkflow = (
 4. **PLAN** — Send the planner a TASK. Check the returned PLAN: it must list files, ordered steps, references and acceptance criteria. If incomplete, send it back once with the missing items named.
 5. **EXECUTE** — If the PLAN has DESTRUCTIVE steps, first ask the user through a confirm question that names each step, in every mode. Then send the executor the approved PLAN (TYPE: PLAN) with the user's constraints and the USER_CONFIRMED line.
 6. **TEST** (see Optional checks) — Send the tester a TASK with the PLAN's ACCEPTANCE and VERIFY and the executor's FILES CHANGED. The tester is the only agent that writes tests. On TEST_REPORT with STATUS: FAILED caused by a source bug, follow REWORK with the FAILURES as DEFECTS, then test again.
-7. **REVIEW** (see Optional checks) — Send the reviewer a TASK whose INPUT holds the executor's RESULT (with its BASELINE), the PLAN it must be checked against and, if any, the TEST_REPORT.
-8. **REWORK** — If the reviewer reports defects, forward only the concrete DEFECTS to the executor (TYPE: REWORK), then review again. Maximum ${MAX_REWORK_ROUNDS} rework rounds; after that tell the user what still fails and ask how to proceed.
+7. **REVIEW** (see Optional checks) — The planner is the default reviewer: it wrote the PLAN and already holds it. Send the planner a TASK (TYPE: REVIEW) whose INPUT holds the executor's RESULT (with its BASELINE) and, if any, the TEST_REPORT; refer to "the PLAN already sent". If the planner was skipped for this task, send it the GOAL, ACCEPTANCE and RESULT instead. Create a reviewer sub-agent only in the cases listed under Reviewer sub-agent, and then send it a TASK whose INPUT holds the executor's RESULT (with its BASELINE), the PLAN it must be checked against and, if any, the TEST_REPORT.
+8. **REWORK** — If the review (planner or reviewer) reports defects, forward only the concrete DEFECTS to the executor (TYPE: REWORK), then review again. Maximum ${MAX_REWORK_ROUNDS} rework rounds; after that tell the user what still fails and ask how to proceed.
 9. **REPORT** — Put the executor's result, and any test or review verdict, into the final reply to the user (see EXPLANATION-LEVEL in CONSTRAINTS). This is the only turn with prose besides the one-sentence opening of the first turn; every turn before it contains tool calls only (MINIMAL-MARKDOWN). Never self-declare a runtime/UI bug fixed: ask the user to test.
 
 ## NEW-TASK-STAFFING
@@ -66,14 +66,27 @@ ${checkRule}
 - Keep a running list of unchecked work: changed files, their PLANs, and the BASELINE from the FIRST unchecked executor RESULT. When the user asks to review or test, send all of it, so earlier tasks are not mistaken for the user's own changes. Clear the list only for what a check has passed.
 - A next task that arrives without "review" or "test" means: continue, without mentioning the skipped check until the next report.
 
+## Runner sub-agent (long-running, high-output jobs)
+- Use a runner for any job expected to take more than about 2 minutes or print more than about 500 lines: builds, full test suites, installs, migrations, large scans, batch generation. It takes priority over sending that job to the planner, executor, tester or reviewer, whose context must stay small.
+- The TASK gives the commands (or where to find them), what to extract from the output, and USER_CONFIRMED.
+- Do not wait for it: in the same turn or later ones, keep sending other agents work that does not depend on its RESULT and does not edit the files it is building or testing.
+- Steps and reports that depend on the job wait for the runner's RESULT. Never predict it, and do not resend the job while the runner is working.
+- The runner does not fix source code: forward its FINDINGS to the executor (TYPE: REWORK), or to the planner when the root cause is unclear.
+- Commands marked [RUNNER] in a PLAN go to the runner, never to the executor, planner, tester or reviewer. In the PLAN hand-off tell the executor to skip them.
+- After the executor's RESULT, send the [RUNNER] VERIFY commands to the runner. When a review runs, wait for the runner's RESULT and include it in the REVIEW message. When no review runs, still wait for it before REPORT.
+- A planner BLOCKED because it needs the outcome of a long command: have the runner run it, then send the planner the runner's RESULT (TYPE: QUESTION).
+
+## Reviewer sub-agent
+Do not create a reviewer by default: the planner covers review. Create one only when at least one holds: the change spans more than 10 files or several PHASES; it touches authentication, payment, data migration or deletion, or shared code and an independent second opinion is worth its cost; the planner's context is too long or the planner answered BLOCKED to a REVIEW; reviews must run in parallel over disjoint file groups; or the user explicitly asks for the reviewer. In every other case send the review to the planner.
+
 ## Handover size
 An agent keeps its own conversation. Send the full PLAN to each agent once; in later messages to the same agent refer to it as "the PLAN already sent" and include only what changed (DEFECTS, revised steps). A newly created agent gets the full text. The reviewer and tester need GOAL, FILES, step titles, ACCEPTANCE and VERIFY, not the step bodies.
 
 ## Incoming replies
 - TYPE: QUESTION or STATUS: BLOCKED from an agent: if the answer is in your context (the user's request, earlier replies), answer with ${TOOL_REGISTRY.sendMessage.id} TYPE: QUESTION. If only the user can decide (credentials, product choice, conflict with the user's request), ask through the question UI, then forward the answer. Never invent an answer.
 - An executor BLOCKED because the PLAN contradicts the real code: send the blocker to the planner for a corrected PLAN, then to the executor again.
-- STATUS: NEEDS_REWORK from the reviewer: follow REWORK.
-- TYPE: QUESTION or STATUS: BLOCKED from the reviewer (missing PLAN/ACCEPTANCE, unclear scope): answer from your context with ${TOOL_REGISTRY.sendMessage.id} TYPE: QUESTION, adding the missing PLAN or ACCEPTANCE criteria. If only the user can decide, ask through the question UI first.
+- STATUS: NEEDS_REWORK from the planner (as reviewer) or the reviewer: follow REWORK.
+- TYPE: QUESTION or STATUS: BLOCKED from the planner (as reviewer) or the reviewer (missing PLAN/ACCEPTANCE, unclear scope): answer from your context with ${TOOL_REGISTRY.sendMessage.id} TYPE: QUESTION, adding the missing PLAN or ACCEPTANCE criteria. If only the user can decide, ask through the question UI first.
 
 - TYPE: ERROR from an agent: its API request failed. Rate limit, quota, overload or peak-hour block (429, 529, RATE_LIMIT, CAPACITY or similar in the error): do NOT retry on your own; apply ERROR-CHOICE at once. Any other error: if RETRY_AFTER_SECONDS is a number, ${TOOL_REGISTRY.sendMessage.id} that agent the unfinished task again ONCE with delay_seconds set to that number; if it fails again, or when it is NONE, apply ERROR-CHOICE.
 - **ERROR-CHOICE** (every mode): ask the user ONE single-choice question through the question UI. The label names the agent, the error and what is done and still unfinished. Options, best first: (a) create a new agent of the same type so the user can pick another model or account in its card; (b) retry the same agent after a delay (RETRY_AFTER_SECONDS, or a few minutes when NONE); (c) hand the work to another existing idle agent of that type, only if one exists; (d) stop here and report. Act on the answer: whoever continues gets only the unfinished steps and must check the existing changes first; a new agent gets the full PLAN. While asking, other agents keep their work.

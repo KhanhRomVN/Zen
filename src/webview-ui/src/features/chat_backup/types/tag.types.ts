@@ -41,16 +41,16 @@ export interface TagDefinition {
  * Type-safe tool type union (only tools)
  * This type is computed from TAG_REGISTRY at runtime
  */
-export type ToolType = string;
+export type ToolType = import("@/features/chat/types/tag.types").ToolType;
 
 /**
  * Type-safe UI tag type union (only ui tags)
  * This type is computed from TAG_REGISTRY at runtime
  */
-export type UITagType = string;
+export type UITagType = import("@/features/chat/types/tag.types").UITagType;
 
 /**
  * Type-safe unified tag type union (all tags)
  * This type is computed from TAG_REGISTRY at runtime
  */
-export type TagType = string;
+export type TagType = import("@/features/chat/types/tag.types").TagType;

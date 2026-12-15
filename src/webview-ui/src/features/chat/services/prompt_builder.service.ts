@@ -155,7 +155,8 @@ export class PromptBuilder {
         toolFormat: toolFormat ?? 'xml',
         mode: systemPromptMode || 'balanced',
       });
-      if (!agentPrompt || workflowAgentId === 'orchestrator') return agentPrompt;
+      if (!agentPrompt || workflowAgentId === 'orchestrator' || workflowAgentId === 'runner')
+        return agentPrompt;
       return `${agentPrompt}${await this.buildSkillsSection(systemInfo.homeDir)}`;
     }
 

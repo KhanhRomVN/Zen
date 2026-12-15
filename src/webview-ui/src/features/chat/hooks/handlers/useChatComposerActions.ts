@@ -3,6 +3,7 @@ import { Message } from "../../types/message.types";
 import { ChatSession } from "../../types/chat.types";
 import { extensionService } from "@/shared/platform/extension.service";
 import { saveConversation } from "../../services/conversation.service";
+import { useQueuedMessageStore } from "../../stores/queued_message.store";
 
 interface UseChatComposerActionsProps {
   message: string;
@@ -35,6 +36,8 @@ interface UseChatComposerActionsProps {
   setIsProcessing: (value: boolean) => void;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   isStoppedRef: React.MutableRefObject<boolean>;
+  /** Đang bận (đợi response / chạy tool / question): handleSend sẽ đưa message vào hàng đợi thay vì gửi */
+  isBusy?: boolean;
 }
 
 /**
@@ -64,7 +67,12 @@ export const useChatComposerActions = ({
   setIsProcessing,
   setMessages,
   isStoppedRef,
+  isBusy = false,
 }: UseChatComposerActionsProps) => {
+  const isBusyRef = useRef(isBusy);
+  isBusyRef.current = isBusy;
+  const conversationIdRef = useRef(currentConversationId);
+  conversationIdRef.current = currentConversationId;
   const renderCountRef = useRef(0);
   const sendCountRef = useRef(0);
   const stopCountRef = useRef(0);
@@ -154,6 +162,23 @@ export const useChatComposerActions = ({
         // This prevents stale closure: if the user changed model right before
         // pressing Send, the state update may not have propagated into this
         // callback yet, but the ref always reflects the latest value.
+        if (isBusyRef.current) {
+          useQueuedMessageStore
+            .getState()
+            .enqueue(conversationIdRef.current ?? "", currentMessage, [...validFiles, ...currentItems]);
+          setMessageRef.current("");
+          clearDraftRef.current();
+          clearFilesRef.current();
+          clearAttachedItemsRef.current();
+          clearInvalidExternalFilesRef.current();
+          undoStackRef.current = [];
+          undoIndexRef.current = -1;
+          if (textareaRef.current) {
+            textareaRef.current.style.height = "auto";
+          }
+          return;
+        }
+
         const latestModel = model || currentModelRef.current;
         const latestAccount = account || currentAccountRef.current;
 

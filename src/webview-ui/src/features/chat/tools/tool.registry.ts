@@ -42,7 +42,14 @@ export const TOOL_TIMEOUT = {
 
 export type ToolParams = Record<string, string | number>;
 
-export type ToolRole = 'code' | 'executor' | 'planner' | 'reviewer' | 'tester' | 'orchestrator';
+export type ToolRole =
+  | 'code'
+  | 'executor'
+  | 'planner'
+  | 'reviewer'
+  | 'tester'
+  | 'runner'
+  | 'orchestrator';
 
 export interface ToolExample {
   params: ToolParams;
@@ -142,7 +149,6 @@ export const TOOL_REGISTRY = {
       },
     },
     parse: parseWriteToFile,
-    keepExpanded: true,
     isFileMutation: true,
     hideUntilApproved: true,
     revertEffect: 'remove',
@@ -189,7 +195,6 @@ export const TOOL_REGISTRY = {
       },
     },
     parse: parseReplaceInFile,
-    keepExpanded: true,
     isFileMutation: true,
     hideUntilApproved: true,
     revertEffect: 'undo',
@@ -365,7 +370,6 @@ export const TOOL_REGISTRY = {
       },
     },
     parse: parseRunCommand,
-    keepExpanded: true,
     loadLogic: () => import('./run-command/run-command.logic'),
     loadExecutor: async ({ pendingToolResolvers, commandStartTimes, earlyCommandResults }) => {
       if (!pendingToolResolvers || !commandStartTimes || !earlyCommandResults) {
@@ -401,7 +405,7 @@ export const TOOL_REGISTRY = {
     timeout: TOOL_TIMEOUT.agent,
     doc: {
       description:
-        'List all agents with their type (executor/planner/reviewer/tester), name, id and status (idle/working/waiting/blocked). Call it before delegating to see who exists and who is free.',
+        'List all agents with their type (executor/planner/reviewer/tester/runner), name, id and status (idle/working/waiting/blocked). Call it before delegating to see who exists and who is free.',
       examples: [{ params: {}, note: 'no parameters' }],
     },
     parse: parseListAgents,
@@ -416,7 +420,7 @@ export const TOOL_REGISTRY = {
     timeout: TOOL_TIMEOUT.create,
     doc: {
       description:
-        "Create an agent. Required: agent_id (unique snake_case identifier: lowercase letters, digits and underscores, starting with a letter), agent_type (executor|planner|reviewer|tester) and agent_name (human-readable); nothing else. Choose an agent_id that is not used by any agent in list_agents; send_message and delete_agent address the agent by this id. The agent only becomes available in a later turn: end the turn right after this call with NO text after it (no markdown, no 'agent created' message: the agent does not exist yet and the result arrives next turn), then confirm with list_agents before send_message.",
+        "Create an agent. Required: agent_id (unique snake_case identifier: lowercase letters, digits and underscores, starting with a letter), agent_type (executor|planner|reviewer|tester|runner) and agent_name (human-readable); nothing else. Choose an agent_id that is not used by any agent in list_agents; send_message and delete_agent address the agent by this id. The agent only becomes available in a later turn: end the turn right after this call with NO text after it (no markdown, no 'agent created' message: the agent does not exist yet and the result arrives next turn), then confirm with list_agents before send_message.",
       examples: [
         {
           params: {

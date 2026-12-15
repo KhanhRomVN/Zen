@@ -170,19 +170,18 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
   const subText = (
     <>
       {status ? `${status} · ` : ''}
-      {modelText ? (
-        modelText
-      ) : (
-        <span
-          style={{ fontStyle: 'italic', cursor: 'pointer', textDecoration: 'underline' }}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleNoModelClick();
-          }}
-        >
-          {canAct ? 'no model — pick one' : 'no model'}
-        </span>
-      )}
+      <span
+        style={{
+          cursor: 'pointer',
+          ...(modelText ? {} : { fontStyle: 'italic', textDecoration: 'underline' }),
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleNoModelClick();
+        }}
+      >
+        {modelText ?? (canAct ? 'no model — pick one' : 'no model')}
+      </span>
       {effective?.email ? ` · ${effective.email}` : ''}
     </>
   );

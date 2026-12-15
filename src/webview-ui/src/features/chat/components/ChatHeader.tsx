@@ -24,6 +24,8 @@ import { useAccountStats } from '@/shared/hooks/useAccountStats';
 import { useSettings } from '@/context/SettingsContext';
 import { useContextUsage } from '../hooks/messages/useContextUsage';
 import { useChatTokenStats } from '../hooks/messages/useChatTokenStats';
+import { Trash2, X } from 'lucide-react';
+import ConfirmDrawer from './ConfirmDrawer';
 import { useConversationMenuActions } from '../hooks/conversation/useConversationMenuActions';
 import type { ChatSessionState } from '../hooks/llm/useChatSession';
 import type { useUIState } from '../hooks/ui/useUIState';
@@ -53,6 +55,8 @@ interface ChatHeaderProps {
 
   messages?: any[];
   conversationTitle?: string;
+  /** Badge loại agent hiển thị cạnh title (chỉ sub-agent) */
+  agentBadge?: { label: string; color: string };
   currentConversationId?: string | null;
   currentTaskName: string | null;
 
@@ -744,6 +748,9 @@ const StatsRow: React.FC<StatsBadgeProps> = (props) => {
     setOpen(false);
   };
 
+  const [pendingCloseId, setPendingCloseId] = React.useState<string | null>(null);
+  const pendingCloseRow = rows.find((r) => r.id === pendingCloseId);
+
   const closeRow = (id: string) => {
     window.dispatchEvent(new CustomEvent(CLOSE_AGENT_PANEL_EVENT, { detail: { agentId: id } }));
     useWorkflowStore.getState().removeAgent(id);
@@ -912,22 +919,58 @@ const StatsRow: React.FC<StatsBadgeProps> = (props) => {
                   </div>
                 </div>
                 {row.closable && (
-                  <span
+                  <button
+                    type="button"
                     title="Đóng agent"
                     onClick={(e) => {
                       e.stopPropagation();
-                      closeRow(row.id);
+                      setPendingCloseId(row.id);
                     }}
-                    style={{ flexShrink: 0, opacity: 0.6 }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor =
+                        'color-mix(in srgb, var(--vscode-button-background) 28%, transparent)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor =
+                        'color-mix(in srgb, var(--vscode-button-background) 14%, transparent)';
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '20px',
+                      height: '20px',
+                      padding: 0,
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      color: 'var(--vscode-button-background)',
+                      backgroundColor:
+                        'color-mix(in srgb, var(--vscode-button-background) 14%, transparent)',
+                    }}
                   >
-                    ×
-                  </span>
+                    <X size={12} />
+                  </button>
                 )}
               </div>
             );
           })}
         </div>
       )}
+      <ConfirmDrawer
+        open={!!pendingCloseRow}
+        icon={<Trash2 size={18} />}
+        title={`Xóa agent ${pendingCloseRow?.name ?? ''}?`}
+        description="Agent sẽ bị đóng và xóa khỏi workflow hiện tại."
+        confirmLabel="Xóa"
+        tone="danger"
+        onCancel={() => setPendingCloseId(null)}
+        onConfirm={() => {
+          if (pendingCloseId) closeRow(pendingCloseId);
+          setPendingCloseId(null);
+        }}
+      />
     </>
   );
 };
@@ -1057,6 +1100,7 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
   currentAccount,
   setCurrentAccount,
   conversationTitle,
+  agentBadge,
   currentConversationId,
   currentTaskName,
   promptLengthMode,
@@ -1161,7 +1205,7 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
               <span
                 title={displayTitle}
                 style={{
-                  flex: 1,
+                  flex: agentBadge ? '0 1 auto' : 1,
                   fontSize: '13px',
                   fontWeight: 600,
                   color: 'var(--primary-text)',
@@ -1173,6 +1217,23 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
               >
                 {displayTitle}
               </span>
+              {agentBadge && (
+                <span
+                  style={{
+                    flexShrink: 0,
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    fontSize: '10px',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                    letterSpacing: '.06em',
+                    color: agentBadge.color,
+                    background: `color-mix(in srgb, ${agentBadge.color} 16%, transparent)`,
+                  }}
+                >
+                  {agentBadge.label}
+                </span>
+              )}
             </div>
 
             {/* ── Row 2: provider/model · email (1 dòng, ellipsis ở cuối width) ── */}
@@ -1256,6 +1317,18 @@ const ChatHeader: React.FC<ChatHeaderContainerProps> = ({
     session.currentModel?.providerId,
   );
 
+  const workflowAgents = useWorkflowStore((s) => s.agents);
+  const workflowAgent = useMemo(
+    () =>
+      session.workflowAgentId === ORCHESTRATOR_AGENT.id
+        ? ORCHESTRATOR_AGENT
+        : session.workflowAgentId
+          ? workflowAgents.find((a) => a.id === session.workflowAgentId)
+          : undefined,
+    [workflowAgents, session.workflowAgentId],
+  );
+  const isSubAgent = !!workflowAgent && workflowAgent.id !== ORCHESTRATOR_AGENT.id;
+
   const currentTaskName = useMemo(() => {
     for (let i = parsedMessages.length - 1; i >= 0; i--) {
       const msg = parsedMessages[i];
@@ -1285,7 +1358,12 @@ const ChatHeader: React.FC<ChatHeaderContainerProps> = ({
       currentAccount={session.currentAccount}
       setCurrentAccount={session.setCurrentAccount}
       messages={messages}
-      conversationTitle={session.conversationTitle}
+      conversationTitle={isSubAgent ? workflowAgent.name : session.conversationTitle}
+      agentBadge={
+        workflowAgent
+          ? { label: workflowAgent.type, color: AGENT_TYPE_COLORS[workflowAgent.type] }
+          : undefined
+      }
       currentConversationId={currentConversationId}
       currentTaskName={currentTaskName}
       promptLengthMode={promptLengthMode}

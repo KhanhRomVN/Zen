@@ -411,6 +411,7 @@ export const useChatSession = ({
   });
 
   return {
+    workflowAgentId,
     providers,
     currentModel,
     setCurrentModel,

@@ -3,7 +3,6 @@ import { TOOL_DOCS } from '../prompts/code/tools-reference';
 import { ORCHESTRATOR_TOOLS } from '../prompts/orchestrator/tools-reference';
 import { PLANNER_TOOLS } from '../prompts/planner/tools-reference';
 import { REVIEWER_TOOLS } from '../prompts/reviewer/tools-reference';
-import { TESTER_TOOLS } from '../prompts/tester/tools-reference';
 import { EXECUTOR_TOOLS } from '../prompts/executor/tools-list';
 
 const SINGLE_AGENT_TOOLS: string[] = TOOL_DOCS.map((doc) => doc[0]);
@@ -13,7 +12,6 @@ const ROLE_TOOLS: Record<string, readonly string[]> = {
   planner: PLANNER_TOOLS,
   executor: EXECUTOR_TOOLS,
   reviewer: REVIEWER_TOOLS,
-  tester: TESTER_TOOLS,
 };
 
 const getModeMcpToolNames = (): string[] => {

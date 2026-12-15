@@ -283,6 +283,12 @@ export class StreamingService {
       if (convId) backendConversationId = convId;
     }
 
+    // Some providers stream a failed request as normal content instead of data.error
+    const providerError = assistantMessage.content.match(
+      /^\s*Error:\s*([\w .-]{0,40}API error \d{3}:[\s\S]*)$/,
+    );
+    if (providerError) throw new Error(providerError[1].trim());
+
     // Send all accumulated content for parsing NOW (after buffer processed)
     if (assistantMessage.content) {
       callbacks.onContent?.(assistantMessage.content);

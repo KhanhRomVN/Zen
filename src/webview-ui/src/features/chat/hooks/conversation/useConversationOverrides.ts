@@ -86,11 +86,7 @@ export const useConversationOverrides = ({
           } else {
             setRestoredConversationOverrides(undefined);
           }
-          if (meta?.title) {
-            setConversationTitle(meta.title);
-          } else {
-            setConversationTitle("");
-          }
+
         }
       } catch {
         // ignore
@@ -103,6 +99,24 @@ export const useConversationOverrides = ({
     (currentChat as any)?.conversationId,
     initialMessageData,
   ]);
+
+  useEffect(() => {
+    setConversationTitle("");
+    const convId = (currentChat as any)?.conversationId;
+    if (!convId) return;
+
+    const requestId = `title-${Date.now()}-${Math.random()}`;
+    const onResult = (event: MessageEvent) => {
+      const data = event.data;
+      if (data?.command !== "conversationResult" || data.requestId !== requestId) return;
+      extensionService.removeMessageListener(onResult);
+      const title = data.data?.metadata?.title;
+      if (title && title !== "New Conversation") setConversationTitle(title);
+    };
+    extensionService.addMessageListener(onResult);
+    extensionService.postMessage({ command: "getConversation", conversationId: convId, requestId });
+    return () => extensionService.removeMessageListener(onResult);
+  }, [currentChat?.sessionId, (currentChat as any)?.conversationId]);
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {

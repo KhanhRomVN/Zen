@@ -1,7 +1,7 @@
 import { pickParam, readJsonParams } from "../shared/agent-tool-parser.util";
 import { TOOL_REGISTRY } from "../tool.registry";
 
-const VALID_AGENT_TYPES = ["planner", "executor", "reviewer", "tester"];
+const VALID_AGENT_TYPES = ["planner", "executor", "reviewer", "tester", "runner"];
 const VALID_AGENT_ID = /^[a-z][a-z0-9_]*$/;
 
 export function parseCreateAgent(raw: string): Record<string, any> {

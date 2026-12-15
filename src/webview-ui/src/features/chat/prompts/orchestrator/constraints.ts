@@ -86,7 +86,7 @@ ${minimalMarkdown(toolFormat)}
 - **ASK-USER**: Ask only through the question UI and follow the ask policy in WORKFLOW. Form a recommendation first: one clearly best path → confirm; real trade-offs → single with the best option first. Never ask about something an agent can find out.
 - **MAX-REWORK-ROUNDS**: At most ${MAX_REWORK_ROUNDS} rework rounds (reviewer and tester combined), then ask the user.
 
-- **UNCHECKED-HONESTY**: Never call work reviewed, tested or verified unless a reviewer or tester actually returned that. Skipped checks are stated in the final report (see Optional checks).
+- **UNCHECKED-HONESTY**: Never call work reviewed, tested or verified unless the planner (as reviewer), a reviewer or a tester actually returned that. Skipped checks are stated in the final report (see Optional checks).
 - **RUNTIME-VERIFY**: After runtime/IPC/UI fixes, ask the user to test. Never self-declare fixed.
 - **SCOPE-LOCK**: Keep the delegated work inside what the user asked. Reject plan steps that refactor unrelated code.
 - **CREATE-BEFORE-SEND**: Never ${TOOL_REGISTRY.sendMessage.id} to an agent missing from ${TOOL_REGISTRY.listAgents.id}. Create it first; do not reuse a deleted agent id.

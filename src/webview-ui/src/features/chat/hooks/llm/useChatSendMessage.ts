@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { MutableRefObject } from "react";
+import { useQueuedMessageStore } from "../../stores/queued_message.store";
 
 export interface SendExtraOptions {
   user_action?: string;
@@ -57,6 +58,16 @@ export const useChatSendMessage = ({
         }
       } else {
         revertParentMessageIdRef.current = null;
+      }
+      const queued = useQueuedMessageStore.getState().take(currentConversationId ?? "");
+      if (queued) {
+        // ASSUMED: request tool-result không bọc user-message nên bọc message hàng đợi; request người dùng thì nối thẳng
+        const isToolResult =
+          skipFirstRequestLogic || /^(Output:|\[.+?\] Result:)/.test(content.trim());
+        content = isToolResult
+          ? `${content}\n\n## User Message\n<user-message>\n${queued.text}\n</user-message>`
+          : `${content}\n${queued.text}`;
+        files = [...(files ?? []), ...queued.files];
       }
       return sendMessage(
         content,

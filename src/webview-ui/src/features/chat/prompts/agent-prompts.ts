@@ -5,13 +5,13 @@ import { buildOrchestratorPrompt } from "./orchestrator";
 import { buildPlannerPrompt } from "./planner";
 import { buildExecutorPrompt } from "./executor";
 import { buildReviewerPrompt } from "./reviewer";
-import { buildTesterPrompt } from "./tester";
 
 import { CAPABILITIES as ORCHESTRATOR_CAPABILITIES } from "./orchestrator/config";
 import { CAPABILITIES as PLANNER_CAPABILITIES } from "./planner/config";
 import { CAPABILITIES as EXECUTOR_CAPABILITIES } from "./executor/config";
 import { CAPABILITIES as REVIEWER_CAPABILITIES } from "./reviewer/config";
-import { CAPABILITIES as TESTER_CAPABILITIES } from "./tester/config";
+import { buildRunnerPrompt } from "./runner";
+import { CAPABILITIES as RUNNER_CAPABILITIES } from "./runner/config";
 
 export interface AgentPromptDescriptor {
   getCapabilities: () => ZenModuleCapabilities;
@@ -36,9 +36,9 @@ export const AGENT_PROMPTS: Record<AgentType, AgentPromptDescriptor> = {
     getCapabilities: () => REVIEWER_CAPABILITIES,
     buildPrompt: buildReviewerPrompt,
   },
-  tester: {
-    getCapabilities: () => TESTER_CAPABILITIES,
-    buildPrompt: buildTesterPrompt,
+  runner: {
+    getCapabilities: () => RUNNER_CAPABILITIES,
+    buildPrompt: buildRunnerPrompt,
   },
 };
 

@@ -47,7 +47,7 @@ import QueuedMessages from './QueuedMessages';
 import RetryConfirmDrawer from '../revert/RetryConfirmDrawer';
 // ── Types ─
 import { ExtendedChatBodyProps } from '../../types/chat-body.types';
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
 
 export type { ExtendedChatBodyProps };
 // ─── Component ─────────────────────────────────────────────────────────
@@ -509,7 +509,9 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               const questions = blocks.filter((b) => b.type === 'question');
               return (
                 questions.length > 0 &&
-                blocks.every((b) => ['question', TOOL_REGISTRY.conversationTitle.id].includes(b.type)) &&
+                blocks.every((b) =>
+                  ['question', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                ) &&
                 questions.every(
                   (b) =>
                     b.questions?.length > 0 &&
@@ -560,7 +562,11 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               if (message.thinking?.trim()) return false;
               if (!parsed.actions || parsed.actions.length === 0) return false;
               const blocks: any[] = parsed.contentBlocks ?? [];
-              if (blocks.some((b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type)))
+              if (
+                blocks.some(
+                  (b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                )
+              )
                 return false;
               // markdown giữa các tool không hiển thị được trong section nên không gộp; markdown sau tool cuối được đưa xuống tail
               const firstTool = blocks.findIndex((b) => b.type === 'tool');
@@ -581,7 +587,13 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   isError: !!action.isError,
                   hasOutput,
                   clicked,
-                  done: !isLastInConversation || hasSensitive(message.id) || hasOutput || clicked,
+                  // run_command ở response cuối không gộp để còn thấy output, nút kết thúc và cảnh báo
+                  // thao tác file còn chờ duyệt phải hiện để user bấm xác nhận
+                  done:
+                    !singleLineReviewActions?.[actionId] &&
+                    (!isLastInConversation ||
+                      hasSensitive(message.id) ||
+                      (action.type !== TOOL_REGISTRY.runCommand.id && (hasOutput || clicked))),
                 };
               });
               const groupable = actionStates.every((s: any) => !s.isError && s.done);
@@ -645,7 +657,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               if (m.thinking?.trim()) return 'thinking';
               if (!p.actions || p.actions.length === 0) return 'no-actions';
               const badBlock = (p.contentBlocks ?? []).find(
-                (b: any) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                (b: any) =>
+                  !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
               );
               if (badBlock) return `block-${badBlock.type}`;
               if (p.actions.some((a: any) => a.isError)) return 'error-action';
@@ -661,8 +674,6 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               .join('|');
             if ((window as any).__zenGroupSig !== dbgSig) {
               (window as any).__zenGroupSig = dbgSig;
-              // Debug log - có thể xóa sau khi fix
-              console.debug('[ToolGroup]', dbgSig);
               const dbgQuestions = visibleMessages.slice(dbgStart).flatMap((m, k) => {
                 const p = parsedMessages.find((pm) => pm.id === m.id)?.parsed;
                 if (!p?.contentBlocks?.some((b: any) => b.type === 'question')) return [];
@@ -670,16 +681,108 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   `${messageToResponseNumber.get(m.id) ?? '-'} reason=${explainGroup(m, dbgStart + k)} blocks=${p.contentBlocks.map((b: any) => b.type)} actions=${p.actions?.map((a: any) => a.type)} answered=${Object.keys(m.questionAnswers ?? {}).length} next=${visibleMessages[dbgStart + k + 1]?.role ?? 'end'}`,
                 ];
               });
-              // Debug log - có thể xóa sau khi fix
-              console.debug('[ToolGroup] question', dbgQuestions.join(' || '));
             }
+
+            const splitByMarkdown = (
+              m: (typeof visibleMessages)[number],
+              index: number,
+            ): React.ReactNode[] | null => {
+              if (m.role !== 'assistant' || m.thinking?.trim()) return null;
+              if (isProcessing && index === visibleMessages.length - 1) return null;
+              const parsed = parsedMessages.find((pm) => pm.id === m.id)?.parsed;
+              if (!parsed?.actions?.length) return null;
+              const blocks: any[] = parsed.contentBlocks ?? [];
+              if (
+                blocks.some(
+                  (b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                )
+              )
+                return null;
+              const isLast = messages[messages.length - 1]?.id === m.id;
+              const settled = parsed.actions.every((action: any, idx: number) => {
+                const actionId = `${m.id}-action-${idx}`;
+                if (!isCollapsibleTool(action.type) || action.isError) return false;
+                if (singleLineReviewActions?.[actionId]) return false;
+                if (!isLast || hasSensitive(m.id)) return true;
+                if (action.type === TOOL_REGISTRY.runCommand.id) return false;
+                return !!toolOutputs?.[actionId] || clickedActions.has(actionId);
+              });
+              if (!settled) return null;
+
+              const segments: { text: string[]; tools: any[] }[] = [];
+              let text: string[] = [];
+              blocks.forEach((b) => {
+                if (b.type === 'markdown' && b.content.trim()) text.push(b.content);
+                if (b.type !== 'tool') return;
+                if (text.length || !segments.length) {
+                  segments.push({ text, tools: [] });
+                  text = [];
+                }
+                segments[segments.length - 1].tools.push(b);
+              });
+              if (segments.length < 2) return null;
+
+              const prevUser =
+                messages
+                  .slice(
+                    0,
+                    messages.findIndex((x) => x.id === m.id),
+                  )
+                  .reverse()
+                  .find((x) => x.role === 'user') ?? null;
+              const number = messageToResponseNumber.get(m.id)!;
+              return segments.map((segment, k) => {
+                const indexes = new Set(segment.tools.map((b) => b.actionIndex));
+                return (
+                  <ToolSection
+                    key={`tool-section-${m.id}-${k}`}
+                    barProps={
+                      k === 0
+                        ? {
+                            range: {
+                              label: `[${number}]`,
+                              reqTokens:
+                                prevUser?.token_usage ?? prevUser?.usage?.prompt_tokens ?? 0,
+                              resTokens: m.usage?.completion_tokens ?? m.token_usage ?? 0,
+                            },
+                            responseNumber: number,
+                            message: m,
+                            previousUserMessage: prevUser,
+                            onRetryRequest: () => handleRetryRequest(m.id),
+                            onRevertConversation,
+                            conversationId,
+                            canRegenerate,
+                          }
+                        : undefined
+                    }
+                    toolTypes={segment.tools.map((b) => parsed.actions[b.actionIndex]?.type)}
+                    messageIds={k === 0 ? [m.id] : []}
+                    lead={
+                      segment.text.length ? (
+                        <MarkdownRenderer content={segment.text.join('\n\n')} />
+                      ) : null
+                    }
+                    tail={
+                      k === segments.length - 1 && text.length ? (
+                        <MarkdownRenderer content={text.join('\n\n')} />
+                      ) : null
+                    }
+                  >
+                    {renderOne(m, index, true, (idx) => indexes.has(idx), k > 0)}
+                  </ToolSection>
+                );
+              });
+            };
 
             const nodes: React.ReactNode[] = [];
             let i = 0;
             while (i < visibleMessages.length) {
               // Markdown của message đầu section luôn hiển thị, chỉ tool được collapse
+              // tin nhắn đến đứng trước response được gộp vào section của response đó
+              let start = i;
+              while (start < visibleMessages.length && isIncoming(visibleMessages[start])) start++;
               const firstBlocks: any[] =
-                parsedMessages.find((pm) => pm.id === visibleMessages[i].id)?.parsed
+                parsedMessages.find((pm) => pm.id === visibleMessages[start]?.id)?.parsed
                   ?.contentBlocks ?? [];
               const firstToolAt = firstBlocks.findIndex((b) => b.type === 'tool');
               const leadMarkdown = firstBlocks
@@ -687,19 +790,19 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 .filter((b) => b.type === 'markdown')
                 .map((b) => b.content)
                 .join('\n\n');
-              let end = i;
+              let end = start;
               while (
                 end < visibleMessages.length &&
                 isGroupable(visibleMessages[end], end) &&
                 // markdown trước tool chỉ được đứng đầu section; markdown sau tool đi xuống tail
-                (end === i || !hasLeadingMarkdown(visibleMessages[end].id))
+                (end === start || !hasLeadingMarkdown(visibleMessages[end].id))
               ) {
                 end++;
                 const lastInRun = visibleMessages[end - 1];
                 while (end < visibleMessages.length && isIncoming(visibleMessages[end])) end++;
                 if (getTrailingMarkdown(lastInRun.id)) break;
               }
-              if (end > i) {
+              if (end > start) {
                 const runFull = visibleMessages.slice(i, end);
                 const run = runFull.filter((m) => m.role === 'assistant');
                 let tailIdx = end;
@@ -720,7 +823,9 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   tailParsed &&
                   !(tailParsed.actions?.length > 0) &&
                   tailBlocks.some((b) => b.type === 'markdown') &&
-                  tailBlocks.every((b) => ['markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type))
+                  tailBlocks.every((b) =>
+                    ['markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                  )
                     ? tailCandidate
                     : null;
                 const tailMarkdown = tailMessage
@@ -847,8 +952,6 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   dbgWin.__zenSecRows = dbgWin.__zenSecRows || {};
                   if (dbgWin.__zenSecRows[run[0].id] !== dbgRow) {
                     dbgWin.__zenSecRows[run[0].id] = dbgRow;
-                    // Debug log - có thể xóa sau khi fix
-                    console.debug('[ToolGroup]', dbgRow);
                   }
                 }
 
@@ -908,12 +1011,56 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                     </ToolSection>,
                   );
                 } else {
-                  nodes.push(renderOne(partialMsg, i));
+                  nodes.push(splitByMarkdown(partialMsg, i) ?? renderOne(partialMsg, i));
                 }
                 i++;
               }
             }
-            return nodes;
+            // gộp các section đứng liền nhau khi không có text chen giữa
+            type SectionProps = React.ComponentProps<typeof ToolSection>;
+            const merged: React.ReactNode[] = [];
+            nodes.flat().forEach((node) => {
+              const prev = merged[merged.length - 1];
+              if (
+                !React.isValidElement<SectionProps>(node) ||
+                !React.isValidElement<SectionProps>(prev) ||
+                node.type !== ToolSection ||
+                prev.type !== ToolSection ||
+                prev.props.tail ||
+                node.props.lead
+              ) {
+                merged.push(node);
+                return;
+              }
+              const a = prev.props.barProps;
+              const b = node.props.barProps;
+              let barProps = b ?? a;
+              if (a?.range && b?.range) {
+                const first = a.range.label.split(' -> ')[0];
+                const last = b.range.label.split(' -> ').pop()!;
+                barProps = {
+                  ...b,
+                  range: {
+                    label: first === last ? first : `${first} -> ${last}`,
+                    reqTokens: a.range.reqTokens + b.range.reqTokens,
+                    resTokens: a.range.resTokens + b.range.resTokens,
+                  },
+                };
+              }
+              merged[merged.length - 1] = React.cloneElement(prev, {
+                barProps,
+                toolTypes: [...prev.props.toolTypes, ...node.props.toolTypes],
+                messageIds: [...prev.props.messageIds, ...node.props.messageIds],
+                tail: node.props.tail,
+                children: (
+                  <>
+                    {prev.props.children}
+                    <React.Fragment key={node.key}>{node.props.children}</React.Fragment>
+                  </>
+                ),
+              });
+            });
+            return merged;
           })()}
 
           {(() => {

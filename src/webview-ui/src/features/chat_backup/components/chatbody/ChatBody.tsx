@@ -47,7 +47,7 @@ import QueuedMessages from './QueuedMessages';
 import RetryConfirmDrawer from '../revert/RetryConfirmDrawer';
 // ── Types ─
 import { ExtendedChatBodyProps } from '../../types/chat-body.types';
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
 
 export type { ExtendedChatBodyProps };
 // ─── Component ─────────────────────────────────────────────────────────
@@ -508,7 +508,9 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               const questions = blocks.filter((b) => b.type === 'question');
               return (
                 questions.length > 0 &&
-                blocks.every((b) => ['question', TOOL_REGISTRY.conversationTitle.id].includes(b.type)) &&
+                blocks.every((b) =>
+                  ['question', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                ) &&
                 questions.every(
                   (b) =>
                     b.questions?.length > 0 &&
@@ -559,7 +561,11 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               if (message.thinking?.trim()) return false;
               if (!parsed.actions || parsed.actions.length === 0) return false;
               const blocks: any[] = parsed.contentBlocks ?? [];
-              if (blocks.some((b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type)))
+              if (
+                blocks.some(
+                  (b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                )
+              )
                 return false;
               // markdown giữa các tool không hiển thị được trong section nên không gộp; markdown sau tool cuối được đưa xuống tail
               const firstTool = blocks.findIndex((b) => b.type === 'tool');
@@ -644,7 +650,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               if (m.thinking?.trim()) return 'thinking';
               if (!p.actions || p.actions.length === 0) return 'no-actions';
               const badBlock = (p.contentBlocks ?? []).find(
-                (b: any) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                (b: any) =>
+                  !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
               );
               if (badBlock) return `block-${badBlock.type}`;
               if (p.actions.some((a: any) => a.isError)) return 'error-action';
@@ -660,8 +667,6 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               .join('|');
             if ((window as any).__zenGroupSig !== dbgSig) {
               (window as any).__zenGroupSig = dbgSig;
-              // Debug log - có thể xóa sau khi fix
-              console.debug('[ToolGroup]', dbgSig);
               const dbgQuestions = visibleMessages.slice(dbgStart).flatMap((m, k) => {
                 const p = parsedMessages.find((pm) => pm.id === m.id)?.parsed;
                 if (!p?.contentBlocks?.some((b: any) => b.type === 'question')) return [];
@@ -669,8 +674,6 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   `${messageToResponseNumber.get(m.id) ?? '-'} reason=${explainGroup(m, dbgStart + k)} blocks=${p.contentBlocks.map((b: any) => b.type)} actions=${p.actions?.map((a: any) => a.type)} answered=${Object.keys(m.questionAnswers ?? {}).length} next=${visibleMessages[dbgStart + k + 1]?.role ?? 'end'}`,
                 ];
               });
-              // Debug log - có thể xóa sau khi fix
-              console.debug('[ToolGroup] question', dbgQuestions.join(' || '));
             }
 
             const nodes: React.ReactNode[] = [];
@@ -719,7 +722,9 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   tailParsed &&
                   !(tailParsed.actions?.length > 0) &&
                   tailBlocks.some((b) => b.type === 'markdown') &&
-                  tailBlocks.every((b) => ['markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type))
+                  tailBlocks.every((b) =>
+                    ['markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                  )
                     ? tailCandidate
                     : null;
                 const tailMarkdown = tailMessage
@@ -846,8 +851,6 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   dbgWin.__zenSecRows = dbgWin.__zenSecRows || {};
                   if (dbgWin.__zenSecRows[run[0].id] !== dbgRow) {
                     dbgWin.__zenSecRows[run[0].id] = dbgRow;
-                    // Debug log - có thể xóa sau khi fix
-                    console.debug('[ToolGroup]', dbgRow);
                   }
                 }
 
@@ -975,7 +978,6 @@ const ChatBody = React.memo(ChatBodyInternal, (prevProps, nextProps) => {
     prevProps.isSearchOpen === nextProps.isSearchOpen &&
     prevProps.searchQuery === nextProps.searchQuery &&
     prevProps.isLoadingConversation === nextProps.isLoadingConversation &&
-
     prevProps.singleLineReviewActions === nextProps.singleLineReviewActions &&
     prevProps.canRegenerate === nextProps.canRegenerate &&
     // [FIX] Ensure dangerousCommands triggers re-render

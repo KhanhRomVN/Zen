@@ -1,4 +1,4 @@
-import type { FileMutationTool } from "@/features/chat/chat.exports";
+
 import type { AttachedItem } from "@/shared/files/file-uploader.types";
 
 export interface UploadedFile {

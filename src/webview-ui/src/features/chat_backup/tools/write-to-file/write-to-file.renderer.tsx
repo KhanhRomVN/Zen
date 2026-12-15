@@ -11,7 +11,7 @@ import {
   STREAM_BOX_HEIGHT,
   getToolLabel,
   TOOL_ACTION_TYPES,
-} from '@/features/chat/constants/chat.constants';
+} from '@/features/chat_backup/constants/chat.constants';
 
 // TYPES
 

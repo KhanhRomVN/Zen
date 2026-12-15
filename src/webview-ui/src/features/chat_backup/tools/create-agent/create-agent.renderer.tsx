@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useSettings } from '@/context/SettingsContext';
 
 // CONSTANTS
-import { getToolLabel } from '@/features/chat/constants/chat.constants';
+import { getToolLabel } from '@/features/chat_backup/constants/chat.constants';
 import { TOOL_REGISTRY } from "../tool.registry";
 
 // HOOKS

@@ -40,6 +40,8 @@ const ToolSection: React.FC<ToolSectionProps> = ({
           flexWrap: 'wrap',
           gap: '6px',
           marginTop: showMetadataBar && isCollapsed && barProps && !lead ? '6px' : 0,
+          // ASSUMED: MessageBar bên dưới chỉ có padding-top 6px, bù thêm 6px để gap = 12px như phía trên
+          marginBottom: showMetadataBar && isCollapsed && !tail ? '6px' : 0,
           cursor: 'pointer',
           userSelect: 'none',
           color: 'var(--secondary-text)',

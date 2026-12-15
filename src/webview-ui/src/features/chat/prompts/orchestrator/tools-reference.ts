@@ -21,7 +21,7 @@ export const ORCHESTRATOR_TOOLS: OrchestratorToolName[] = [
   TOOL_REGISTRY.sendMessage.id,
 ];
 
-export const SUB_AGENT_IDS = ["planner", "executor", "reviewer", "tester"] as const;
+export const SUB_AGENT_IDS = ["planner", "executor", "reviewer", "tester", "runner"] as const;
 
 export { tick };
 

@@ -10,7 +10,7 @@ import { extensionService } from "@/shared/platform/extension.service";
 import {
   getToolLabel,
   TOOL_ACTION_TYPES,
-} from "@/features/chat/constants/chat.constants";
+} from "@/features/chat_backup/constants/chat.constants";
 
 // TYPES
 import { MergedRendererProps } from "@/features/chat/types/renderer.types";
