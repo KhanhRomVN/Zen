@@ -1,10 +1,18 @@
+/**
+ * ------------------------------------------------------------------
+ * Grep Logic
+ * ------------------------------------------------------------------
+ * Logic dùng chung của tool grep (chưa cần hook riêng).
+ *
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
 import type { ToolLogic } from "../tool-logic";
 
+// ─── Logic ──────────────────────────────────────────────────────────────
 const grepLogic: ToolLogic = {
-  getCompletedTooltip: ({ matchCount, fileCount }) =>
-    matchCount !== undefined && fileCount !== undefined
-      ? `✓ Found ${matchCount} ${matchCount === 1 ? "match" : "matches"} in ${fileCount} ${fileCount === 1 ? "file" : "files"}`
-      : "✓ Search completed",
 };
 
 export default grepLogic;

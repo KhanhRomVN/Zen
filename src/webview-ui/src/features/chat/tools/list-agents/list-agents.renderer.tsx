@@ -1,30 +1,44 @@
+/**
+ * ------------------------------------------------------------------
+ * List Agents Renderer
+ * ------------------------------------------------------------------
+ * Render tool list_agents: hiển thị danh sách agent trong workflow.
+ *
+ * Main features:
+ * - ListAgentsRenderer : Render tool list_agents
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import "./list-agents.css";
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
-import {
-  AGENT_TYPE_COLORS,
-  type AgentType,
-} from "@/features/chat/types/agents.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
+import type { AgentType } from "@/features/chat/types/agent/agents.types";
+import { AGENT_TYPE_COLORS } from "@/features/chat/constants/agents.constants";
 
-// UTILS
-import { getNextUserMessage } from "@/features/chat/utils/renderer_utils.util";
-import { getFaviconUrl } from "@/features/chat/utils/chat_header.util";
+// ── Utils ──
+import { getNextUserMessage } from "@/features/chat/utils/renderer.util";
+import { getFaviconUrl } from '@/shared/utils/favicon.util';
+import { ProviderConnectionTypeStore } from '@/features/chat/stores/provider_connection_type.store';
 
-// STORES
+// ── Stores ──
 import {
   isAgentInCurrentWorkflow,
   useWorkflowStore,
 } from "@/features/chat/stores/workflow.store";
 
-// COMPONENTS
+// ── Components ──
 import { ToolRow } from "../shared/tool-row";
 import { Reveal } from "../shared/reveal";
-import { FOCUS_AGENT_PANEL_EVENT } from "../create-agent/create-agent.executor";
+import { FOCUS_AGENT_PANEL_EVENT } from '@/features/chat/constants/agents.constants';
+
+// ─── Interfaces ──────────────────────────────────────────────────────────────
 
 interface AgentItem {
   id: string;
@@ -37,23 +51,7 @@ interface AgentItem {
   account_email?: string | null;
 }
 
-const CSS = `
-.la-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--border-radius, 6px); background: var(--input-bg, transparent); transition: background-color .15s ease; }
-.la-card.live { cursor: pointer; }
-.la-card.live:hover, .la-card.live:focus-visible { background: color-mix(in srgb, var(--vscode-foreground) 6%, var(--input-bg, transparent)); }
-.la-card.gone { opacity: .55; }
-.la-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.la-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.la-name { font-size: 12px; font-weight: 600; color: var(--primary-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.gone .la-name { text-decoration: line-through; }
-.la-type { flex-shrink: 0; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; --la-c: var(--vscode-descriptionForeground); color: var(--la-c); background: color-mix(in srgb, var(--la-c) 16%, transparent); }
-.la-gone-badge { margin-left: auto; flex-shrink: 0; padding: 0 6px; border-radius: 4px; font-size: 10px; font-weight: 600; color: var(--vscode-errorForeground, #f14c4c); background: color-mix(in srgb, var(--vscode-errorForeground, #f14c4c) 14%, transparent); }
-.la-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; font-size: 11px; color: var(--vscode-descriptionForeground); }
-.la-meta > span { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; }
-.la-meta > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.la-meta img { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
-.la-meta .mono { font-family: var(--vscode-editor-font-family, monospace); font-size: 10.5px; }
-`;
+// ─── Component ───────────────────────────────────────────────────────────────
 
 const capitalize = (value: string): string =>
   value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
@@ -144,7 +142,7 @@ const AgentCard: React.FC<{ agent: AgentItem; removed: boolean }> = ({
           {agent.provider_id && (
             <span>
               <img
-                src={getFaviconUrl(agent.provider_id)}
+                src={getFaviconUrl(ProviderConnectionTypeStore.getWebsite(agent.provider_id), 64)}
                 alt=""
                 draggable={false}
                 onError={(e) => {
@@ -195,7 +193,7 @@ export const ListAgentsRenderer: React.FC<BaseRendererProps> = ({
   const output = outputEntry?.output || "";
   const validationError = action.params?._validationError;
   const isError =
-    !!outputEntry?.isError || !!validationError || output.includes("Error -");
+    !!outputEntry?.isError || !!validationError;
   const nextUserMessage = getNextUserMessage(allMessages || [], messageId);
   const isCompleted =
     !!outputEntry || isActionClicked || isError || !!nextUserMessage;
@@ -234,10 +232,9 @@ export const ListAgentsRenderer: React.FC<BaseRendererProps> = ({
         marginBottom: isLastItemInList ? "0" : "2px",
       }}
     >
-      <style>{CSS}</style>
       <ToolRow
         toolIcon="agents"
-        name={getToolLabel(TOOL_REGISTRY.listAgents.id)}
+        name={getToolLabel(TOOL_IDS.LIST_AGENTS)}
         value={
           isCompleted && agents
             ? `${agents.length} ${agents.length === 1 ? "agent" : "agents"}`

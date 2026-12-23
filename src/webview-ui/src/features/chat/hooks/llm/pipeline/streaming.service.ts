@@ -1,0 +1,295 @@
+/**
+ * ------------------------------------------------------------------
+ * Streaming Service
+ * ------------------------------------------------------------------
+ * Gửi request chat và đọc response dạng SSE, hỗ trợ mock response.
+ *
+ * Main features:
+ * - StreamingService : Gọi API stream và chuyển từng event tới callbacks
+ * - StreamConfig     : Cấu hình một request stream
+ * - StreamCallbacks  : Callback nhận metadata, content, usage
+ * ------------------------------------------------------------------
+ */
+
+import { Message } from "../../../types/chat/message.types";
+import { countTokens } from "@/shared/utils/tokenizer.util";
+
+import { getMockResponse, hasMockResponse } from "../../../__mock__/mock-response.util";
+
+export interface StreamConfig {
+  apiUrl: string;
+  model: any;
+  account: any;
+  messages: Array<{ role: string; content: string }>;
+  conversationId?: string;
+  parentMessageId?: string;
+  refFileIds?: Array<{
+    file_id: string;
+    url: string;
+    type?: string;
+    name?: string;
+    file_type?: string;
+  }>;
+  abortController: AbortController;
+  messageFid?: string;
+  userAction?: string;
+  thinkingEnabled: boolean;
+  searchEnabled: boolean;
+  editMessageId?: string;
+}
+
+export interface StreamCallbacks {
+  onMetadata?: (meta: any) => void;
+  onContent?: (content: string) => void;
+
+  onUsage?: (usage: any) => void;
+  onContinuing?: (isContinuing: boolean) => void;
+  onFirstContent?: () => void;
+}
+
+export class StreamingService {
+  static isMockActive(): boolean {
+    return hasMockResponse();
+  }
+
+  // P0-02 FIX: Extract shared SSE data line processing
+  private static processSseDataLine(
+    dataStr: string,
+    assistantMessage: Message,
+    callbacks: StreamCallbacks,
+  ): string {
+    let backendConversationId = "";
+
+    if (dataStr === "[DONE]") return backendConversationId;
+
+    // Handle UUID conversation_id
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        dataStr,
+      )
+    ) {
+      return dataStr;
+    }
+
+    try {
+      const data = JSON.parse(dataStr);
+
+      // Handle stream error
+      if (data.error) {
+        const code = data.error_code ? `[${data.error_code}] ` : "";
+        const err = new Error(`${code}${data.error}`);
+        (err as any).isServerError = true;
+        throw err;
+      }
+
+      // Conversation ID
+      const recvConvId = data.meta?.conversation_id || data.conversation_id;
+      if (recvConvId) {
+        backendConversationId = recvConvId;
+        assistantMessage.conversationId = recvConvId;
+      }
+
+      // Metadata
+      const metaObj = data.meta || data.metadata;
+      if (metaObj) {
+        if (metaObj.providerId)
+          assistantMessage.providerId = metaObj.providerId;
+        if (metaObj.modelId) assistantMessage.modelId = metaObj.modelId;
+        if (metaObj.accountId) assistantMessage.accountId = metaObj.accountId;
+        if (metaObj.websiteUrl)
+          assistantMessage.websiteUrl = metaObj.websiteUrl;
+        if (metaObj.email) assistantMessage.email = metaObj.email;
+        if (metaObj.response_message_id)
+          assistantMessage.response_message_id = metaObj.response_message_id;
+
+        callbacks.onMetadata?.(metaObj);
+
+        if (metaObj.continuing !== undefined) {
+          callbacks.onContinuing?.(metaObj.continuing);
+        }
+      }
+
+      // Usage
+      if (data.usage) {
+        assistantMessage.usage = data.usage;
+        assistantMessage.token_usage = data.usage.total_tokens;
+        callbacks.onUsage?.(data.usage);
+      }
+
+      // Content
+      if (data.content) {
+        if (!assistantMessage.content) callbacks.onFirstContent?.();
+        assistantMessage.content += data.content;
+      }
+
+      if (data.thinking) {
+        assistantMessage.thinking =
+          (assistantMessage.thinking || "") + data.thinking;
+      }
+    } catch (e) {
+      if (e instanceof Error && (e as any).isServerError) throw e;
+      console.warn("[Streaming] skipped unreadable SSE line", { length: dataStr.length, error: e });
+    }
+
+    return backendConversationId;
+  }
+
+  static async streamChat(
+    config: StreamConfig,
+    callbacks: StreamCallbacks,
+  ): Promise<{ message: Message; backendConversationId: string }> {
+    const body = {
+      modelId: config.model?.id,
+      providerId: config.model?.providerId,
+      accountId: config.account?.id,
+      messages: config.messages,
+      stream: true,
+      ...(config.conversationId
+        ? { conversationId: config.conversationId }
+        : {}),
+      ...(config.parentMessageId
+        ? { parent_message_id: config.parentMessageId }
+        : {}),
+      thinking: config.thinkingEnabled,
+      search: config.searchEnabled,
+      ...(config.userAction ? { user_action: config.userAction } : {}),
+      ...(config.editMessageId
+        ? { edit_message_id: config.editMessageId }
+        : {}),
+      ...(config.messageFid && !config.editMessageId
+        ? { message_fid: config.messageFid }
+        : {}),
+      ...(config.refFileIds && config.refFileIds.length > 0
+        ? { ref_file_ids: config.refFileIds }
+        : {}),
+    };
+
+    let response =
+      getMockResponse() ??
+      (await fetch(`${config.apiUrl}/v1/chat/accounts/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: config.abortController.signal,
+      }));
+
+    if (!response.ok) {
+      let errorDetail = `API Error: ${response.status}`;
+      try {
+        const errBody = await response.json();
+        const raw = errBody.error || errBody.message;
+        const msg = typeof raw === "string" ? raw : JSON.stringify(raw);
+        errorDetail = msg || errorDetail;
+        if (errBody.error_code)
+          errorDetail = `[${errBody.error_code}] ${errorDetail}`;
+      } catch {}
+      throw new Error(errorDetail);
+    }
+
+    if (!response.body) throw new Error("No response body");
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let rawSse = "";
+
+    let assistantMessage: Message = {
+      id: `msg-${Date.now()}-assistant`,
+      role: "assistant",
+      content: "",
+      timestamp: Date.now(),
+    };
+
+    let backendConversationId = "";
+    let done = false;
+    let buffer = "";
+    let firstChunkReceived = false;
+
+    // First-chunk timeout — P0-01 FIX: call abort() on controller, not dispatchEvent
+    const FIRST_CHUNK_TIMEOUT_MS = 305_000;
+    const firstChunkTimer = setTimeout(() => {
+      if (!firstChunkReceived) {
+        config.abortController.abort();
+      }
+    }, FIRST_CHUNK_TIMEOUT_MS);
+
+    try {
+      while (!done) {
+        const { value, done: readerDone } = await reader.read();
+        done = readerDone;
+
+        if (value) {
+          if (!firstChunkReceived) {
+            firstChunkReceived = true;
+            clearTimeout(firstChunkTimer);
+          }
+
+          const chunk = decoder.decode(value, { stream: true });
+          rawSse += chunk;
+          buffer += chunk;
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          // P0-02 FIX: Use shared processing function
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              const dataStr = line.slice(6).trim();
+              const convId = StreamingService.processSseDataLine(
+                dataStr,
+                assistantMessage,
+                callbacks,
+              );
+              if (convId) backendConversationId = convId;
+            }
+          }
+        }
+      }
+    } finally {
+      // P0-01 FIX: cleanup timer in finally block
+      clearTimeout(firstChunkTimer);
+    }
+
+    // P0-02 FIX: Flush decoder and process remaining buffer BEFORE onContent callback
+    const finalChunk = decoder.decode(undefined, { stream: false });
+    if (finalChunk) {
+      buffer += finalChunk;
+      rawSse += finalChunk;
+    }
+
+    const remainingLines = buffer
+      .split("\n")
+      .filter((l) => l.trim().startsWith("data: "));
+    for (const line of remainingLines) {
+      const dataStr = line.slice(6).trim();
+      const convId = StreamingService.processSseDataLine(
+        dataStr,
+        assistantMessage,
+        callbacks,
+      );
+      if (convId) backendConversationId = convId;
+    }
+
+    // Some providers stream a failed request as normal content instead of data.error
+    const providerError = assistantMessage.content.match(
+      /^\s*Error:\s*([\w .-]{0,40}API error \d{3}:[\s\S]*)$/,
+    );
+    if (providerError) throw new Error(providerError[1].trim());
+
+    // Send all accumulated content for parsing NOW (after buffer processed)
+    if (assistantMessage.content) {
+      callbacks.onContent?.(assistantMessage.content);
+    }
+
+    // Fallback token calculation
+    if (!assistantMessage.token_usage && assistantMessage.content) {
+      assistantMessage.token_usage = countTokens(assistantMessage.content);
+    }
+
+    // 🔧 FIX: Combine thinking + content for rawResponse so parser can extract thinking blocks
+    // Backend already wraps thinking in <thinking> tags, so just concatenate directly
+    assistantMessage.rawResponse = assistantMessage.thinking
+      ? `${assistantMessage.thinking}\n\n${assistantMessage.content}`
+      : assistantMessage.content;
+
+    return { message: assistantMessage, backendConversationId };
+  }
+}

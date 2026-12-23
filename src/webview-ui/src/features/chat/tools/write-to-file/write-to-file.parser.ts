@@ -1,42 +1,32 @@
+/**
+ * ------------------------------------------------------------------
+ * Write To File Parser
+ * ------------------------------------------------------------------
+ * Parse nội dung tag write_to_file thành params của tool, báo lỗi khi
+ * thiếu tag đóng hoặc thiếu tham số bắt buộc.
+ *
+ * Main functions:
+ * - parseWriteToFile() : Trả về WriteToFileParams, kèm isError/errorMessage nếu lỗi
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { detectMissingClosingTag } from "../../utils/tool_parser.util";
 import { extractParamValue } from '../../utils/tool_parser.util';
 
+// ─── Constants ──────────────────────────────────────────────────────────
 // Enable debug logs via localStorage
 const DEBUG_PARSER =
   typeof window !== 'undefined' && window.localStorage?.getItem('zen_debug_parser') === 'true';
 
+// ─── Types ──────────────────────────────────────────────────────────────
 export interface WriteToFileParams {
   file_path: string;
   content: string;
   /** Tên tool gốc trước khi convert (vd: "create_file" từ Claude) — dùng cho result string */
   original_tool_name?: string;
 }
-
-/**
- * Helper function to detect missing closing tag
- */
-const detectMissingClosingTag = (
-  content: string,
-  paramName: string,
-  alternativeNames: string[] = [],
-): string | null => {
-  const allNames = [paramName, ...alternativeNames];
-
-  for (const name of allNames) {
-    const openingTag = new RegExp(`<${name}(?:\\s+[^>]*)?>`, 'i');
-    const hasOpening = openingTag.test(content);
-
-    if (hasOpening) {
-      const closingTag = `</${name}>`;
-      const hasClosing = content.includes(closingTag);
-
-      if (!hasClosing) {
-        return name; // Found opening but missing closing
-      }
-    }
-  }
-
-  return null;
-};
 
 export const parseWriteToFile = (
   innerContent: string,

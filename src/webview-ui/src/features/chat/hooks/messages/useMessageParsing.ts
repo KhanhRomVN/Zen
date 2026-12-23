@@ -1,6 +1,31 @@
+/**
+ * ------------------------------------------------------------------
+ * useMessageParsing
+ * ------------------------------------------------------------------
+ * Parse danh sách message của chat thành ParsedResponse với cache nhiều
+ * tầng để giữ tham chiếu ổn định và giảm parse lại khi streaming.
+ *
+ * Main features:
+ * - Parse tăng dần: chỉ parse message mới khi các message cũ không đổi
+ * - Cache kết quả parse theo (toolFormat, input parse) có giới hạn, cache object theo tham chiếu message
+ * - Luôn parse mới message assistant đang streaming
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
+import type { ToolFormat } from '@/shared/types/tool-format';
 import { useMemo, useRef } from "react";
-import { Message } from "../../types/message.types";
+
+// ── Utils ──
 import { parseAIResponse } from "../../processing/parsers/response/response.parser";
+
+// ── Types ──
+import { Message } from "../../types/chat/message.types";
+
+// ─── Hook ───────────────────────────────────────────────────────────────
+const PARSE_CACHE_LIMIT = 500;
 
 /**
  * Hook to parse messages with advanced caching for performance optimization
@@ -8,7 +33,7 @@ import { parseAIResponse } from "../../processing/parsers/response/response.pars
 export const useMessageParsing = (
   messages: Message[],
   isStreaming: boolean,
-  toolFormat: "xml" | "json" = "xml",
+  toolFormat: ToolFormat = DEFAULT_TOOL_FORMAT,
 ) => {
   // Parse cache — reuse results across renders, avoiding redundant re-parses
   // when only unrelated state changes (same messages array, same content).
@@ -16,9 +41,11 @@ export const useMessageParsing = (
     new Map(),
   );
 
-  // Cache parsed message objects to maintain reference stability
-  // Map from cache key (id:contentLength:clicked:rejected) to the full parsed message object
-  const parsedMessageObjectCacheRef = useRef<Map<string, any>>(new Map());
+  // Giữ tham chiếu ổn định cho message đã parse: khóa theo chính object message,
+  // dùng lại khi cùng message và cùng kết quả parse. WeakMap tự giải phóng theo message.
+  const parsedMessageObjectCacheRef = useRef(
+    new WeakMap<Message, { parsed: ReturnType<typeof parseAIResponse>; obj: any }>(),
+  );
   const lastStreamingParseRef = useRef<{
     messageId: string;
     contentLength: number;
@@ -126,50 +153,41 @@ export const useMessageParsing = (
     cache: Map<string, ReturnType<typeof parseAIResponse>>,
     lastStreaming: typeof lastStreamingParseRef.current,
   ) {
-    // STREAMING FIX: Always parse fresh for streaming messages to ensure
-    // letter-by-letter animation works. No cache optimization during streaming.
-    if (!isAssistantStreaming && cache.has(msg.content)) {
-      const parsed = cache.get(msg.content)!;
-      const clickedKey = (msg.clickedActions || []).join(",");
-      const rejectedKey = (msg.rejectedActions || []).join(",");
-      const cacheKey = `${msg.id}:${msg.content.length}:${clickedKey}:${rejectedKey}`;
-
-      const objectCache = parsedMessageObjectCacheRef.current;
-      if (objectCache.has(cacheKey)) {
-        return objectCache.get(cacheKey)!;
-      }
-
-      const parsedMsg = { ...msg, parsed };
-      if (objectCache.size > 100) {
-        const keys = Array.from(objectCache.keys());
-        keys.slice(0, 50).forEach((k) => objectCache.delete(k));
-      }
-      objectCache.set(cacheKey, parsedMsg);
-      return parsedMsg;
-    }
-
-    // Parse fresh for streaming or cache miss
     // Use rawResponse if available (contains thinking tags), fallback to content
     const contentToParse = msg.rawResponse || msg.content;
 
-    const parsed = parseAIResponse(contentToParse, toolFormat);
-
-    // Cache the parse result (but always create new object for streaming)
-    if (!isAssistantStreaming) {
-      cache.set(msg.content, parsed);
-    }
-
-    // Update streaming parse ref for next render
+    // STREAMING FIX: Always parse fresh for streaming messages to ensure
+    // letter-by-letter animation works. No cache optimization during streaming.
     if (isAssistantStreaming) {
+      const parsed = parseAIResponse(contentToParse, toolFormat);
       lastStreamingParseRef.current = {
         messageId: msg.id,
         contentLength: msg.content.length,
         parsed,
       };
+      return { ...msg, parsed };
     }
 
-    // Always create new object for streaming messages (never reuse from object cache)
-    return { ...msg, parsed };
+    // Key phản ánh đúng input của parser và toolFormat
+    const parseKey = `${toolFormat}\u0000${contentToParse}`;
+    let parsed = cache.get(parseKey);
+    if (parsed) {
+      cache.delete(parseKey);
+    } else {
+      parsed = parseAIResponse(contentToParse, toolFormat);
+    }
+    cache.set(parseKey, parsed);
+    if (cache.size > PARSE_CACHE_LIMIT) {
+      cache.delete(cache.keys().next().value as string);
+    }
+
+    const objectCache = parsedMessageObjectCacheRef.current;
+    const hit = objectCache.get(msg);
+    if (hit && hit.parsed === parsed) return hit.obj;
+
+    const obj = { ...msg, parsed };
+    objectCache.set(msg, { parsed, obj });
+    return obj;
   }
 
   return parsedMessages;

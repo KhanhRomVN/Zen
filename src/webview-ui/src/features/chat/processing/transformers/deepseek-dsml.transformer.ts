@@ -1,6 +1,25 @@
+/**
+ * ------------------------------------------------------------------
+ * DeepSeek DSML Transformer
+ * ------------------------------------------------------------------
+ * Chuyển các khối tool call dạng DSML của DeepSeek sang định dạng XML
+ * hoặc JSON chuẩn để parser xử lý như các provider khác.
+ *
+ * Main functions:
+ * - hasDeepseekDSML()       : Kiểm tra nội dung có chứa DSML
+ * - processDeepseekContent(): Chuyển các khối DSML sang xml/json
+ * - formatToolCalls()       : Định dạng danh sách tool call
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
+import type { ToolFormat } from '@/shared/types/tool-format';
 import { getAllToolTypes } from "../../tools/tool-tag.registry";
 
-export type DeepseekToolFormat = "xml" | "json";
+// ─── Types ──────────────────────────────────────────────────────────────
+export type DeepseekToolFormat = ToolFormat;
 
 export interface ProcessDeepseekContentResult {
   content: string;
@@ -130,7 +149,7 @@ const toJson = (call: DsmlToolCall): string =>
   JSON.stringify({ tool: call.tool, params: call.params }) +
   "\n```";
 
-export const formatToolCalls = (calls: DsmlToolCall[], toolFormat: DeepseekToolFormat = "xml"): string =>
+export const formatToolCalls = (calls: DsmlToolCall[], toolFormat: DeepseekToolFormat = DEFAULT_TOOL_FORMAT): string =>
   calls.map((c) => (toolFormat === "json" ? toJson(c) : toXml(c))).join("\n");
 
 export const hasDeepseekDSML = (content: string): boolean =>
@@ -138,7 +157,7 @@ export const hasDeepseekDSML = (content: string): boolean =>
 
 export const processDeepseekContent = (
   content: string,
-  toolFormat: DeepseekToolFormat = "xml",
+  toolFormat: DeepseekToolFormat = DEFAULT_TOOL_FORMAT,
 ): ProcessDeepseekContentResult => {
   if (!hasDeepseekDSML(content)) {
     return { content, convertedToolCount: 0 };

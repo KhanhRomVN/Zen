@@ -11,6 +11,8 @@
  * ------------------------------------------------------------------
  */
 
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
+import type { ToolFormat } from '@/shared/types/tool-format';
 import React, { useState } from "react";
 import { Stethoscope, Sparkles, Code2, Check, Zap } from "lucide-react";
 import type { SystemPromptMode } from "@/features/chat/chat.exports";
@@ -76,7 +78,7 @@ const FormatIcon = Code2;
 
 const FORMAT_COLORS = { json: "#3b82f6", xml: "#f59e0b" } as const;
 
-const FormatText: React.FC<{ format: "xml" | "json" }> = ({ format }) => (
+const FormatText: React.FC<{ format: ToolFormat }> = ({ format }) => (
   <span
     style={{
       fontSize: "9px",
@@ -137,7 +139,7 @@ interface PromptSettingsDropdownProps {
 
 
   // Tool Format (xml | json)
-  toolFormat?: "xml" | "json";
+  toolFormat?: ToolFormat;
   onToolFormatToggle?: () => void;
   formatOnly?: boolean;
 }
@@ -173,7 +175,7 @@ const SectionLabel: React.FC<{ label: string }> = ({ label }) => (
 const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
   systemPromptMode,
   onSelectSystemPromptMode,
-  toolFormat = "xml",
+  toolFormat = DEFAULT_TOOL_FORMAT,
   onToolFormatToggle,
   formatOnly = false,
 }) => {

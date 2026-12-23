@@ -1,9 +1,18 @@
 /**
- * Tool and UI tag IDs — nguồn duy nhất cho literal constants.
- * File này không import gì từ registry/implementation.
+ * ------------------------------------------------------------------
+ * Tool IDs
+ * ------------------------------------------------------------------
+ * Nguồn duy nhất cho các literal id của tool và UI tag. File này không
+ * import gì từ registry hay implementation để tránh vòng phụ thuộc.
+ *
+ * Main constants:
+ * - TOOL_IDS               : Id của các tool (gồm cả markdown, thinking, question)
+ * - FileMutationToolId     : Kiểu id của các tool thay đổi file (suy ra từ TOOL_IDS)
+ * ------------------------------------------------------------------
  */
 
-// ===== TOOL IDS =====
+// ─── Constants ──────────────────────────────────────────────────────────
+// ── Tool IDs ──
 export const TOOL_IDS = {
   READ_FILE: 'read_file',
   WRITE_TO_FILE: 'write_to_file',
@@ -20,27 +29,16 @@ export const TOOL_IDS = {
   RECEIVE_MESSAGE: 'receive_message',
   DELETE_AGENT: 'delete_agent',
   CONVERSATION_TITLE: 'conversation_title',
-} as const;
-
-export type ToolId = (typeof TOOL_IDS)[keyof typeof TOOL_IDS];
-
-// ===== UI TAG IDS =====
-export const UI_TAG_IDS = {
   MARKDOWN: 'markdown',
   THINKING: 'thinking',
   QUESTION: 'question',
 } as const;
 
-export type UiTagId = (typeof UI_TAG_IDS)[keyof typeof UI_TAG_IDS];
+export type ToolId = (typeof TOOL_IDS)[keyof typeof TOOL_IDS];
 
 // ===== FILE MUTATION TOOL IDS =====
-export const FILE_MUTATION_TOOL_IDS = {
-  WRITE_TO_FILE: 'write_to_file',
-  REPLACE_IN_FILE: 'replace_in_file',
-  DELETE_FILE: 'delete_file',
-} as const;
-
-export type FileMutationToolId = (typeof FILE_MUTATION_TOOL_IDS)[keyof typeof FILE_MUTATION_TOOL_IDS];
+export type FileMutationToolId =
+  (typeof TOOL_IDS)['WRITE_TO_FILE' | 'REPLACE_IN_FILE' | 'DELETE_FILE'];
 
 // Alias for backward compatibility with public API
 export type FileMutationToolName = FileMutationToolId;

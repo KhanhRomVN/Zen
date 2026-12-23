@@ -40,7 +40,20 @@ export class DeleteFileHandler {
         : path.join(workspaceFolder.uri.fsPath, filePath);
 
       // FIX P0 Security: validate path before delete (isWrite=true because delete = mutation)
-      const pc = SecurityValidator.validatePath(absPath, true);
+      const pc = SecurityValidator.validatePath(
+        absPath,
+        true,
+        message.allowSensitive === true,
+      );
+      if (pc.sensitive) {
+        webviewView.webview.postMessage({
+          command: "deleteFileResult",
+          requestId: message.requestId,
+          sensitive: true,
+          error: pc.reason,
+        });
+        return;
+      }
       if (!pc.safe) {
         throw new Error(pc.reason || "Security validation failed");
       }

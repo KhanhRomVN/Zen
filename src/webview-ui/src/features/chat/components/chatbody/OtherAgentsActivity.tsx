@@ -4,7 +4,8 @@ import {
   useWorkflowStore,
   type AgentActivity,
 } from '@/features/chat/stores/workflow.store';
-import { AGENT_TYPE_COLORS, ORCHESTRATOR_AGENT } from '@/features/chat/types/agents.types';
+import { AGENT_TYPE_COLORS, PRIMARY_AGENT, isPrimaryAgent } from '@/features/chat/constants/agents.constants';
+import { FOCUS_AGENT_PANEL_EVENT } from '@/features/chat/constants/agents.constants';
 
 const MAX_VISIBLE = 4;
 
@@ -54,12 +55,29 @@ const ActivityRow = memo(({ row, now }: { row: RowData; now: number }) => {
   const typeColor = (AGENT_TYPE_COLORS as Record<string, string>)[row.type] ?? 'var(--secondary-text)';
   const stateColor = STATE_COLOR[row.act.state] ?? 'var(--secondary-text)';
   const sweeping = row.act.state === 'waiting' || row.act.state === 'generating';
+  const focusTab = () => {
+    const typeName = `${row.type.charAt(0).toUpperCase()}${row.type.slice(1)}`;
+    const title = isPrimaryAgent(row.id) ? row.name : `${typeName} - ${row.name}`;
+    window.dispatchEvent(
+      new CustomEvent(FOCUS_AGENT_PANEL_EVENT, { detail: { agentId: row.id, title } }),
+    );
+  };
 
   return (
     <div
       className="oa-row"
       title={`${row.name} · ${row.act.label}`}
+      role="button"
+      tabIndex={0}
+      onClick={focusTab}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          focusTab();
+        }
+      }}
       style={{
+        cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
         gap: '10px',
@@ -130,26 +148,27 @@ const OtherAgentsActivity: React.FC<OtherAgentsActivityProps> = ({ currentAgentI
   const agents = useWorkflowStore((s) => s.agents);
   const openAgentIds = useWorkflowStore((s) => s.openAgentIds);
   const activity = useWorkflowStore((s) => s.activity);
+  const orchestratorConversationId = useWorkflowStore((s) => s.orchestratorConversationId);
   const [now, setNow] = useState(() => Date.now());
 
   const rows = useMemo<RowData[]>(() => {
     if (!currentAgentId) return [];
     const subs = agents.filter(
       (a) =>
-        a.id !== ORCHESTRATOR_AGENT.id &&
+        !isPrimaryAgent(a.id) &&
         openAgentIds.includes(a.id) &&
         isAgentInCurrentWorkflow(a),
     );
     if (subs.length === 0) return [];
     const all = [
-      { id: ORCHESTRATOR_AGENT.id as string, name: 'Orchestrator', type: 'orchestrator' },
+      PRIMARY_AGENT,
       ...subs.map((a) => ({ id: a.id as string, name: a.name, type: a.type as string })),
     ];
     return all.flatMap((r) => {
       const act = activity[r.id];
       return r.id !== currentAgentId && act && act.state !== 'idle' ? [{ ...r, act }] : [];
     });
-  }, [agents, openAgentIds, activity, currentAgentId]);
+  }, [agents, openAgentIds, activity, currentAgentId, orchestratorConversationId]);
 
   const hasRows = rows.length > 0;
   useEffect(() => {

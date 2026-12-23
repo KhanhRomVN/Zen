@@ -14,6 +14,8 @@ import { AccountTooltip } from '@/features/account/account.exports';
 import type { FlatAccount } from '@/features/account/account.exports';
 import { accountsKey, cacheGet, cacheSet } from '../stores/provider-model-cache.store';
 import { ModelTooltip, ModelStep, AccountStep } from './ModelAccountBadge';
+import { fetchModelUsage, type ModelUsage } from '../stores/model-usage.store';
+import { EFFORT_COLOR, EFFORT_LABEL, getModelEffortInfo } from './EffortDropdown';
 import type {
   Provider,
   Account,
@@ -254,9 +256,26 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
   currentModelId,
   currentAccountId,
   currentEffort,
-  onSelect,
+  onSelect: onSelectProp,
+  showEffortPicker,
 }) => {
+  const onSelect = onSelectProp;
+  const [emailProviderIds, setEmailProviderIds] = useState<Set<string>>(new Set());
   const dbFetch = useDbFetch();
+  const [usage, setUsage] = useState<ModelUsage>({});
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetchModelUsage(dbFetch)
+      .then((next) => {
+        if (!cancelled) setUsage(next);
+      })
+      .catch((err) => console.warn('[ModelUsage] fetch failed, keeping previous order', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, dbFetch]);
   const [step, setStep] = useState<'model' | 'account'>('model');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedModel, setSelectedModel] = useState<any | null>(null);
@@ -364,6 +383,30 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
     // dbFetch tự đổi identity khi apiUrl đổi → refetch đúng.
   }, [step, selectedModel, dbFetch, cacheScope, providers]);
 
+  const emailQuery = searchQuery.trim().length >= 3 ? searchQuery.trim() : '';
+
+  useEffect(() => {
+    setEmailProviderIds(new Set());
+    if (!emailQuery) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      // ASSUMED: 200 account khớp là đủ cho một lần tìm theo email
+      dbFetch(`/v1/accounts?page=1&limit=200&email=${encodeURIComponent(emailQuery)}`)
+        .then((res) => res.json())
+        .then((result) => {
+          if (!cancelled)
+            setEmailProviderIds(
+              new Set<string>((result.data?.accounts ?? []).map((a: any) => a.provider_id)),
+            );
+        })
+        .catch((err) => console.error('[QuickSwitchDrawer] Email search error:', err));
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [emailQuery, dbFetch]);
+
   // getFavicon moved to @/shared/utils/favicon.util
 
   // Helper: kiểm tra provider có yêu cầu auth không
@@ -409,7 +452,8 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
     const mapped = filtered.map((provider, idx) => {
       const providerName = provider.provider_name || '';
       const providerNameLower = providerName.toLowerCase();
-      const providerNameMatch = providerNameLower.includes(normalizedQuery);
+      const providerNameMatch =
+        emailProviderIds.has(provider.provider_id) || providerNameLower.includes(normalizedQuery);
       const filteredModels = providerNameMatch
         ? provider.models || []
         : (provider.models || []).filter((m, mIdx) => {
@@ -435,9 +479,30 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
       return result;
     });
 
-    const final = mapped.filter((p) => p.models.length > 0 || !!(p as any).models_error);
+    const final = mapped.filter(
+      (p) =>
+        p.models.length > 0 ||
+        emailProviderIds.has(p.provider_id) ||
+        (!!(p as any).models_error &&
+          (p.provider_name || '').toLowerCase().includes(normalizedQuery)),
+    );
 
-    const sorted = [...final].sort((a, b) => {
+    const efforts = Object.keys(EFFORT_LABEL);
+    const countOf = (providerId: string, modelId: string) =>
+      [modelId, ...efforts.map((e) => `${modelId}-${e}`)].reduce(
+        (sum, id) => sum + (usage[`${providerId}/${id}`] ?? 0),
+        0,
+      );
+    const topCount = (p: Provider) =>
+      Math.max(0, ...p.models.map((m) => countOf(p.provider_id, m.id)));
+
+    const ranked = final.map((p) => ({
+      ...p,
+      models: [...p.models].sort((a, b) => countOf(p.provider_id, b.id) - countOf(p.provider_id, a.id)),
+    }));
+    const sorted = ranked.sort((a, b) => {
+      const byUsage = topCount(b) - topCount(a);
+      if (byUsage) return byUsage;
       const aIsCurrent = a.provider_id === currentProviderId ? 0 : 1;
       const bIsCurrent = b.provider_id === currentProviderId ? 0 : 1;
       if (aIsCurrent !== bIsCurrent) return aIsCurrent - bIsCurrent;
@@ -446,7 +511,7 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
       return aHasModels - bHasModels;
     });
     return sorted;
-  }, [providers, searchQuery, currentProviderId]);
+  }, [providers, searchQuery, currentProviderId, emailQuery, emailProviderIds, usage]);
 
   const handleModelMouseEnter = (model: any, e: React.MouseEvent<HTMLDivElement>) => {
     activeRowRect.current = e.currentTarget.getBoundingClientRect();
@@ -480,6 +545,10 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
 
   if (!isOpen) return null;
 
+  const effortInfo = showEffortPicker
+    ? getModelEffortInfo(providers, selectedModel?.provider_id, selectedModel?.id)
+    : null;
+
   return (
     <>
       <Drawer
@@ -508,6 +577,7 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
       >
         {step === 'model' && (
           <ModelStep
+            usage={usage}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             onRefresh={onRefresh}
@@ -519,7 +589,10 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
             currentProviderId={currentProviderId}
             currentModelId={currentModelId}
             currentEffort={currentEffort}
-            setSelectedModel={setSelectedModel}
+            setSelectedModel={(model: any) => {
+              setSelectedModel(model);
+              setAccountSearchQuery(emailProviderIds.has(model?.provider_id) ? emailQuery : '');
+            }}
             setStep={setStep}
             onSelect={onSelect}
             onClose={onClose}
@@ -529,18 +602,54 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
         )}
 
         {step === 'account' && (
-          <AccountStep
-            accountSearchQuery={accountSearchQuery}
-            setAccountSearchQuery={setAccountSearchQuery}
-            isLoadingAccounts={isLoadingAccounts}
-            providerAccounts={providerAccounts}
-            providers={providers}
-            currentAccountId={currentAccountId}
-            selectedModel={selectedModel}
-            onSelect={onSelect}
-            onClose={onClose}
-            setTooltipAccount={setTooltipAccount}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <div style={{ flex: 1, minHeight: 0 }}>
+              <AccountStep
+                accountSearchQuery={accountSearchQuery}
+                setAccountSearchQuery={setAccountSearchQuery}
+                isLoadingAccounts={isLoadingAccounts}
+                providerAccounts={providerAccounts}
+                providers={providers}
+                currentAccountId={currentAccountId}
+                selectedModel={selectedModel}
+                onSelect={onSelect}
+                onClose={onClose}
+                setTooltipAccount={setTooltipAccount}
+                effortBar={
+                  effortInfo && effortInfo.options.length > 1 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 12px 0' }}>
+                      {effortInfo.options.map((lvl) => {
+                        const active = lvl === effortInfo.effort;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setSelectedModel({ ...selectedModel, id: `${effortInfo.base}-${lvl}` })
+                            }
+                            style={{
+                              padding: '3px 10px',
+                              borderRadius: 6,
+                              border: 'none',
+                              outline: 'none',
+                              background: `color-mix(in srgb, ${active ? EFFORT_COLOR[lvl] : 'var(--secondary-text)'} ${active ? 22 : 12}%, transparent)`,
+                              color: active ? EFFORT_COLOR[lvl] : 'var(--secondary-text)',
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {EFFORT_LABEL[lvl]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : undefined
+                }
+              />
+            </div>
+          </div>
         )}
 
         <style>{`

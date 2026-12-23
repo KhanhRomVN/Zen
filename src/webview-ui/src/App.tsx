@@ -1,29 +1,29 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useWorkflowStore } from '@/features/chat/stores/workflow.store';
-import { AgentScopeContext } from '@/features/chat/stores/agent-scope.context';
-import { ORCHESTRATOR_AGENT } from '@/features/chat/types/agents.types';
+import type { ToolFormat } from '@/shared/types/tool-format';
 import {
   OPEN_AGENT_PANEL_EVENT,
   FOCUS_AGENT_PANEL_EVENT,
-} from '@/features/chat/tools/create-agent/create-agent.executor';
-import { CLOSE_AGENT_PANEL_EVENT } from '@/features/chat/tools/delete-agent/delete-agent.executor';
-import ChatPanel from '@/features/chat';
-import HomePanel from '@/features/home';
-import HistoryPanel from '@/features/history';
-import SettingsPanel from '@/features/setting';
-import AccountPanel from '@/features/account';
-import MarketplacePanel from '@/features/marketplace';
-import '@/styles/components/chat.css';
-import { extensionService } from '@/shared/platform/extension.service';
-import { ChatSession } from '@/features/chat/types/chat.types';
-import { AppProviders } from '@/context/AppProviders';
-import { usePanelNavigation } from '@/context/usePanelNavigation';
+  CLOSE_AGENT_PANEL_EVENT,
+} from "@/features/chat/constants/agents.constants";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
+import { AgentScopeContext } from "@/features/chat/contexts/agent-scope.context";
+import { isPrimaryAgent } from "@/features/chat/constants/agents.constants";
+import ChatPanel from "@/features/chat";
+import HomePanel from "@/features/home";
+import HistoryPanel from "@/features/history";
+import SettingsPanel from "@/features/setting";
+import AccountPanel from "@/features/account";
+import MarketplacePanel from "@/features/marketplace";
+import { extensionService } from "@/shared/platform/extension.service";
+import { ChatSession } from "@/features/chat/types/chat/chat.types";
+import { AppProviders } from "@/context/AppProviders";
+import { usePanelNavigation } from "@/context/usePanelNavigation";
 
 (window as any).storage = extensionService.getStorage();
 
 type ConversationOverrides = {
   useSkillEnabled?: boolean;
-  toolFormat?: 'xml' | 'json';
+  toolFormat?: ToolFormat;
   workflowAgentId?: string | null;
 };
 
@@ -45,18 +45,19 @@ type InitialMessageData = {
 const App: React.FC = () => {
   useEffect(() => {
     try {
-      const lastClear = sessionStorage.getItem('zen-last-clear');
+      const lastClear = sessionStorage.getItem("zen-last-clear");
       const now = Date.now();
       if (!lastClear || now - parseInt(lastClear) > 60000) {
         sessionStorage.clear();
-        sessionStorage.setItem('zen-last-clear', now.toString());
+        sessionStorage.setItem("zen-last-clear", now.toString());
       }
     } catch (error) {}
   }, []);
 
   const [currentChat, setCurrentChat] = useState<ChatSession | null>(null);
-  const [homeInitialValue, setHomeInitialValue] = useState('');
-  const [initialMessageData, setInitialMessageData] = useState<InitialMessageData | null>(null);
+  const [homeInitialValue, setHomeInitialValue] = useState("");
+  const [initialMessageData, setInitialMessageData] =
+    useState<InitialMessageData | null>(null);
 
   const [mainAgentId, setMainAgentId] = useState<string | null>(null);
   const [agentPanels, setAgentPanels] = useState<AgentPanelEntry[]>([]);
@@ -82,14 +83,21 @@ const App: React.FC = () => {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const { agentId, title, done } = (e as CustomEvent).detail ?? {};
-      if (!agentId || mainAgentIdRef.current !== 'orchestrator' || !currentChatRef.current) {
+      if (
+        !agentId ||
+        mainAgentIdRef.current !== "orchestrator" ||
+        !currentChatRef.current
+      ) {
         done?.(false);
         return;
       }
       setAgentPanels((prev) =>
         prev.some((p) => p.agentId === agentId)
           ? prev
-          : [...prev, { agentId, title: title ?? agentId, sessionId: Date.now() }],
+          : [
+              ...prev,
+              { agentId, title: title ?? agentId, sessionId: Date.now() },
+            ],
       );
       done?.(true);
     };
@@ -101,15 +109,18 @@ const App: React.FC = () => {
     const onFocus = (e: Event) => {
       const { agentId, title } = (e as CustomEvent).detail ?? {};
       if (!agentId) return;
-      if (agentId === 'orchestrator') {
+      if (agentId === "orchestrator") {
         setActiveAgentId(null);
         return;
       }
-      if (mainAgentIdRef.current !== 'orchestrator') return;
+      if (mainAgentIdRef.current !== "orchestrator") return;
       setAgentPanels((prev) =>
         prev.some((p) => p.agentId === agentId)
           ? prev
-          : [...prev, { agentId, title: title ?? agentId, sessionId: Date.now() }],
+          : [
+              ...prev,
+              { agentId, title: title ?? agentId, sessionId: Date.now() },
+            ],
       );
       setActiveAgentId(agentId);
     };
@@ -152,33 +163,45 @@ const App: React.FC = () => {
             const requestId = `wf-meta-${Date.now()}`;
             const timer = setTimeout(() => {
               extensionService.removeMessageListener(onMessage);
-              console.warn('[DEBUG][App] getConversation timeout:', requestId);
+              console.warn("[DEBUG][App] getConversation timeout:", requestId);
               resolve(null);
             }, 3000);
             const onMessage = (event: MessageEvent) => {
               const data = event.data;
-              if (data?.command !== 'conversationResult' || data.requestId !== requestId) return;
+              if (
+                data?.command !== "conversationResult" ||
+                data.requestId !== requestId
+              )
+                return;
               clearTimeout(timer);
               extensionService.removeMessageListener(onMessage);
               resolve(data.data?.metadata ?? null);
             };
             extensionService.addMessageListener(onMessage);
-            extensionService.postMessage({ command: 'getConversation', conversationId, requestId });
+            extensionService.postMessage({
+              command: "getConversation",
+              conversationId,
+              requestId,
+            });
           });
           const isMulti =
-            meta?.workflowAgentId === 'orchestrator' ||
+            meta?.workflowAgentId === "orchestrator" ||
             useWorkflowStore
               .getState()
               .agents.some(
-                (a) => a.id !== ORCHESTRATOR_AGENT.id && a.conversationId === conversationId,
+                (a) =>
+                  !isPrimaryAgent(a.id) &&
+                  a.conversationId === conversationId,
               );
           if (!isMulti) return;
-          setMainAgentId('orchestrator');
+          setMainAgentId("orchestrator");
           setAgentPanels(
             useWorkflowStore
               .getState()
               .agents.filter(
-                (a) => a.id !== ORCHESTRATOR_AGENT.id && a.conversationId === conversationId,
+                (a) =>
+                  !isPrimaryAgent(a.id) &&
+                  a.conversationId === conversationId,
               )
               .map((a, i) => ({
                 agentId: a.id,
@@ -188,7 +211,7 @@ const App: React.FC = () => {
               })),
           );
         } catch (err) {
-          console.error('[DEBUG][App] load metadata failed:', err);
+          console.error("[DEBUG][App] load metadata failed:", err);
         }
       })();
     },
@@ -213,10 +236,10 @@ const App: React.FC = () => {
       setCurrentChat({
         sessionId: Date.now(),
         folderPath: (window as any).__zenWorkspaceFolderPath || null,
-        conversationId: '',
+        conversationId: "",
         canAccept: true,
       });
-      setHomeInitialValue('');
+      setHomeInitialValue("");
       setMainAgentId(conversationOverrides?.workflowAgentId ?? null);
       setAgentPanels([]);
       setActiveAgentId(null);
@@ -229,13 +252,15 @@ const App: React.FC = () => {
       setCurrentChat(null);
       resetWorkflow();
       setHomeInitialValue(
-        typeof contentToReturn === 'string' && contentToReturn.trim() ? contentToReturn : '',
+        typeof contentToReturn === "string" && contentToReturn.trim()
+          ? contentToReturn
+          : "",
       );
     },
     [resetWorkflow],
   );
 
-  const isMultiAgent = mainAgentId === 'orchestrator' && !!currentChat;
+  const isMultiAgent = mainAgentId === "orchestrator" && !!currentChat;
 
   const handleClearInitialData = useCallback(() => {
     setInitialMessageData(null);
@@ -247,11 +272,11 @@ const App: React.FC = () => {
         {currentChat && (
           <div
             style={{
-              display: activeAgentId ? 'none' : 'flex',
-              flexDirection: 'column',
+              display: activeAgentId ? "none" : "flex",
+              flexDirection: "column",
               flex: 1,
               minHeight: 0,
-              height: '100%',
+              height: "100%",
             }}
           >
             <ChatPanel
@@ -269,21 +294,24 @@ const App: React.FC = () => {
             <div
               key={p.agentId}
               style={{
-                display: activeAgentId === p.agentId ? 'flex' : 'none',
-                flexDirection: 'column',
+                display: activeAgentId === p.agentId ? "flex" : "none",
+                flexDirection: "column",
                 flex: 1,
                 minHeight: 0,
-                height: '100%',
+                height: "100%",
               }}
             >
               <AgentScopeContext.Provider
-                value={{ agentId: p.agentId, isActive: activeAgentId === p.agentId }}
+                value={{
+                  agentId: p.agentId,
+                  isActive: activeAgentId === p.agentId,
+                }}
               >
                 <ChatPanel
                   currentChat={{
                     sessionId: p.sessionId,
                     folderPath: currentChat!.folderPath,
-                    conversationId: p.conversationId ?? '',
+                    conversationId: p.conversationId ?? "",
                     canAccept: true,
                   }}
                   onBack={handleBack}

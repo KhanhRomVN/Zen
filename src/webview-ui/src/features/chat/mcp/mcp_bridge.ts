@@ -1,9 +1,10 @@
-import type { ExecutorContext } from '../types/executor.types';
-import { getExecutor } from '../executors';
+import type { ExecutorContext } from '../types/tool/executor.types';
+import { getToolExecutor } from '../tools';
 import { extensionService, messageDispatcher } from '@/shared/platform/extension.service';
-import { MCP_TOOLS } from './mcp-tool-defs';
+import { MCP_TOOLS } from '../tools/tool.registry';
 import { getActiveMcpToolNames } from './mcp-tool-sets';
 import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { MCP_ACTION_PREFIX } from './mcp-action-id';
 
 const API_PREFIX = '/v1/mcp';
 const TOOL_TIMEOUT_MS = 120000;
@@ -30,18 +31,28 @@ const getBridgeClientId = (): string => {
   }
 };
 
-const post = async (apiUrl: string, path: string, body: unknown): Promise<Response> => {
-  try {
-    const res = await fetch(`${apiUrl}${API_PREFIX}/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return res;
-  } catch (err) {
-    console.error('[DEBUG][McpBridge] POST failed:', path, errMsg(err));
-    throw err;
+class McpTransportError extends Error {
+  constructor(
+    readonly path: string,
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`MCP ${path} failed: HTTP ${status}${body ? ` - ${body}` : ''}`);
+    this.name = 'McpTransportError';
   }
+}
+
+const post = async (apiUrl: string, path: string, body: unknown): Promise<Response> => {
+  const res = await fetch(`${apiUrl}${API_PREFIX}/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = (await res.text().catch(() => '')).slice(0, 200);
+    throw new McpTransportError(path, res.status, text);
+  }
+  return res;
 };
 
 const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -61,6 +72,13 @@ const watchCommand = (
 ): (() => void) => {
   let terminalId: string | undefined;
   let buffer = '';
+  let closed = false;
+
+  const closeTerminalOnce = (id?: string) => {
+    if (!id || closed) return;
+    closed = true;
+    extensionService.postMessage({ command: 'closeTerminal', terminalId: id });
+  };
 
   const finish = (error?: string, output: string = buffer) => {
     const header = `Output: [run_command for '${command}']${error ? ` Error - ${error}` : ''}`;
@@ -77,23 +95,28 @@ const watchCommand = (
     if (msg.actionId !== actionId) return;
     if (msg.command === 'runCommandResult') {
       terminalId = msg.terminalId;
-      if (msg.error) finish(msg.error);
-    } else if (msg.command === 'dangerousCommandDetected') {
-      finish(`Command blocked: ${msg.reason}`);
-    } else if (msg.command === 'commandExecuted') {
-      if (msg.terminalId) {
-        extensionService.postMessage({ command: 'closeTerminal', terminalId: msg.terminalId });
+      if (msg.error) {
+        closeTerminalOnce(terminalId);
+        finish(msg.error);
       }
+    } else if (msg.command === 'commandExecuted') {
+      closeTerminalOnce(msg.terminalId);
       finish(msg.error, (msg.output || '').length > buffer.length ? msg.output : buffer);
     }
   };
 
   extensionService.addMessageListener(onMessage);
-  // Trả output tạm trước khi gateway timeout (120s); terminal vẫn tiếp tục chạy
-  const timer = setTimeout(
-    () => finish(`Command still running after ${(TOOL_TIMEOUT_MS - 10000) / 1000}s`),
-    TOOL_TIMEOUT_MS - 10000,
-  );
+  // Command one-shot: hết thời gian thì kill terminal rồi trả output đã có trước khi gateway timeout (120s)
+  const timer = setTimeout(() => {
+    const canTerminate = !!terminalId;
+    closeTerminalOnce(terminalId);
+    const seconds = (TOOL_TIMEOUT_MS - 10000) / 1000;
+    finish(
+      canTerminate
+        ? `Command timed out after ${seconds}s and was terminated`
+        : `Command timed out after ${seconds}s before its terminal was known; it may still be running`,
+    );
+  }, TOOL_TIMEOUT_MS - 10000);
   return () => {
     clearTimeout(timer);
     extensionService.removeMessageListener(onMessage);
@@ -102,7 +125,7 @@ const watchCommand = (
 
 const handleCall = async (apiUrl: string, data: any): Promise<void> => {
   const { call_id: callId, scope, name, arguments: args } = data ?? {};
-  // Debug log - có thể xóa sau khi fix
+  let result: { output: string } | { error: string };
   try {
     if (!MCP_TOOLS.some((t) => t.name === name)) {
       throw new Error(`tool '${name}' is not exposed`);
@@ -115,9 +138,13 @@ const handleCall = async (apiUrl: string, data: any): Promise<void> => {
     }
     // ASSUMED: run_command cần các map dependency riêng cho mỗi lần gọi MCP
     const resolvers = new Map<string, (result: string | null) => void>();
-    const executor = await getExecutor(name, resolvers, new Map(), new Map());
+    const executor = await getToolExecutor(name, {
+      pendingToolResolvers: resolvers,
+      commandStartTimes: new Map(),
+      earlyCommandResults: new Map(),
+    });
     if (!executor) throw new Error(`no executor for tool '${name}'`);
-    const actionId = `mcp-${callId}`;
+    const actionId = `${MCP_ACTION_PREFIX}${callId}`;
     const stopWatching =
       name === TOOL_REGISTRY.runCommand.id ? watchCommand(actionId, args?.command, resolvers) : undefined;
     let output: string | null;
@@ -130,9 +157,14 @@ const handleCall = async (apiUrl: string, data: any): Promise<void> => {
     } finally {
       stopWatching?.();
     }
-    await post(apiUrl, 'bridge/results', { call_id: callId, output: output ?? '' });
+    result = { output: output ?? '' };
   } catch (err) {
-    await post(apiUrl, 'bridge/results', { call_id: callId, error: errMsg(err) });
+    result = { error: errMsg(err) };
+  }
+  try {
+    await post(apiUrl, 'bridge/results', { call_id: callId, ...result });
+  } catch (err) {
+    console.error('[McpBridge] deliver result failed', { callId, error: errMsg(err) });
   }
 };
 
@@ -174,7 +206,15 @@ export const startMcpBridge = async (apiUrl: string): Promise<void> => {
     void registerMcpScopes(apiUrl);
   });
   es.addEventListener('call', (ev) => {
-    void handleCall(apiUrl, JSON.parse((ev as MessageEvent).data));
+    let data: any;
+    try {
+      data = JSON.parse((ev as MessageEvent).data);
+    } catch (err) {
+      // Không có call_id đọc được nên không thể trả lỗi về gateway
+      console.error('[McpBridge] invalid call payload', { error: errMsg(err) });
+      return;
+    }
+    void handleCall(apiUrl, data);
   });
   es.addEventListener('error', () => console.error('[McpBridge] SSE error (auto-retry)'));
   await registerMcpScopes(apiUrl);

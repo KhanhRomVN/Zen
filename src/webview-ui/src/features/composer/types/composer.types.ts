@@ -1,4 +1,4 @@
-
+import type { ToolFormat } from "@/shared/types/tool-format";
 import type { AttachedItem } from "@/shared/files/file-uploader.types";
 
 export interface UploadedFile {
@@ -6,7 +6,7 @@ export interface UploadedFile {
   name: string;
   size: number;
   type: string;
-  content: string; // Base64 or text content
+  content: string;
   file_id?: string;
   isUploading?: boolean;
   error?: string;
@@ -56,18 +56,11 @@ export interface ComposerProps {
   onRevertConversation?: (messageId: string, timestamp: number) => void;
   autoScrollPaused?: boolean;
   scrollToBottom?: () => void;
-  /** Gọi khi xác nhận chọn skill — truyền toàn bộ tập skill mới (thay thế tập cũ). */
   onSelectSkills?: (items: AttachedItem[]) => void;
-
-  /** Per-conversation override: skill enabled (chỉ hiển thị ở Home panel) */
   conversationUseSkillEnabled?: boolean;
-  /** Per-conversation override: tool format 'xml' | 'json' */
-  conversationToolFormat?: 'xml' | 'json';
-  /** Callback khi toggle skill thay đổi */
+  conversationToolFormat?: ToolFormat;
   onConversationUseSkillToggle?: () => void;
-  /** Callback khi toggle tool format thay đổi */
   onConversationToolFormatToggle?: () => void;
-  /** Multi-agent (Orchestrator) bật cho hội thoại mới — chỉ hiển thị ở Home panel */
   multiAgentEnabled?: boolean;
   onMultiAgentToggle?: () => void;
 }

@@ -1,13 +1,31 @@
+/**
+ * ------------------------------------------------------------------
+ * Grep Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool grep: gửi yêu cầu tìm kiếm tới extension và định dạng
+ * kết quả gọn cho agent.
+ *
+ * Main features:
+ * - execute() : Kiểm tra lỗi từ parser, gửi executeGrep và xử lý timeout
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { formatGrepResultCompact } from "../../utils/grep_formatter.util";
+
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
-import { formatGrepResultCompact } from "../../utils/grep_formatter.util";
+} from "../../types/tool/executor.types";
 
+// ─── Class ──────────────────────────────────────────────────────────────
 export class GrepExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     options: ExecutorOptions = {},
   ): Promise<string | null> {

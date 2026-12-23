@@ -6,9 +6,6 @@ export const useScrollBehavior = (
   messages: any,
   isProcessing: boolean,
 ) => {
-  const renderCountRef = useRef(0);
-  const scrollCallCountRef = useRef(0);
-  const userScrollCountRef = useRef(0);
   const prevDepsRef = useRef<{
     messagesLength: number;
     lastMessageId: string;
@@ -21,7 +18,6 @@ export const useScrollBehavior = (
     isProcessing: false,
   });
 
-  renderCountRef.current += 1;
 
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [autoScrollPaused, setAutoScrollPaused] = useState(false);
@@ -69,7 +65,6 @@ export const useScrollBehavior = (
       return; // Already scheduled, skip
     }
 
-    scrollCallCountRef.current += 1;
 
     autoScrollRafRef.current = requestAnimationFrame(() => {
       autoScrollRafRef.current = null;
@@ -116,7 +111,6 @@ export const useScrollBehavior = (
 
       // If user scrolled UP (not programmatic), pause auto-scroll
       if (!isProgrammaticScrollRef.current && scrollTop < lastScrollTop) {
-        userScrollCountRef.current += 1;
         setAutoScrollPaused(true);
       }
 

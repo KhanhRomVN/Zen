@@ -1,50 +1,67 @@
-import React from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+/**
+ * ------------------------------------------------------------------
+ * ToolSection
+ * ------------------------------------------------------------------
+ * Khối gom nhiều tool call của một lượt trả lời thành một section có
+ * thể thu gọn/mở rộng, kèm thanh metadata, badge các loại tool và các
+ * hộp xác nhận đọc file nhạy cảm.
+ *
+ * Main features:
+ * - Header hiển thị số tool call và badge theo từng loại tool
+ * - Thu gọn/mở rộng nội dung có animation (Reveal)
+ * - Mặc định thu gọn
+ * - Hiển thị MessageBar khi đang thu gọn và bật metadata bar
+ * ------------------------------------------------------------------
+ */
 
-// COMPONENTS
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import React from 'react';
+
+// ── UI ──
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { ToolBadge, TOOL_TYPE_ICON } from '../../tools/shared/tool-row';
 import MessageBar from './aimessagebox/MessageBar';
 import { Reveal } from '../../tools/shared/reveal';
-import SensitiveReadBox from '../../tools/read-file/read-file.sensitive-box';
+import SensitiveFileBox from '../../tools/shared/sensitive-file.box';
+
+// ── Hooks ──
 import { useSettings } from '@/context/SettingsContext';
 
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface ToolSectionProps {
   barProps?: React.ComponentProps<typeof MessageBar>;
   toolTypes: string[];
   messageIds: string[];
   lead?: React.ReactNode;
   tail?: React.ReactNode;
-  collapseOnMount?: boolean;
+
   children: React.ReactNode;
 }
 
+// ─── Component ──────────────────────────────────────────────────────────
 const ToolSection: React.FC<ToolSectionProps> = ({
   barProps,
   toolTypes,
   messageIds,
   lead,
   tail,
-  collapseOnMount = false,
   children,
 }) => {
-  const [isCollapsed, setIsCollapsed] = React.useState(!collapseOnMount);
+  // ── State ──
+  const [isCollapsed, setIsCollapsed] = React.useState(true);
+
+  // ── Store ──
   const { showMetadataBar } = useSettings();
-  const icons = Array.from(new Set(toolTypes)).filter((t) => t in TOOL_TYPE_ICON);
+
+  // ── Refs ──
   const headerRef = React.useRef<HTMLDivElement>(null);
   const hasToggledRef = React.useRef(false);
 
-  // ASSUMED: section vừa thay thế các tool row đang hiện rời nên mount ở trạng thái mở rồi thu lại có animation, tránh nhấp nháy
-  React.useEffect(() => {
-    if (!collapseOnMount) return;
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => setIsCollapsed(true));
-    });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
-  }, []);
+  // ── Derived ──
+  const icons = Array.from(new Set(toolTypes)).filter((t) => t in TOOL_TYPE_ICON);
+
+  // ── Effects ──
 
   // ASSUMED: expand đưa header lên đầu vùng nhìn để tool đầu tiên hiện ngay dưới header, không phải scroll xuống
   React.useLayoutEffect(() => {
@@ -57,6 +74,7 @@ const ToolSection: React.FC<ToolSectionProps> = ({
     }
   }, [isCollapsed]);
 
+  // ── Render ──
   return (
     <div>
       {showMetadataBar && isCollapsed && barProps && <MessageBar {...barProps} />}
@@ -86,7 +104,7 @@ const ToolSection: React.FC<ToolSectionProps> = ({
         ))}
       </div>
       {messageIds.map((id) => (
-        <SensitiveReadBox key={id} messageId={id} />
+        <SensitiveFileBox key={id} messageId={id} />
       ))}
       <Reveal open={!isCollapsed}>
         <div

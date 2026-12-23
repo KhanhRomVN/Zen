@@ -1,27 +1,39 @@
+/**
+ * ------------------------------------------------------------------
+ * Receive Message Renderer
+ * ------------------------------------------------------------------
+ * Render tin nhắn đến từ agent khác hoặc người dùng trong workflow.
+ *
+ * Main features:
+ * - ReceiveMessageRenderer : Render tin nhắn đến từ agent khác hoặc người dùng trong workflow
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 
-// STORES
+// ── Stores ──
 import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
 
-// TYPES
-import {
-  AGENT_TYPE_COLORS,
-  USER_ID,
-  type AgentType,
-} from "@/features/chat/types/agents.types";
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { USER_ID, type AgentType } from "@/features/chat/types/agent/agents.types";
+import { AGENT_TYPE_COLORS } from "@/features/chat/constants/agents.constants";
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
-import { getFaviconUrl } from "@/features/chat/utils/chat_header.util";
+// ── Utils ──
+import { getFaviconUrl } from '@/shared/utils/favicon.util';
+import { ProviderConnectionTypeStore } from '@/features/chat/stores/provider_connection_type.store';
 
-// COMPONENTS
+// ── Components ──
 import { humanizeAgentId, useAgentConfigInfo } from "../shared/agent-card";
 import { ToolRow } from "../shared/tool-row";
 import { Reveal } from "../shared/reveal";
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { TOOL_IDS } from "@/features/chat/tools/tool-ids";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Tool receive_message: tin nhắn đến từ agent khác (hoặc user) trong workflow.
@@ -52,7 +64,7 @@ export const ReceiveMessageRow: React.FC<{
       <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
         {info.providerId && (
           <img
-            src={getFaviconUrl(info.providerId)}
+            src={getFaviconUrl(ProviderConnectionTypeStore.getWebsite(info.providerId), 64)}
             alt=""
             draggable={false}
             style={{ width: 12, height: 12, borderRadius: 2, flexShrink: 0 }}
@@ -107,7 +119,7 @@ export const ReceiveMessageRow: React.FC<{
     >
       <ToolRow
         toolIcon="mail-receive"
-        name={getToolLabel(TOOL_REGISTRY.receiveMessage.id)}
+        name={getToolLabel(TOOL_IDS.RECEIVE_MESSAGE)}
         value={valueNode}
         subText={subText}
         tone={pending ? "pending" : "success"}

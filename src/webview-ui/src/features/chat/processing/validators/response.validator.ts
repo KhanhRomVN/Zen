@@ -1,6 +1,25 @@
+/**
+ * ------------------------------------------------------------------
+ * Response Validator
+ * ------------------------------------------------------------------
+ * Kiểm tra response của LLM: phát hiện tag tool đã đăng ký và tìm các
+ * đoạn tool-like không parse được để báo lỗi format cho LLM.
+ *
+ * Main functions:
+ * - hasRegisteredTag()            : Kiểm tra response có tag tool hợp lệ
+ * - findUnparsedSegments()        : Tìm các đoạn không parse được
+ * - buildUnparsedSegmentsWarning(): Dựng thông báo format_error
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
 import { TAG_REGISTRY } from "../../tools/tool-tag.registry";
+
+// ── Types ──
 import type { ParsedResponse } from "../parsers/response/response.parser";
 
+// ─── Constants ──────────────────────────────────────────────────────────
 const IDS_PATTERN = Object.keys(TAG_REGISTRY)
   .filter((id) => id !== "thinking")
   .join("|");

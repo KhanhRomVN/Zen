@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Message } from "../../types/message.types";
-import { ChatSession } from "../../types/chat.types";
+import { Message } from "../../types/chat/message.types";
+import { ChatSession } from "../../types/chat/chat.types";
 import { saveConversation } from "../../services/conversation.service";
 
 interface UseConversationPersistenceProps {
@@ -8,7 +8,6 @@ interface UseConversationPersistenceProps {
   currentChat: ChatSession | null;
   messages: Message[];
   toolOutputs: any;
-  singleLineReviewActions: any;
   conversationFileStats: {
     totalFiles: number;
     totalAdditions: number;
@@ -24,15 +23,10 @@ export const useConversationPersistence = ({
   currentChat,
   messages,
   toolOutputs,
-  singleLineReviewActions,
   conversationFileStats,
 }: UseConversationPersistenceProps) => {
-  const renderCountRef = useRef(0);
-  const toolOutputsSaveCountRef = useRef(0);
-  const reviewActionsSaveCountRef = useRef(0);
-  const fileStatsSaveCountRef = useRef(0);
 
-  renderCountRef.current += 1;
+
 
   // Persist toolOutputs
   useEffect(() => {
@@ -42,7 +36,6 @@ export const useConversationPersistence = ({
       return;
     }
 
-    toolOutputsSaveCountRef.current += 1;
 
     const sessionId = currentChat?.sessionId || -1;
     const folderPath = currentChat?.folderPath || null;
@@ -59,34 +52,6 @@ export const useConversationPersistence = ({
     );
   }, [toolOutputs, currentConversationId, currentChat]);
 
-  // Persist singleLineReviewActions
-  useEffect(() => {
-    const effectStartTime = performance.now();
-
-    if (
-      !currentConversationId ||
-      Object.keys(singleLineReviewActions).length === 0
-    ) {
-      return;
-    }
-
-    reviewActionsSaveCountRef.current += 1;
-
-    const sessionId = currentChat?.sessionId || -1;
-    const folderPath = currentChat?.folderPath || null;
-    saveConversation(
-      sessionId,
-      folderPath,
-      messages,
-      currentConversationId,
-      currentChat || undefined,
-      true,
-      undefined,
-      undefined,
-      undefined,
-      singleLineReviewActions,
-    );
-  }, [singleLineReviewActions, currentConversationId, currentChat]);
 
   // Persist conversationFileStats
   useEffect(() => {
@@ -96,7 +61,6 @@ export const useConversationPersistence = ({
       return;
     }
 
-    fileStatsSaveCountRef.current += 1;
 
     const sessionId = currentChat?.sessionId || -1;
     const folderPath = currentChat?.folderPath || null;
@@ -107,7 +71,6 @@ export const useConversationPersistence = ({
       currentConversationId,
       currentChat || undefined,
       true,
-      undefined,
       undefined,
       undefined,
       undefined,

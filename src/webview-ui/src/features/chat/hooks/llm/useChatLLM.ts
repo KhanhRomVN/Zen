@@ -1,46 +1,63 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Message, QuestionAnswer } from '../../types/message.types';
-import { ToolAction, parseAIResponse } from '../../processing/parsers/response/response.parser';
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
+import type { ToolFormat } from '@/shared/types/tool-format';
+import { countTokens } from "@/shared/utils/tokenizer.util";
+import React, {
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
+import {
+  Message,
+  Question,
+  QuestionAnswer,
+} from "../../types/chat/message.types";
+import type { ToolAction } from "../../processing/parsers/response/response.parser";
 import {
   saveConversation,
-  calculateTokens,
   deleteConversation,
-} from '../../services/conversation.service';
-import { useSettings } from '../../../../context/SettingsContext';
-import { useProject } from '../../../../context/ProjectContext';
-import { extensionService } from '@/shared/platform/extension.service';
-import { useFileUpload } from '../workspace/useFileUpload';
-import { ChatSession } from '../../types/chat.types';
-import { useStreamingState } from './useStreamingState';
-import { useConversationRefs } from './useConversationRefs';
-import { useMessageActionEvents } from '../events/useMessageActionEvents';
-import { PromptBuilder } from '../../services/prompt_builder.service';
-import { getMcpProjectId } from '../../mcp/project-id';
-import { useWorkflowStore } from '../../stores/workflow.store';
+} from "../../services/conversation.service";
+import { useSettings } from "../../../../context/SettingsContext";
+import { useProject } from "../../../../context/ProjectContext";
+import { extensionService } from "@/shared/platform/extension.service";
+import { useFileUpload } from "../workspace/useFileUpload";
+import { ChatSession } from "../../types/chat/chat.types";
+import { useStreamingState } from "./useStreamingState";
+import { useConversationRefs } from "./useConversationRefs";
+import { useMessageActionEvents } from "../events/useMessageActionEvents";
+import { PromptBuilder } from "./pipeline/prompt_builder.service";
+import { getMcpProjectId } from "../../mcp/project-id";
+import { useWorkflowStore } from "../../stores/workflow.store";
 
-import { StreamingService } from '../../services/streaming.service';
-import { cleanClaudeSandboxTools } from '../../processing/normalizers/claude-sandbox-tool.normalizer';
+import { StreamingService } from "./pipeline/streaming.service";
 import {
-  formatToolCalls,
-  hasDeepseekDSML,
-  processDeepseekContent,
-} from '../../processing/transformers/deepseek-dsml.transformer';
+  applyMcpToolEvent,
+  buildMcpToolCallsContent,
+  transformStreamContent,
+} from "./pipeline/response_content.service";
+import { attachQuestionAnswers } from "../../tools/question/question_continuation.service";
+import { parseAssistantMessage } from "./pipeline/assistant_parse.service";
 
-import { TOOL_ACTION_TYPES } from '../../constants/chat.constants';
 import {
   parseQuestionAnswerTag,
   formatQuestionAnswerPrompt,
-} from '../../utils/question-answer.util';
-import { buildParseDebugInfo } from '../../services/response_processing.service';
-import { indexToolActions } from '../../services/tool_action.service';
-import { MAX_MOCK_REQUESTS, MAX_NO_TAG_RETRY } from '../../services/chat_retry.policy';
-import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
+} from "../../tools/question/question-answer.util";
+
+import {
+  resolveModelAndAccount,
+  hasModelOrAccountSwitched,
+  uploadLocalFiles,
+} from "./pipeline/chat_request.service";
+import { MAX_MOCK_REQUESTS } from "../../constants/chat-retry.constants";
+import { decidePostResponse } from "./pipeline/response_finalizer.service";
+import { extractConversationTitle } from "../../tools/conversation-title/conversation-title.parser";
 
 export { parseQuestionAnswerTag };
 
 interface ConversationOverrides {
   useSkillEnabled?: boolean;
-  toolFormat?: 'xml' | 'json';
+  toolFormat?: ToolFormat;
   workflowAgentId?: string | null;
 }
 
@@ -53,14 +70,8 @@ interface UseChatLLMProps {
     actions: ToolAction[],
     assistantMessage: Message,
     isAutoTrigger?: boolean,
-    actionType?: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
   ) => void;
-  onMalformedTool?: (
-    actionId: string,
-    toolName: string,
-    errorMessage: string,
-    errorCode: string,
-  ) => void;
+
   /** Callback khi AI trả về <conversation_title> — cập nhật header ngay lập tức */
   onConversationTitleChange?: (title: string) => void;
   /**
@@ -84,8 +95,12 @@ export const useChatLLM = ({
 }: UseChatLLMProps) => {
   const onRequestErrorRef = useRef(onRequestError);
   onRequestErrorRef.current = onRequestError;
-  const conversationOverridesRef = useRef<ConversationOverrides | undefined>(conversationOverrides);
-  const prevSelectedTabIdRef = useRef<string | number | undefined>(selectedTab?.sessionId);
+  const conversationOverridesRef = useRef<ConversationOverrides | undefined>(
+    conversationOverrides,
+  );
+  const prevSelectedTabIdRef = useRef<string | number | undefined>(
+    selectedTab?.sessionId,
+  );
   useEffect(() => {
     const currentTabId = selectedTab?.sessionId;
     const tabChanged = currentTabId !== prevSelectedTabIdRef.current;
@@ -127,25 +142,23 @@ export const useChatLLM = ({
     abortControllerRef,
     qwenParentIdRef,
     userRequestCountRef,
-    renderCountRef,
     prevDepsRef,
   } = useConversationRefs();
 
   // Track render performance
   const renderStartTime = performance.now();
-  renderCountRef.current++;
 
   // Get context values
-  const { aiLanguage, systemPromptMode, promptLengthMode, useSkillEnabled } = useSettings();
+  const { aiLanguage, systemPromptMode, promptLengthMode, useSkillEnabled } =
+    useSettings();
   const { treeView, rootPath } = useProject();
   const { uploadFiles } = useFileUpload(apiUrl);
 
   // Local state
   const [messages, setMessages] = useState<Message[]>([]);
-  const [currentConversationId, setCurrentConversationId] = useState<string>('');
-  const [conversationToolOverrides, setConversationToolOverrides] = useState<
-    Record<string, 'auto'>
-  >({});
+  const [currentConversationId, setCurrentConversationId] =
+    useState<string>("");
+
 
   // Sync messages to ref
   useEffect(() => {
@@ -196,18 +209,17 @@ export const useChatLLM = ({
    * Reset all session state
    */
   const resetSession = useCallback(() => {
-    currentConversationIdRef.current = '';
-    backendConversationIdRef.current = '';
+    currentConversationIdRef.current = "";
+    backendConversationIdRef.current = "";
     messagesRef.current = [];
     lastUsedModelRef.current = null;
     lastUsedAccountRef.current = null;
     qwenParentIdRef.current = undefined;
     userRequestCountRef.current = 0;
-    setCurrentConversationId('');
+    setCurrentConversationId("");
     setMessages([]);
     setIsProcessingSync(false);
-    dispatchStreaming({ type: 'STOP_ALL' });
-    setConversationToolOverrides({});
+    dispatchStreaming({ type: "STOP_ALL" });
   }, [setIsProcessingSync, dispatchStreaming]);
 
   useEffect(() => () => abortControllerRef.current?.abort(), []);
@@ -222,23 +234,30 @@ export const useChatLLM = ({
     }
 
     // Cleanup if first turn of new session
+    let discarded = false;
     if (isProcessingRef.current && messagesRef.current.length <= 2) {
       const chatId = currentConversationIdRef.current;
       if (chatId) {
+        discarded = true;
         deleteConversation(chatId);
-        setCurrentConversationId('');
+        currentConversationIdRef.current = "";
+        backendConversationIdRef.current = "";
+        messagesRef.current = [];
+        setCurrentConversationId("");
         setMessages([]);
         userRequestCountRef.current = 0;
       }
     }
 
-    dispatchStreaming({ type: 'STOP_ALL' });
+    dispatchStreaming({ type: "STOP_ALL" });
 
     extensionService.postMessage({
-      command: 'stopCommand',
-      actionId: 'all',
+      command: "stopCommand",
+      actionId: "all",
       kill: true,
     });
+
+    return discarded;
   }, [dispatchStreaming]);
 
   /**
@@ -278,10 +297,13 @@ export const useChatLLM = ({
 
       // For Qwen edit/regenerate: trim UI messages so only history up to (and including)
       // the edited user message is kept. Qwen handles server-side deletion of children.
-      if (extraOptions?.user_action === 'edit' && extraOptions.edit_message_id) {
+      if (
+        extraOptions?.user_action === "edit" &&
+        extraOptions.edit_message_id
+      ) {
         const editFid = extraOptions.edit_message_id;
         const editIdx = filteredMessages.findIndex(
-          (m) => m.role === 'user' && m.providerFid === editFid,
+          (m) => m.role === "user" && m.providerFid === editFid,
         );
 
         if (editIdx !== -1) {
@@ -292,16 +314,20 @@ export const useChatLLM = ({
       }
 
       // Check if last message pair is complete; clean up incomplete pairs before sending
-      const isEditFlow = extraOptions?.user_action === 'edit';
-      if (!skipFirstRequestLogic && !isEditFlow && filteredMessages.length > 0) {
+      const isEditFlow = extraOptions?.user_action === "edit";
+      if (
+        !skipFirstRequestLogic &&
+        !isEditFlow &&
+        filteredMessages.length > 0
+      ) {
         const lastMsg = filteredMessages[filteredMessages.length - 1];
 
-        if (lastMsg.role === 'user') {
+        if (lastMsg.role === "user") {
           // Last message is a user request without assistant response → remove it
           filteredMessages = filteredMessages.slice(0, -1);
           messagesRef.current = filteredMessages;
           setMessages(filteredMessages);
-        } else if (lastMsg.role === 'assistant' && lastMsg.isError) {
+        } else if (lastMsg.role === "assistant" && lastMsg.isError) {
           // Last message is an error assistant → remove both the error + preceding user request
           filteredMessages = filteredMessages.slice(0, -2);
           messagesRef.current = filteredMessages;
@@ -315,7 +341,7 @@ export const useChatLLM = ({
 
       // Guard: tool results must never create new session
       if (skipFirstRequestLogic && isNewSession) {
-        console.warn('[Zen] Tool request on new session - aborting');
+        console.warn("[Zen] Tool request on new session - aborting");
         return;
       }
 
@@ -323,11 +349,10 @@ export const useChatLLM = ({
         effectiveChatUuid = crypto.randomUUID?.() || Date.now().toString();
         currentConversationIdRef.current = effectiveChatUuid;
         setCurrentConversationId(effectiveChatUuid);
-        backendConversationIdRef.current = '';
+        backendConversationIdRef.current = "";
 
         if (model) lastUsedModelRef.current = model;
         if (account) lastUsedAccountRef.current = account;
-        setConversationToolOverrides({});
       }
 
       if (StreamingService.isMockActive()) {
@@ -357,14 +382,16 @@ export const useChatLLM = ({
         conversationOverridesRef.current?.useSkillEnabled !== undefined
           ? conversationOverridesRef.current.useSkillEnabled
           : useSkillEnabled;
-      const effectiveToolFormat = conversationOverridesRef.current?.toolFormat ?? 'xml';
-      const effectiveWorkflowAgentId = conversationOverridesRef.current?.workflowAgentId ?? null;
+      const effectiveToolFormat =
+        conversationOverridesRef.current?.toolFormat ?? DEFAULT_TOOL_FORMAT;
+      const effectiveWorkflowAgentId =
+        conversationOverridesRef.current?.workflowAgentId ?? null;
       const workflowStore = useWorkflowStore.getState();
-      if (effectiveWorkflowAgentId === 'orchestrator') {
+      if (effectiveWorkflowAgentId === "orchestrator") {
         workflowStore.setOrchestratorStyleCode(systemPromptMode);
       }
       const effectiveStyleCode =
-        effectiveWorkflowAgentId && effectiveWorkflowAgentId !== 'orchestrator'
+        effectiveWorkflowAgentId && effectiveWorkflowAgentId !== "orchestrator"
           ? (workflowStore.orchestratorStyleCode ?? systemPromptMode)
           : systemPromptMode;
 
@@ -381,24 +408,25 @@ export const useChatLLM = ({
         useSkillEnabled: effectiveUseSkill,
         providerId: model?.providerId ?? lastUsedModelRef.current?.providerId,
         toolFormat: effectiveToolFormat,
-        workflowAgentId: conversationOverridesRef.current?.workflowAgentId ?? null,
+        workflowAgentId:
+          conversationOverridesRef.current?.workflowAgentId ?? null,
         projectId: folderPath ? getMcpProjectId(folderPath) : undefined,
       });
 
       const promptPayload = builtPayload;
 
       const userMessage: Message = {
-        id: `msg-${Date.now()}-${skipFirstRequestLogic ? 'tool' : 'user'}`,
-        role: 'user',
+        id: `msg-${Date.now()}-${skipFirstRequestLogic ? "tool" : "user"}`,
+        role: "user",
         content: promptPayload,
         timestamp: Date.now(),
-        token_usage: calculateTokens(promptPayload),
+        token_usage: countTokens(promptPayload),
         actionIds: actionIds,
         uiHidden: uiHidden,
         conversationId: backendConversationIdRef.current || undefined,
         // Store uploaded files and attached items with the message
         uploadedFiles: files
-          ?.filter((f: any) => f.type?.startsWith('image/') || f.file_id)
+          ?.filter((f: any) => f.type?.startsWith("image/") || f.file_id)
           .map((f: any) => ({
             id: f.id,
             name: f.name,
@@ -409,7 +437,10 @@ export const useChatLLM = ({
           })),
         attachedItems: files
           ?.filter(
-            (f: any) => f.type === 'file' || f.type === 'external' || f.type === 'text-snippet',
+            (f: any) =>
+              f.type === "file" ||
+              f.type === "external" ||
+              f.type === "text-snippet",
           )
           .map((f: any) => ({
             id: f.id,
@@ -422,49 +453,7 @@ export const useChatLLM = ({
 
       const updatedMessages = [...filteredMessages, userMessage];
 
-      // Parse question answers
-      // ASSUMED: request tự gửi sau khi trả lời question dùng dạng `[question: ".."] Answer: {json}` nên đọc thêm dạng này để message gắn đúng questionAnswers
-      const parsedAnswers =
-        parseQuestionAnswerTag(content) ??
-        (() => {
-          const line = content
-            .split('\n')
-            .find((l) => l.startsWith('[question: ') && l.includes('] Answer: '));
-          if (!line) return null;
-          try {
-            const payload = JSON.parse(
-              line.slice(line.indexOf('] Answer: ') + '] Answer: '.length),
-            );
-            return payload?.allAnswered &&
-              payload.answers &&
-              Object.keys(payload.answers).length > 0
-              ? payload.answers
-              : null;
-          } catch {
-            return null;
-          }
-        })();
-      if (parsedAnswers) {
-        for (let i = updatedMessages.length - 2; i >= 0; i--) {
-          const msg = updatedMessages[i];
-          if (msg.role === 'assistant') {
-            const parsed = parseAIResponse(msg.content, effectiveToolFormat);
-            if (
-              parsed.question &&
-              parsed.question.type === 'question' &&
-              'questions' in parsed.question &&
-              parsed.question.questions &&
-              parsed.question.questions.length > 0
-            ) {
-              updatedMessages[i] = {
-                ...msg,
-                questionAnswers: parsedAnswers,
-              };
-              break;
-            }
-          }
-        }
-      }
+      attachQuestionAnswers(updatedMessages, content, effectiveToolFormat);
 
       setMessages(updatedMessages);
       setIsProcessingSync(true);
@@ -472,7 +461,7 @@ export const useChatLLM = ({
       // When promptLengthMode is "none", system prompt is not sent so
       // skill is effectively disabled regardless of toggles.
       const effectiveConversationOverrides: typeof conversationOverridesRef.current =
-        promptLengthMode === 'none'
+        promptLengthMode === "none"
           ? {
               useSkillEnabled: false,
               toolFormat: conversationOverridesRef.current?.toolFormat,
@@ -491,7 +480,6 @@ export const useChatLLM = ({
         backendConversationIdRef.current || undefined,
         undefined,
         undefined,
-        undefined,
         false,
         effectiveConversationOverrides,
       );
@@ -499,46 +487,30 @@ export const useChatLLM = ({
       // Resolve model and account
       const oldModel = lastUsedModelRef.current;
       const oldAccount = lastUsedAccountRef.current;
-      let finalModel = model || oldModel;
-      let finalAccount = account || oldAccount;
-
-      // History fallback for truly fresh session
-      if (!finalModel && !oldModel) {
-        const lastMetadataMsg = [...filteredMessages]
-          .reverse()
-          .find((m) => m.role === 'assistant' && m.providerId && m.modelId);
-        if (lastMetadataMsg) {
-          finalModel = {
-            id: lastMetadataMsg.modelId!,
-            providerId: lastMetadataMsg.providerId!,
-          };
-        }
-      }
-
-      if (!finalAccount && !oldAccount) {
-        const lastMetadataMsg = [...filteredMessages]
-          .reverse()
-          .find((m) => m.role === 'assistant' && m.accountId);
-        if (lastMetadataMsg?.accountId) {
-          finalAccount = { id: lastMetadataMsg.accountId };
-        }
-      }
+      const { finalModel, finalAccount } = resolveModelAndAccount({
+        model,
+        account,
+        lastModel: oldModel,
+        lastAccount: oldAccount,
+        history: filteredMessages,
+      });
 
       if (finalModel) lastUsedModelRef.current = finalModel;
       if (finalAccount) lastUsedAccountRef.current = finalAccount;
 
-      // Model/account switch detection
-      const modelSwitched =
-        !skipFirstRequestLogic &&
-        oldModel &&
-        finalModel &&
-        (oldModel.id !== finalModel.id || oldModel.providerId !== finalModel.providerId);
-      const accountSwitched =
-        !skipFirstRequestLogic && oldAccount && finalAccount && oldAccount.id !== finalAccount.id;
-
-      if (modelSwitched || accountSwitched) {
-        console.warn(`[Zen] Model/account switched — resetting backend conversationId`);
-        backendConversationIdRef.current = '';
+      if (
+        hasModelOrAccountSwitched({
+          skipFirstRequestLogic,
+          oldModel,
+          finalModel,
+          oldAccount,
+          finalAccount,
+        })
+      ) {
+        console.warn(
+          `[Zen] Model/account switched — resetting backend conversationId`,
+        );
+        backendConversationIdRef.current = "";
         qwenParentIdRef.current = undefined;
         try {
           sessionStorage.removeItem(`zen-backend-conv:${effectiveChatUuid}`);
@@ -546,86 +518,74 @@ export const useChatLLM = ({
       }
 
       try {
-        // Upload local files
-        const ref_file_ids: Array<{
-          file_id: string;
-          conversation_id?: string;
-          url: string;
-          type?: string;
-          name?: string;
-          file_type?: string;
-        }> = [];
-        const localFiles = files
-          ? files.filter(
-              (f: any) =>
-                !f.id?.startsWith('attached-') &&
-                !f.id?.startsWith('skill-') &&
-                !f.id?.startsWith('terminal-') &&
-                !f.id?.startsWith('snippet-') && // 🚀 FIX: Don't upload text snippets
-                !f.id?.startsWith('external-'), // 🚀 FIX: Don't upload external files
-            )
-          : [];
+        // ASSUMED: provider Claude cần cùng một conversationId cho upload và stream; lượt đầu dùng effectiveChatUuid
+        const uploadConversationId =
+          (finalModel?.providerId ?? "").toLowerCase() === "claude" &&
+          files?.length
+            ? backendConversationIdRef.current ||
+              sessionStorage.getItem(`zen-backend-conv:${effectiveChatUuid}`) ||
+              effectiveChatUuid
+            : undefined;
 
-        if (localFiles.length > 0) {
-          if (!finalAccount?.id) {
-            console.error(
-              `[Zen] No active account selected for file upload | finalAccount=${JSON.stringify(finalAccount)}`,
-            );
-            throw new Error('No active account selected for file upload');
-          }
-
-          try {
-            const uploadedObjects = await uploadFiles(localFiles, finalAccount.id, undefined);
-            ref_file_ids.push(...uploadedObjects);
-          } catch (uploadErr) {
-            console.error(`[Zen] Upload failed with error:`, uploadErr);
-            console.error(
-              `[Zen] Upload error stack:`,
-              uploadErr instanceof Error ? uploadErr.stack : 'No stack',
-            );
-            throw uploadErr;
-          }
-        }
+        const ref_file_ids = await uploadLocalFiles(
+          files,
+          finalAccount,
+          uploadFiles,
+          uploadConversationId,
+        );
 
         // Prepare messages for API
         let payloadMessages = updatedMessages
-          .filter((m) => !m.isError)
+          .filter(
+            (m) =>
+              !m.isError &&
+              !(m.role === "assistant" && !m.content && !m.mcpToolCalls?.length),
+          )
           .map((m) => ({
             role: m.role,
             content: m.content,
           }));
 
         // Effective parent message ID
-        const effectiveParentMessageId = qwenParentIdRef.current ?? parentMessageId;
+        const effectiveParentMessageId =
+          qwenParentIdRef.current ?? parentMessageId;
 
         // Conversation ID to send
         const convIdToSend =
+          uploadConversationId ||
           backendConversationIdRef.current ||
           (effectiveChatUuid
-            ? sessionStorage.getItem(`zen-backend-conv:${effectiveChatUuid}`) || undefined
+            ? sessionStorage.getItem(`zen-backend-conv:${effectiveChatUuid}`) ||
+              undefined
             : undefined);
 
         // Setup abort controller
         const abortController = new AbortController();
         abortControllerRef.current = abortController;
-        dispatchStreaming({ type: 'SET_STREAMING', payload: true });
+        dispatchStreaming({ type: "SET_STREAMING", payload: true });
 
         // Save raw request
-        updatedMessages[updatedMessages.length - 1].rawRequest = userMessage.content;
+        updatedMessages[updatedMessages.length - 1].rawRequest =
+          userMessage.content;
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === userMessage.id ? { ...m, rawRequest: userMessage.content } : m,
+            m.id === userMessage.id
+              ? { ...m, rawRequest: userMessage.content }
+              : m,
           ),
         );
 
         // For Qwen regenerate support: save the fid and parentId used for this message
         // so that handleRegenerateRequest can pass them back as edit_message_id / parent_message_id.
-        const isQwenProvider = (finalModel?.providerId ?? '').toLowerCase() === 'qwen';
+        const isQwenProvider =
+          (finalModel?.providerId ?? "").toLowerCase() === "qwen";
         // Pre-generate fid for Qwen messages (both normal chat and edit).
         // This fid is passed to the provider so the server stores the exact same UUID,
         // allowing us to reference it later for regenerate/edit.
         const qwenMessageFid =
-          isQwenProvider && !skipFirstRequestLogic ? crypto.randomUUID() : undefined;
+          isQwenProvider && !skipFirstRequestLogic
+            ? crypto.randomUUID()
+            : undefined;
 
         if (qwenMessageFid) {
           userMessage.providerFid = qwenMessageFid;
@@ -647,8 +607,8 @@ export const useChatLLM = ({
         const assistantMessageId = `msg-${Date.now()}-assistant`;
         const placeholderAssistant: Message = {
           id: assistantMessageId,
-          role: 'assistant',
-          content: '',
+          role: "assistant",
+          content: "",
           timestamp: Date.now(),
         };
 
@@ -657,10 +617,14 @@ export const useChatLLM = ({
 
         // Ref để bridge finalContent từ onContent callback sang sau khi streamChat return
         // (assistantMessage chưa tồn tại khi callback được định nghĩa)
-        const claudeParsedContentRef = { value: '' };
-        const mcpResultsRef: { value: NonNullable<Message['mcpToolCalls']> } = { value: [] };
+        const claudeParsedContentRef = { value: "" };
+        const mcpResultsRef: { value: NonNullable<Message["mcpToolCalls"]> } = {
+          value: [],
+        };
         const streamResult = await StreamingService.streamChat(
           {
+            thinkingEnabled: localStorage.getItem("zen-thinking-enabled") === "true",
+            searchEnabled: localStorage.getItem("zen-search-enabled") === "true",
             apiUrl,
             model: finalModel,
             account: finalAccount,
@@ -673,7 +637,9 @@ export const useChatLLM = ({
             // For edit flow: editMessageId is the fid to overwrite (same value as messageFid).
             // For chat flow: messageFid ensures the stored fid matches what Qwen server uses.
             ...(qwenMessageFid ? { messageFid: qwenMessageFid } : {}),
-            ...(extraOptions?.user_action ? { userAction: extraOptions.user_action } : {}),
+            ...(extraOptions?.user_action
+              ? { userAction: extraOptions.user_action }
+              : {}),
             ...(extraOptions?.edit_message_id
               ? { editMessageId: extraOptions.edit_message_id }
               : {}),
@@ -687,44 +653,38 @@ export const useChatLLM = ({
 
               const toolEvent = (meta as any).mcp_tool_event;
               if (toolEvent) {
-                const calls: any[] = [...mcpResultsRef.value];
-                const index = calls.findIndex((c) => c.call_id === toolEvent.call_id);
-                const record = {
-                  ...calls[index],
-                  call_id: toolEvent.call_id,
-                  name: toolEvent.name,
-                  ...(toolEvent.phase === 'call'
-                    ? { arguments: toolEvent.arguments ?? {} }
-                    : { output: toolEvent.output ?? '', is_error: !!toolEvent.is_error }),
-                };
-                if (index === -1) calls.push(record);
-                else calls[index] = record;
+                const {
+                  calls,
+                  record,
+                  index: actionIndex,
+                } = applyMcpToolEvent(mcpResultsRef.value, toolEvent);
                 mcpResultsRef.value = calls;
 
-                if (toolEvent.phase === 'result') {
-                  const actionIndex = index === -1 ? calls.length - 1 : index;
+                if (toolEvent.phase === "result") {
                   const actionId = `${assistantMessageId}-action-${actionIndex}`;
                   window.postMessage(
                     {
-                      command: 'setToolOutput',
+                      command: "setToolOutput",
                       actionId,
                       output: record.output,
                       isError: record.is_error,
                     },
-                    '*',
+                    "*",
                   );
                   window.postMessage(
                     {
-                      command: record.is_error ? 'markActionFailed' : 'markActionClicked',
+                      command: record.is_error
+                        ? "markActionFailed"
+                        : "markActionClicked",
                       actionId,
                     },
-                    '*',
+                    "*",
                   );
                 }
 
-                const liveContent = formatToolCalls(
-                  calls.map((c) => ({ tool: c.name, params: c.arguments ?? {} })),
-                  conversationOverridesRef.current?.toolFormat ?? 'xml',
+                const liveContent = buildMcpToolCallsContent(
+                  calls,
+                  conversationOverridesRef.current?.toolFormat ?? DEFAULT_TOOL_FORMAT,
                 );
                 setMessages((prev) =>
                   prev.map((m) =>
@@ -746,14 +706,17 @@ export const useChatLLM = ({
 
               // Update last used model/account
               if (meta.providerId || meta.modelId) {
-                const serverModelId = meta.modelId || lastUsedModelRef.current?.id;
-                const serverProviderId = meta.providerId || lastUsedModelRef.current?.providerId;
+                const serverModelId =
+                  meta.modelId || lastUsedModelRef.current?.id;
+                const serverProviderId =
+                  meta.providerId || lastUsedModelRef.current?.providerId;
                 const sentModelId = finalModel?.id;
                 const sentProviderId = finalModel?.providerId;
 
                 if (
                   !lastUsedModelRef.current ||
-                  (serverModelId === sentModelId && serverProviderId === sentProviderId)
+                  (serverModelId === sentModelId &&
+                    serverProviderId === sentProviderId)
                 ) {
                   lastUsedModelRef.current = {
                     id: serverModelId,
@@ -773,46 +736,24 @@ export const useChatLLM = ({
             onFirstContent: () => {
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === assistantMessageId ? { ...m, hasReceivedContent: true } : m,
+                  m.id === assistantMessageId
+                    ? { ...m, hasReceivedContent: true }
+                    : m,
                 ),
               );
             },
 
             onContent: (content) => {
-              // Anti-injection provider → strip conversation_title + parse tool markers.
-              // Path mapping luôn bật vì claude.ai web dùng sandbox path
-              // /home/claude/work/... cần convert về workspace.
-              let finalContent = content;
-              if ((finalModel?.providerId ?? '').toLowerCase() === 'claude') {
-                finalContent = cleanClaudeSandboxTools(content);
-              } else if ((finalModel?.providerId ?? '').toLowerCase() === 'deepseek') {
-                const dsmlDetected = hasDeepseekDSML(content);
-                // Debug log - có thể xóa sau khi fix
-                console.warn(
-                  '[DEBUG][DeepseekRaw] dsmlDetected:',
-                  dsmlDetected,
-                  'length:',
-                  content.length,
-                );
-                console.warn('[DEBUG][DeepseekRaw] raw content:\n' + content);
-
-                const processed = processDeepseekContent(
-                  content,
-                  conversationOverridesRef.current?.toolFormat ?? 'xml',
-                );
-                if (processed.convertedToolCount > 0) {
-                  finalContent = processed.content;
-                }
-                dsmlConvertFailedRef.current = dsmlDetected && hasDeepseekDSML(processed.content);
-              }
-
-              if (mcpResultsRef.value.length > 0) {
-                const calls = mcpResultsRef.value.map((c: any) => ({
-                  tool: c.name,
-                  params: c.arguments ?? {},
-                }));
-                const toolFormat = conversationOverridesRef.current?.toolFormat ?? 'xml';
-                finalContent = `${formatToolCalls(calls, toolFormat)}\n\n${finalContent}`;
+              const transformed = transformStreamContent({
+                content,
+                providerId: finalModel?.providerId,
+                toolFormat:
+                  conversationOverridesRef.current?.toolFormat ?? DEFAULT_TOOL_FORMAT,
+                mcpToolCalls: mcpResultsRef.value,
+              });
+              const finalContent = transformed.content;
+              if (transformed.dsmlConvertFailed !== undefined) {
+                dsmlConvertFailedRef.current = transformed.dsmlConvertFailed;
               }
 
               // Lưu vào ref để apply vào assistantMessage sau khi streamChat return
@@ -820,7 +761,9 @@ export const useChatLLM = ({
 
               // Update UI with parsed content (called ONCE at the end with full content)
               setMessages((prev) => {
-                const targetIndex = prev.findIndex((m) => m.id === assistantMessageId);
+                const targetIndex = prev.findIndex(
+                  (m) => m.id === assistantMessageId,
+                );
                 if (targetIndex === -1) return prev;
 
                 const currentMessage = prev[targetIndex];
@@ -839,12 +782,14 @@ export const useChatLLM = ({
           },
         );
 
-        const { message: assistantMessage, backendConversationId } = streamResult;
+        const { message: assistantMessage, backendConversationId } =
+          streamResult;
 
         lastStreamEndRef.current = Date.now();
         // Merge the final message from StreamingService with our tracked message
         assistantMessage.id = assistantMessageId;
-        if (mcpResultsRef.value.length > 0) assistantMessage.mcpToolCalls = mcpResultsRef.value;
+        if (mcpResultsRef.value.length > 0)
+          assistantMessage.mcpToolCalls = mcpResultsRef.value;
 
         // Apply parsed content (claude provider: strip markers + convert tools)
         if (claudeParsedContentRef.value) {
@@ -859,26 +804,35 @@ export const useChatLLM = ({
         if (backendConversationId) {
           backendConversationIdRef.current = backendConversationId;
           try {
-            sessionStorage.setItem(`zen-backend-conv:${effectiveChatUuid}`, backendConversationId);
+            sessionStorage.setItem(
+              `zen-backend-conv:${effectiveChatUuid}`,
+              backendConversationId,
+            );
           } catch {}
         }
 
         // Log messages
         try {
           const userMsgToLog = updatedMessages[updatedMessages.length - 1];
-          const finalConversationId = backendConversationId || backendConversationIdRef.current;
+          const finalConversationId =
+            backendConversationId || backendConversationIdRef.current;
 
-          userMsgToLog.providerId = assistantMessage.providerId || finalModel?.providerId;
+          userMsgToLog.providerId =
+            assistantMessage.providerId || finalModel?.providerId;
           userMsgToLog.modelId = assistantMessage.modelId || finalModel?.id;
-          userMsgToLog.accountId = assistantMessage.accountId || finalAccount?.id;
-          if (assistantMessage.websiteUrl) userMsgToLog.websiteUrl = assistantMessage.websiteUrl;
-          if (assistantMessage.email) userMsgToLog.email = assistantMessage.email;
+          userMsgToLog.accountId =
+            assistantMessage.accountId || finalAccount?.id;
+          if (assistantMessage.websiteUrl)
+            userMsgToLog.websiteUrl = assistantMessage.websiteUrl;
+          if (assistantMessage.email)
+            userMsgToLog.email = assistantMessage.email;
 
           assistantMessage.providerId = userMsgToLog.providerId;
 
           assistantMessage.modelId = userMsgToLog.modelId;
           assistantMessage.accountId = userMsgToLog.accountId;
-          if (userMsgToLog.websiteUrl) assistantMessage.websiteUrl = userMsgToLog.websiteUrl;
+          if (userMsgToLog.websiteUrl)
+            assistantMessage.websiteUrl = userMsgToLog.websiteUrl;
           if (userMsgToLog.email) assistantMessage.email = userMsgToLog.email;
         } catch (logErr) {}
 
@@ -886,7 +840,7 @@ export const useChatLLM = ({
         messagesRef.current = [...updatedMessages, assistantMessage];
         setMessages(messagesRef.current);
         setIsProcessingSync(false);
-        dispatchStreaming({ type: 'RESET_STREAMING' });
+        dispatchStreaming({ type: "RESET_STREAMING" });
         abortControllerRef.current = null;
 
         // ─────────────────────────────────────────────────────────────────
@@ -901,102 +855,34 @@ export const useChatLLM = ({
           backendConversationId || backendConversationIdRef.current,
           undefined,
           undefined,
-          undefined,
           false, // skipSave = false → always save response immediately
           effectiveConversationOverrides,
         );
 
-        // Parse response to extract tool sequence with error handling
-        const { parseAIResponse } =
-          await import('../../processing/parsers/response/response.parser');
-        let toolSequence = '';
-        let parsed: any = null;
-        let hasParsingError = false;
-
-        try {
-          // 🔧 FIX: Parse rawResponse (includes thinking) instead of content
-          const contentToParse = assistantMessage.rawResponse || assistantMessage.content;
-          const currentToolFormat = conversationOverridesRef.current?.toolFormat ?? 'xml';
-
-          parsed = parseAIResponse(contentToParse, currentToolFormat);
-          toolSequence = parsed.contentBlocks
-            .map((block: any, idx: number) => {
-              if (block.type === 'tool') {
-                return `[${idx + 1}]. ${block.action.type}`;
-              } else if (block.type === 'thinking') {
-                return `[${idx + 1}]. thinking`;
-              } else if (block.type === 'markdown') {
-                return `[${idx + 1}]. markdown`;
-              } else if (block.type === 'code') {
-                return `[${idx + 1}]. code`;
-              } else if (block.type === 'question') {
-                return `[${idx + 1}]. question`;
-              }
-              return null;
-            })
-            .filter(Boolean)
-            .join(' ');
-
-          // Attach parsed data to assistantMessage
-          assistantMessage.parsed = parsed;
-
-          assistantMessage.parseDebugInfo = buildParseDebugInfo(parsed);
-
-          // Update React state with the parsed data and debug info
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantMessageId
+        const { parsed, hasParsingError } = parseAssistantMessage(
+          assistantMessage,
+          conversationOverridesRef.current?.toolFormat ?? DEFAULT_TOOL_FORMAT,
+        );
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMessageId
+              ? hasParsingError
                 ? {
+                    ...m,
+                    content: assistantMessage.content,
+                    isError: true,
+                    parseDebugInfo: assistantMessage.parseDebugInfo,
+                  }
+                : {
                     ...m,
                     parsed: assistantMessage.parsed,
                     parseDebugInfo: assistantMessage.parseDebugInfo,
                   }
-                : m,
-            ),
-          );
-        } catch (parseError) {
-          hasParsingError = true;
-          const errorDetails =
-            parseError instanceof Error ? parseError.message : 'Unknown parsing error';
-
-          // Create error message with details
-          const errorContent = `Error: Failed to parse response\n\nDetails: ${errorDetails}\n\n**Note:** The response was received but could not be displayed due to malformed content. This usually happens when tool calls are missing closing tags.\n\nYou can try:\n- Regenerating the response\n- Asking the assistant to fix the issue`;
-
-          // Update the assistant message to error state
-          assistantMessage.content = errorContent;
-          assistantMessage.isError = true;
-
-          // 📊 Create parseDebugInfo for parse errors
-          assistantMessage.parseDebugInfo = {
-            totalActions: 0,
-            successfulActions: 0,
-            failedActions: 0,
-            actions: [],
-            parseError: {
-              message: errorDetails,
-              rawContent: assistantMessage.content?.substring(0, 500) || '(empty)',
-            },
-          };
-
-          // Update messages array with error state
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantMessageId
-                ? {
-                    ...m,
-                    content: errorContent,
-                    isError: true,
-                    parseDebugInfo: assistantMessage.parseDebugInfo,
-                  }
-                : m,
-            ),
-          );
-        }
-
-        const conversationTitleBlock = parsed?.contentBlocks?.find(
-          (b: any) => b.type === TOOL_REGISTRY.conversationTitle.id,
+              : m,
+          ),
         );
-        const conversationTitle = conversationTitleBlock?.content;
+
+        const conversationTitle = extractConversationTitle(parsed);
 
         // Cập nhật header title ngay lập tức khi AI trả về <conversation_title>
         if (conversationTitle && onConversationTitleChange) {
@@ -1016,93 +902,69 @@ export const useChatLLM = ({
           backendConversationId || backendConversationIdRef.current,
           undefined,
           undefined,
-          undefined,
           false, // skipSave = false → update with parsed data (or error state)
           effectiveConversationOverrides,
         );
 
-        // 🚨 DETECT ONLY-THINKING RESPONSE
-        // If response has ONLY <thinking> block with no other content or actions,
-        // automatically send a follow-up request with reminder
-        if (!hasParsingError && parsed && parsed.onlyThinkingDetected) {
-          console.warn(
-            '[Zen][sendMessage] ⚠️ Only-thinking response detected - sending auto-retry with reminder',
+        const next = decidePostResponse({
+          parsed,
+          hasParsingError,
+          dsmlConvertFailed: dsmlConvertFailedRef.current,
+          noTagRetryCount: noTagRetryCountRef.current,
+          hasToolHandler: !!onToolRequest,
+        });
+        if (next.consumedDsmlFlag) dsmlConvertFailedRef.current = false;
+        noTagRetryCountRef.current = next.noTagRetryCount;
+
+        if (next.type === "retry") {
+          if (!skipFirstRequestLogic) userRequestCountRef.current -= 1;
+
+          const messagesBeforeRetry = updatedMessages.slice(0, -1);
+          messagesRef.current = messagesBeforeRetry;
+          setMessages(messagesBeforeRetry);
+          return sendMessage(
+            content,
+            files,
+            finalModel,
+            finalAccount,
+            skipFirstRequestLogic,
+            actionIds,
+            uiHidden,
+            parentMessageId,
+            extraOptions,
           );
-
-          // Don't trigger tool requests for only-thinking responses
-          onTurnCompleteRef.current?.();
-          return;
         }
 
-        if (!hasParsingError && parsed) {
-          const dsmlUnconverted = dsmlConvertFailedRef.current;
-          dsmlConvertFailedRef.current = false;
-          if (!dsmlUnconverted) {
-            noTagRetryCountRef.current = 0;
-          } else if (noTagRetryCountRef.current < MAX_NO_TAG_RETRY) {
-            noTagRetryCountRef.current += 1;
-            console.warn(
-              `[DEBUG][NoTagRetry] No TAG_REGISTRY match → retry ${noTagRetryCountRef.current}/${MAX_NO_TAG_RETRY}`,
-            );
-            if (!skipFirstRequestLogic) userRequestCountRef.current -= 1;
-
-            const messagesBeforeRetry = updatedMessages.slice(0, -1);
-            messagesRef.current = messagesBeforeRetry;
-            setMessages(messagesBeforeRetry);
-            return sendMessage(
-              content,
-              files,
-              finalModel,
-              finalAccount,
-              skipFirstRequestLogic,
-              actionIds,
-              uiHidden,
-              parentMessageId,
-              extraOptions,
-            );
-          } else {
-            console.warn(
-              `[DEBUG][NoTagRetry] Retry limit reached (${MAX_NO_TAG_RETRY}) → giving up, keeping response as-is`,
-            );
-            noTagRetryCountRef.current = 0;
-          }
-        }
-
-        if (!hasParsingError && parsed && onToolRequest && parsed.actions?.length > 0) {
-          const executableActions = indexToolActions(parsed.actions);
-
-          if (executableActions.length > 0) {
-            const isAutoTrigger = true;
-
-            onToolRequest(
-              executableActions,
-              assistantMessage,
-              isAutoTrigger,
-              TOOL_ACTION_TYPES.ACCEPT,
-            );
-          } else {
-            onTurnCompleteRef.current?.();
-          }
+        if (next.type === "tools") {
+          onToolRequest?.(next.actions, assistantMessage, true);
         } else {
           onTurnCompleteRef.current?.();
         }
 
         if (hasParsingError) {
-          console.warn(`[Zen][sendMessage] Parsing error occurred but turn complete notified`);
+          console.warn(
+            `[Zen][sendMessage] Parsing error occurred but turn complete notified`,
+          );
         }
       } catch (error) {
-        dispatchStreaming({ type: 'RESET_STREAMING' });
+        dispatchStreaming({ type: "RESET_STREAMING" });
         abortControllerRef.current = null;
         noTagRetryCountRef.current = 0;
 
-        if (error instanceof Error && error.name === 'AbortError') {
+        if (error instanceof Error && error.name === "AbortError") {
+          setMessages((prev) =>
+            prev.filter(
+              (m) =>
+                !(m.role === "assistant" && !m.content && !m.mcpToolCalls?.length),
+            ),
+          );
           setIsProcessingSync(false);
           return;
         }
 
         const errorMessage: Message = {
           id: `msg-${Date.now()}-error`,
-          role: 'assistant',
+          role: "assistant",
           content: `Error: ${error instanceof Error ? error.message : JSON.stringify(error)}`,
           timestamp: Date.now(),
           isError: true,
@@ -1129,7 +991,6 @@ export const useChatLLM = ({
             backendConversationIdRef.current || undefined,
             undefined,
             undefined,
-            undefined,
             false,
             conversationOverridesRef.current,
           );
@@ -1146,21 +1007,12 @@ export const useChatLLM = ({
       setIsProcessingSync,
       setIsContinuingSync,
       dispatchStreaming,
+      systemPromptMode,
+      promptLengthMode,
+      useSkillEnabled,
+      onToolRequest,
+      onConversationTitleChange,
     ],
-  );
-
-  /**
-   * Handle tool action
-   */
-  const handleToolAction = useCallback(
-    (
-      actionId: string,
-      actionType: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
-      toolName?: string,
-    ) => {
-      // accept_all logic removed — only accept_once (now just "accept") is kept
-    },
-    [],
   );
 
   /**
@@ -1179,8 +1031,8 @@ export const useChatLLM = ({
       // P0-04A FIX: Extract side effects from updater
       let parsedPayload: {
         allAnswered?: boolean;
-        answers?: Record<string, any>;
-        questions?: any[];
+        answers?: Record<string, QuestionAnswer>;
+        questions?: Question[];
       } | null = null;
 
       try {
@@ -1208,7 +1060,7 @@ export const useChatLLM = ({
       const sessionId = selectedTab?.sessionId || -1;
       const folderPath = selectedTab?.folderPath || null;
       const effectiveOverridesForSelect =
-        promptLengthMode === 'none'
+        promptLengthMode === "none"
           ? {
               useSkillEnabled: false,
             }
@@ -1223,7 +1075,6 @@ export const useChatLLM = ({
         true,
         undefined,
         backendConversationIdRef.current,
-        undefined,
         undefined,
         undefined,
         false,
@@ -1250,12 +1101,20 @@ export const useChatLLM = ({
             payload.questions || [],
             payload.answers || {},
           );
-          sendMessage(promptText, undefined, undefined, undefined, true, undefined, true);
+          sendMessage(
+            promptText,
+            undefined,
+            undefined,
+            undefined,
+            true,
+            undefined,
+            true,
+          );
         };
         setTimeout(() => sendAnswer(0), 100);
       }
     },
-    [selectedTab, sendMessage],
+    [selectedTab, sendMessage, promptLengthMode],
   );
 
   // Memoize return value
@@ -1291,9 +1150,6 @@ export const useChatLLM = ({
           }
         }
       },
-      conversationToolOverrides,
-      setConversationToolOverrides,
-      handleToolAction,
       handleSelectOption,
     }),
     [
@@ -1304,8 +1160,6 @@ export const useChatLLM = ({
       stopGeneration,
       resetSession,
       setIsProcessingSync,
-      conversationToolOverrides,
-      handleToolAction,
       handleSelectOption,
     ],
   );

@@ -1,10 +1,27 @@
-import type { ToolFormat } from '../prompts/code/tool-format';
+/**
+ * ------------------------------------------------------------------
+ * Handoff Utils
+ * ------------------------------------------------------------------
+ * Helper cho việc sub-agent báo cáo lại orchestrator: kiểm tra có cần
+ * nhắc handoff, dựng báo cáo lỗi và dựng tin nhắn nhắc.
+ *
+ * Main functions:
+ * - needsHandoffReminder() : Kiểm tra sub-agent chưa báo cáo cho orchestrator
+ * - buildErrorReport()     : Dựng báo cáo lỗi BLOCKED kèm thời gian retry
+ * - buildHandoffReminder() : Dựng tin nhắn nhắc gửi send_message
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
+import type { ToolFormat } from '../prompts/shared/tool-format';
+
+// ─── Constants ──────────────────────────────────────────────────────────
 const HANDOFF_OK = "[send_message to 'orchestrator'] Result: Message sent successfully";
 const TASK_MARKER = '<agent-message from=';
 const REMINDER_MARKER = '[handoff_missing]';
 const MAX_REMINDERS = 2;
-const REPORT_TYPES = 'RESULT, PLAN, REVIEW, TEST_REPORT or QUESTION, matching your role';
+const REPORT_TYPES = 'RESULT, PLAN, REVIEW or QUESTION, matching your role';
 
 interface HandoffMessage {
   role: string;

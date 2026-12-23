@@ -16,7 +16,7 @@ import { useModelSelection } from "./useModelSelection";
 import {
   isSubAgentScope,
   useAgentScope,
-} from "@/features/chat/stores/agent-scope.context";
+} from "@/features/chat/contexts/agent-scope.context";
 import { useComposerEditor } from "./useComposerEditor";
 import { useAccountPresence } from "./useAccountPresence";
 import { useMcpSessionStatus } from "./useMcpSessionStatus";

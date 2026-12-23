@@ -4,9 +4,10 @@ import type {
   ParticipantSnapshot,
   WorkflowAgent,
   WorkflowMessage,
-} from "../types/agents.types";
-import { ORCHESTRATOR_AGENT, USER_ID } from "../types/agents.types";
-import type { SystemPromptMode } from "../prompts/code/config";
+} from "../types/agent/agents.types";
+import { USER_ID } from "../types/agent/agents.types";
+import { PRIMARY_AGENT, isPrimaryAgent } from "../constants/agents.constants";
+import type { SystemPromptMode } from "../prompts/shared/mode-behaviors";
 
 export interface WorkflowAgentConfig {
   model: any | null;
@@ -89,10 +90,26 @@ const snapshotParticipant = (
 
 let lastSaved: WorkflowState | undefined;
 
+let saveFailed = false;
+
 const changedOnlyStorage: PersistStorage<WorkflowState> = {
   getItem: (name) => {
-    const raw = localStorage.getItem(name);
-    return raw ? JSON.parse(raw) : null;
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(name);
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      console.error("[WorkflowStore] Cannot read persisted state, using defaults", error);
+      // Keep the broken record: the next save overwrites the original key
+      if (raw) {
+        try {
+          localStorage.setItem(`${name}.corrupt`, raw);
+        } catch (backupError) {
+          console.error("[WorkflowStore] Cannot back up corrupt state", backupError);
+        }
+      }
+      return null;
+    }
   },
   setItem: (name, value) => {
     const { configs, agents, messages, agentUsage, inbox } = value.state;
@@ -105,8 +122,14 @@ const changedOnlyStorage: PersistStorage<WorkflowState> = {
       lastSaved.inbox === inbox
     )
       return;
-    localStorage.setItem(name, JSON.stringify(value));
-    lastSaved = value.state;
+    try {
+      localStorage.setItem(name, JSON.stringify(value));
+      lastSaved = value.state;
+      saveFailed = false;
+    } catch (error) {
+      if (!saveFailed) console.error("[WorkflowStore] Cannot persist state", error);
+      saveFailed = true;
+    }
   },
   removeItem: (name) => {
     lastSaved = undefined;
@@ -118,7 +141,7 @@ export const useWorkflowStore = create<WorkflowState>()(
   persist(
     (set, get) => ({
       configs: {},
-      agents: [ORCHESTRATOR_AGENT],
+      agents: [PRIMARY_AGENT],
       messages: [],
       orchestratorConversationId: null,
       orchestratorStyleCode: null,
@@ -150,7 +173,7 @@ export const useWorkflowStore = create<WorkflowState>()(
           const prev = s.stats[agentId];
           if (prev && prev.tokens === stats.tokens && prev.messages === stats.messages) return s;
           const convId =
-            agentId === ORCHESTRATOR_AGENT.id
+            isPrimaryAgent(agentId)
               ? null
               : (s.agents.find((a) => a.id === agentId)?.conversationId ??
                 s.orchestratorConversationId);
@@ -239,13 +262,13 @@ export const useWorkflowStore = create<WorkflowState>()(
       adoptOrphanMessages: (conversationId) =>
         set((s) =>
           s.messages.some((m) => !m.conversationId) ||
-          s.agents.some((a) => !a.conversationId && a.id !== ORCHESTRATOR_AGENT.id)
+          s.agents.some((a) => !a.conversationId && !isPrimaryAgent(a.id))
             ? {
                 messages: s.messages.map((m) =>
                   m.conversationId ? m : { ...m, conversationId },
                 ),
                 agents: s.agents.map((a) =>
-                  a.conversationId || a.id === ORCHESTRATOR_AGENT.id
+                  a.conversationId || isPrimaryAgent(a.id)
                     ? a
                     : { ...a, conversationId },
                 ),
@@ -301,9 +324,9 @@ export const useWorkflowStore = create<WorkflowState>()(
       merge: (persisted, current) => {
         const saved = (persisted as Partial<WorkflowState> | undefined) ?? {};
         const savedAgents = saved.agents ?? [];
-        const agents = savedAgents.some((a) => a.id === ORCHESTRATOR_AGENT.id)
+        const agents = savedAgents.some((a) => isPrimaryAgent(a.id))
           ? savedAgents
-          : [ORCHESTRATOR_AGENT, ...savedAgents];
+          : [PRIMARY_AGENT, ...savedAgents];
         return {
           ...current,
           configs: saved.configs ?? current.configs,
@@ -321,7 +344,7 @@ export const getOrchestratorConversationId = (): string | null =>
   useWorkflowStore.getState().orchestratorConversationId;
 
 export const isAgentInCurrentWorkflow = (agent: WorkflowAgent): boolean => {
-  if (agent.id === ORCHESTRATOR_AGENT.id) return true;
+  if (isPrimaryAgent(agent.id)) return true;
   const convId = getOrchestratorConversationId();
   return !agent.conversationId || !convId || agent.conversationId === convId;
 };

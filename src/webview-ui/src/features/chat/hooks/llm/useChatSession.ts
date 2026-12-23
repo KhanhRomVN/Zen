@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useMcpHeartbeat } from '../api/useMcpHeartbeat';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMcpBrowserSessionWatch } from '../api/useMcpBrowserSessionWatch';
 import { useMcpSessionStatus } from '@/features/composer/hooks/useMcpSessionStatus';
-import { ProviderConnectionStore } from '../../stores/provider_connection.store';
+import { ProviderConnectionTypeStore } from '../../stores/provider_connection_type.store';
 import { setMcpConversationScope, startMcpBridge, stopMcpBridge } from '../../mcp/mcp_bridge';
 import { getMcpProjectId } from '../../mcp/project-id';
 import { useBackendConnection } from '@/context/BackendConnectionContext';
@@ -25,11 +25,10 @@ import { useFileStats } from '../messages/useFileStats';
 import { useMessageParsing } from '../messages/useMessageParsing';
 import { useConversationPersistence } from '../persistence/useConversationPersistence';
 import { useToolExecution } from '../tools/useToolExecution';
-import { useWorkspaceData } from '../workspace/useWorkspaceData';
 import { useChatLLM } from './useChatLLM';
 import { useChatSendMessage } from './useChatSendMessage';
 import type { ConversationOverrides } from '../conversation/useConversationOverrides';
-import type { ChatSession } from '../../types/chat.types';
+import type { ChatSession } from '../../types/chat/chat.types';
 import {
   useAgentActivitySync,
   useAgentConversationSync,
@@ -84,7 +83,7 @@ export const useChatSession = ({
   currentModelRef.current = currentModel;
   currentAccountRef.current = currentAccount;
 
-  const isMcpProvider = ProviderConnectionStore.get(currentModel?.providerId) === 'mcp';
+  const isMcpProvider = ProviderConnectionTypeStore.get(currentModel?.providerId) === 'mcp';
   const mcpFolderPath = currentChat?.folderPath ?? null;
 
   useEffect(() => {
@@ -107,7 +106,7 @@ export const useChatSession = ({
     enabled: isMcpProvider && !!currentAccount?.email && !!currentModel?.providerId,
   });
 
-  useMcpHeartbeat({
+  useMcpBrowserSessionWatch({
     apiUrl,
     providerId: currentModel?.providerId,
     email: currentAccount?.email,
@@ -200,8 +199,6 @@ export const useChatSession = ({
     stopGeneration,
     resetSession,
     setBackendConversationId,
-    conversationToolOverrides,
-    handleToolAction,
     handleSelectOption,
   } = useChatLLM({
     apiUrl,
@@ -211,28 +208,8 @@ export const useChatSession = ({
       toolFormat: conversationToolFormat,
       workflowAgentId,
     },
-    onToolRequest: (actions, assistantMessage, isAutoTrigger, actionType) =>
-      handleToolRequest(
-        actions,
-        assistantMessage,
-        isAutoTrigger,
-        conversationToolOverrides,
-        actionType,
-      ),
-    onMalformedTool: (actionId, toolName, errorMessage, errorCode) => {
-      if (setToolOutputsRef.current) {
-        setToolOutputsRef.current((prev: any) => ({
-          ...prev,
-          [actionId]: {
-            output: `${errorCode}: ${errorMessage}`,
-            isError: true,
-            originalError: `${errorCode}: ${errorMessage}`,
-          },
-        }));
-      } else {
-        console.warn('[Zen][onMalformedTool] ⚠️ setToolOutputsRef.current is null!');
-      }
-    },
+    onToolRequest: (actions, assistantMessage, isAutoTrigger) =>
+      handleToolRequest(actions, assistantMessage, isAutoTrigger),
     onConversationTitleChange: (title) => {
       setConversationTitle(title);
     },
@@ -250,9 +227,8 @@ export const useChatSession = ({
     setCurrentAccount,
   });
 
-  useWorkspaceData();
 
-  const { wrappedSendMessage, memoizedWrappedSendMessage } = useChatSendMessage({
+  const { wrappedSendMessage } = useChatSendMessage({
     sendMessage,
     currentConversationId,
     workflowAgentId,
@@ -277,14 +253,7 @@ export const useChatSession = ({
     executionState,
     toolOutputs,
     setToolOutputs,
-    terminalStatus,
     handleToolRequest,
-    singleLineReviewActions,
-    confirmSingleLineAction,
-    rejectSingleLineAction,
-    dangerousCommands,
-    proceedDangerousCommand,
-    cancelDangerousCommand,
   } = useToolExecution({
     conversationIdRef: currentConversationIdRef,
     messagesRef: messagesRef,
@@ -372,35 +341,21 @@ export const useChatSession = ({
   useConversationInsights(parsedMessages);
   const conversationFileStats = useFileStats(messages);
 
-  // P0-08 FIX: Use messages array itself as dependency, not .length heuristic
-  const memoizedMessages = useMemo(() => messages, [messages]);
-  // P0-08 FIX: Include providerId in dependencies
-  const memoizedCurrentModel = useMemo(
-    () => currentModel,
-    [currentModel?.id, currentModel?.name, currentModel?.providerId],
-  );
-  // P0-08 FIX: Include email and provider_id in dependencies
-  const memoizedCurrentAccount = useMemo(
-    () => currentAccount,
-    [currentAccount?.id, currentAccount?.email, currentAccount?.provider_id],
-  );
-  // P0-08 FIX: Use toolOutputs object itself as dependency
-  const memoizedToolOutputs = useMemo(() => toolOutputs, [toolOutputs]);
 
   const memoizedHandleToolRequest = useCallback(
-    (actions: any, msg: any, isAuto?: boolean, type?: any) => {
-      handleToolRequest(actions, msg, isAuto, conversationToolOverrides, type);
+    (actions: any, msg: any, isAuto?: boolean) => {
+      handleToolRequest(actions, msg, isAuto);
     },
-    [handleToolRequest, conversationToolOverrides],
+    [handleToolRequest],
   );
 
   useConversationCache({
     currentConversationId,
-    messages: memoizedMessages,
+    messages,
     isStreaming,
-    currentModel: memoizedCurrentModel,
-    currentAccount: memoizedCurrentAccount,
-    toolOutputs: memoizedToolOutputs,
+    currentModel,
+    currentAccount,
+    toolOutputs,
     conversationFileStats,
   });
 
@@ -409,7 +364,6 @@ export const useChatSession = ({
     currentChat,
     messages,
     toolOutputs,
-    singleLineReviewActions,
     conversationFileStats,
   });
 
@@ -435,21 +389,12 @@ export const useChatSession = ({
     isContinuing,
     currentConversationId,
     stopGeneration,
-    handleToolAction,
     handleSelectOption,
     wrappedSendMessage,
-    memoizedWrappedSendMessage,
     memoizedHandleToolRequest,
     executionState,
     toolOutputs,
     setToolOutputs,
-    terminalStatus,
-    singleLineReviewActions,
-    confirmSingleLineAction,
-    rejectSingleLineAction,
-    dangerousCommands,
-    proceedDangerousCommand,
-    cancelDangerousCommand,
     isLoadingConversation,
     isRestored,
     setIsRestored,

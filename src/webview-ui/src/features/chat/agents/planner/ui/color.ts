@@ -1,0 +1,1 @@
+export const PLANNER_COLOR = '#34D399';

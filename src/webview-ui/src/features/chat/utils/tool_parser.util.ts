@@ -1,3 +1,15 @@
+/**
+ * ------------------------------------------------------------------
+ * Tool Parser Utils
+ * ------------------------------------------------------------------
+ * Parse nội dung tag tool thành ToolAction.
+ *
+ * Main functions:
+ * - parseToolAction()   : Dựng ToolAction từ tên tool và nội dung tag
+ * - extractParamValue() : Lấy giá trị một param trong nội dung tag
+ * ------------------------------------------------------------------
+ */
+
 import { decodeHtmlEntities } from "./html_entities_decoder.util";
 
 /**
@@ -159,4 +171,28 @@ export const parseToolAction = (
     params,
     rawXml,
   };
+};
+
+export const detectMissingClosingTag = (
+  content: string,
+  paramName: string,
+  alternativeNames: string[] = [],
+): string | null => {
+  const allNames = [paramName, ...alternativeNames];
+
+  for (const name of allNames) {
+    const openingTag = new RegExp(`<${name}(?:\\s+[^>]*)?>`, 'i');
+    const hasOpening = openingTag.test(content);
+
+    if (hasOpening) {
+      const closingTag = `</${name}>`;
+      const hasClosing = content.includes(closingTag);
+
+      if (!hasClosing) {
+        return name; // Found opening but missing closing
+      }
+    }
+  }
+
+  return null;
 };

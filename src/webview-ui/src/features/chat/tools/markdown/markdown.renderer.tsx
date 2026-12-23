@@ -1,13 +1,29 @@
+/**
+ * ------------------------------------------------------------------
+ * Markdown Renderer
+ * ------------------------------------------------------------------
+ * Render nội dung markdown của response.
+ *
+ * Main features:
+ * - MarkdownRenderer : Render nội dung markdown của response
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from 'react';
 
-// COMPONENTS
+// ── Components ──
 import MarkdownBlock from './MarkdownBlock';
+
+// ─── Interfaces ──────────────────────────────────────────────────────────────
 
 interface MarkdownRendererProps {
   content: string;
   knownFilePaths?: Map<string, string>;
   className?: string;
 }
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer for markdown content blocks

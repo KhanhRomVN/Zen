@@ -128,16 +128,6 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       }),
     );
 
-    // Listen for terminal status changes
-    disposables.push(
-      this._terminalManager.onTerminalStatusChanged((event) => {
-        webviewView.webview.postMessage({
-          command: "terminalStatusChanged",
-          terminalId: event.terminalId,
-          status: event.status,
-        });
-      }),
-    );
 
     // Initial Theme Update
     if (this.chatController) {

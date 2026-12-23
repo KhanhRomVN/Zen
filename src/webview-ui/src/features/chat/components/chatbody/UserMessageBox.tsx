@@ -1,5 +1,9 @@
 import { extensionService } from '@/shared/platform/extension.service';
-import { getFileMutationToolNames } from '@/features/chat/tools/tool.registry';
+import "../../tools/shared/shared-blocks.css";
+import { AgentMessageCard } from './AgentMessageCard';
+import { DIVIDER_LINE } from '../../constants/divider.constants';
+import { USER_MESSAGE_REGEX } from '../../utils/user-message.util';
+import { requestRevertPreview } from "../../services/revert_preview.service";
 /**
  * ------------------------------------------------------------------
  * UserMessageBox
@@ -23,13 +27,11 @@ import React from 'react';
 
 // ── Components ──
 import { FilesPreviews } from '@/features/composer';
-import RevertConfirmDrawer from '../revert/RevertConfirmDrawer';
+import RevertConfirmDrawer from '../RevertConfirmDrawer';
 import { parseAgentMessage } from '@/features/chat/hooks/workflow/useWorkflowInbox';
-import { getToolRenderer } from '../../tools';
 
 // ── Types ──
-import { Message, QuestionAnswer } from '@/features/chat/types/message.types';
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { Message, QuestionAnswer } from '@/features/chat/types/chat/message.types';
 
 interface UserMessageBoxProps {
   message: Message;
@@ -63,7 +65,7 @@ const parseQuestionAnswerFromContent = (
   const lines = innerContent.split('\n');
   for (const line of lines) {
     const trimmed = line.trim();
-    const lineMatch = /^(\d+)\.\s*(.*)$/i.exec(trimmed);
+    const lineMatch = /^(\d+)\.\s*(?:\[[^\]\n]+\](?:\s+|$))?(.*)$/.exec(trimmed);
     if (!lineMatch) continue;
     const questionNumber = lineMatch[1];
     const answerText = lineMatch[2].trim();
@@ -149,8 +151,21 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
   const [checkingRevertIcon, setCheckingRevertIcon] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
-  const userMsgRegex = /## User Message\n<user-message>\n([\s\S]*?)\n<\/user-message>/;
-  const match = message.content.match(userMsgRegex);
+  // Auto-resize textarea in edit mode
+  React.useEffect(() => {
+    if (!isEditing) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    const rafId = requestAnimationFrame(() => {
+      el.style.height = 'auto';
+      const maxHeight = 240;
+      el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
+      el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [editValue, isEditing]);
+
+  const match = message.content.match(USER_MESSAGE_REGEX);
 
   if (!match && !message.content.includes('## User Message')) {
     return null;
@@ -181,20 +196,6 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 1000);
   };
-
-  // Auto-resize textarea in edit mode
-  React.useEffect(() => {
-    if (!isEditing) return;
-    const el = textareaRef.current;
-    if (!el) return;
-    const rafId = requestAnimationFrame(() => {
-      el.style.height = 'auto';
-      const maxHeight = 240;
-      el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
-      el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
-    });
-    return () => cancelAnimationFrame(rafId);
-  }, [editValue, isEditing]);
 
   const handleOpenEdit = () => {
     setEditValue(displayContent);
@@ -228,52 +229,24 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
     // Nếu có file → mở drawer để user confirm.
     setCheckingRevert(true);
 
-    const handler = (event: MessageEvent) => {
-      const data = event.data;
-      if (data?.command === 'revertPreviewResult' && data?.messageId === message.id) {
-        extensionService.removeMessageListener(handler);
-        clearTimeout(timeoutId);
-        setCheckingRevert(false);
-
-        const hasFiles = Array.isArray(data.files) && data.files.length > 0;
-        if (hasFiles) {
-          // Có file bị ảnh hưởng → cần confirm qua drawer
-          setPendingSendEdit({ content: trimmed });
-          setShowRevertModal_forEdit(true);
-        } else {
-          // P0-05 FIX: No revert needed → send with newContent if onEditRequest exists
-          if (onEditRequest) {
-            onEditRequest(message.id, trimmed, false);
-            setIsEditing(false);
-          } else {
-            // P0-05 FIX: No onEditRequest → disable edit UI or show error
-            // Choice: show error (keeping Edit button enabled but non-functional would be confusing)
-            console.error('[UserMessageBox] Edit not supported: onEditRequest missing');
-            extensionService.postMessage({
-              command: 'showError',
-              message: 'Edit không được hỗ trợ trong chế độ này',
-            });
-            setIsEditing(false);
-          }
-        }
-      }
-    };
-
-    extensionService.addMessageListener(handler);
-    hostApi.postMessage({
-      command: 'getRevertPreview',
-      conversationId,
-      messageId: message.id,
-      fileMutationTools: getFileMutationToolNames(),
-    });
-
-    // Timeout 3s: nếu không nhận được kết quả → fallback mở drawer
-    const timeoutId = setTimeout(() => {
-      extensionService.removeMessageListener(handler);
+    requestRevertPreview(conversationId, message.id).then((files) => {
       setCheckingRevert(false);
-      setPendingSendEdit({ content: trimmed });
-      setShowRevertModal_forEdit(true);
-    }, 3000);
+      if (!files || files.length > 0) {
+        setPendingSendEdit({ content: trimmed });
+        setShowRevertModal_forEdit(true);
+        return;
+      }
+      if (onEditRequest) {
+        onEditRequest(message.id, trimmed, false);
+      } else {
+        console.error('[UserMessageBox] Edit not supported: onEditRequest missing');
+        extensionService.postMessage({
+          command: 'showError',
+          message: 'Edit không được hỗ trợ trong chế độ này',
+        });
+      }
+      setIsEditing(false);
+    });
   };
 
   const handleConfirmSendEdit = () => {
@@ -297,35 +270,11 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
 
     setCheckingRevertIcon(true);
 
-    const handler = (event: MessageEvent) => {
-      const data = event.data;
-      if (data?.command === 'revertPreviewResult' && data?.messageId === message.id) {
-        extensionService.removeMessageListener(handler);
-        clearTimeout(timeoutId);
-        setCheckingRevertIcon(false);
-        const hasFiles = Array.isArray(data.files) && data.files.length > 0;
-        if (hasFiles) {
-          setShowRevertModal(true);
-        } else {
-          // Không có file changes → revert thẳng không cần confirm
-          onRevertConversation!(message.id, message.timestamp);
-        }
-      }
-    };
-
-    extensionService.addMessageListener(handler);
-    hostApi.postMessage({
-      command: 'getRevertPreview',
-      conversationId,
-      messageId: message.id,
-      fileMutationTools: getFileMutationToolNames(),
-    });
-
-    const timeoutId = setTimeout(() => {
-      extensionService.removeMessageListener(handler);
+    requestRevertPreview(conversationId, message.id).then((files) => {
       setCheckingRevertIcon(false);
-      setShowRevertModal(true);
-    }, 3000);
+      if (!files || files.length > 0) setShowRevertModal(true);
+      else onRevertConversation!(message.id, message.timestamp);
+    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -340,24 +289,13 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
 
   const agentMessage = parseAgentMessage(displayContent);
   if (agentMessage) {
-    const ReceiveMessageRenderer = getToolRenderer(TOOL_REGISTRY.receiveMessage.id);
     return (
       <div style={{ marginBottom: 'var(--spacing-md)' }}>
-        <ReceiveMessageRenderer
-          action={{
-            type: TOOL_REGISTRY.receiveMessage.id,
-            params: {
-              from: agentMessage.from,
-              body: agentMessage.body,
-              dim: message.isCancelled,
-            },
-            rawXml: '',
-          }}
-          actionIndex={0}
+        <AgentMessageCard
+          from={agentMessage.from}
+          body={agentMessage.body}
+          dim={message.isCancelled}
           messageId={message.id}
-          isActionClicked={true}
-          fileStatsMap={{}}
-          onToolClick={() => {}}
         />
       </div>
     );
@@ -797,7 +735,7 @@ const UserMessageBox: React.FC<UserMessageBoxProps> = ({
               userSelect: 'none',
             }}
           >
-            {'-'.repeat(500)}
+            {DIVIDER_LINE}
           </span>
         </div>
       )}

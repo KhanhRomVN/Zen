@@ -1,17 +1,24 @@
 /**
- * Decode common HTML entities back to their original characters.
- * (Internal helper — not exported)
+ * ------------------------------------------------------------------
+ * HTML Entities Decoder
+ * ------------------------------------------------------------------
+ * Giải mã các HTML entity phổ biến trong chuỗi thành ký tự gốc.
+ *
+ * Main functions:
+ * - decodeHtmlEntities() : Giải mã < > " ' ' &
+ * ------------------------------------------------------------------
  */
+
+// ─── Functions ──────────────────────────────────────────────────────────
 const decodeHtmlEntities = (text: string): string => {
-  if (!text) return "";
+  if (!text) return '';
   return text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&"); // &amp; decode cuối cùng để tránh double unescaping
+    .replace(/&amp;/g, '&'); // &amp; decode cuối cùng để tránh double unescaping
 };
 
-// Re-export so ToolParser can import from one place without duplicating.
 export { decodeHtmlEntities };

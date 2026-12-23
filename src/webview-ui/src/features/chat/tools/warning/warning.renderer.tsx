@@ -1,19 +1,36 @@
+/**
+ * ------------------------------------------------------------------
+ * Warning Renderer
+ * ------------------------------------------------------------------
+ * Render khối cảnh báo kèm nhãn.
+ *
+ * Main features:
+ * - WarningRenderer : Render khối cảnh báo kèm nhãn
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import "../../tools/shared/shared-blocks.css";
 import React from "react";
 
-// COMPONENTS
+// ── Components ──
 import WarningBlock from "./WarningBlock";
 
+
+// ─── Interfaces ──────────────────────────────────────────────────────────────
 
 interface WarningRendererProps {
   label: string;
   message: string;
   warningColor?: string;
-  isPulsing?: boolean;
+
 }
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer for warning blocks
- * Displays warning messages with optional pulsing animation
+ * Displays warning messages
  */
 export const WarningRenderer: React.FC<WarningRendererProps> = ({
   label,

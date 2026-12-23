@@ -57,16 +57,17 @@
   flex-shrink: 0;
 }
 
-.terminal-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vscode-editor-foreground);
-  font-family: var(--vscode-editor-font-family, monospace);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 250px;
+.terminal-status-spinner {
+  color: var(--vscode-charts-blue, #3b82f6);
+  animation: terminal-status-spin 1s linear infinite;
 }
+
+@keyframes terminal-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 
 .terminal-sub-info {
   font-size: 11px;
@@ -279,66 +280,3 @@
 }
 
 /* Timeline Styles - REMOVED */
-
-/* User message container for hover trigger */
-.user-message-container {
-  position: relative;
-}
-
-/* Undo button for user message box */
-.user-message-undo-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  opacity: 0;
-  pointer-events: none;
-  background: color-mix(
-    in srgb,
-    var(--input-bg) 60%,
-    var(--vscode-editor-background)
-  );
-  border: 1px solid
-    color-mix(in srgb, var(--input-bg) 40%, var(--vscode-editor-background));
-  border-radius: 4px;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: color-mix(
-    in srgb,
-    var(--primary-text) 90%,
-    var(--vscode-editor-foreground)
-  );
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-  z-index: 10;
-}
-
-.user-message-container:hover .user-message-undo-btn {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.user-message-undo-btn:hover {
-  background: color-mix(
-    in srgb,
-    var(--input-bg) 40%,
-    var(--vscode-editor-background)
-  );
-  color: var(--vscode-terminal-foreground);
-}
-
-.user-message-undo-btn svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2px;
-}
-
-/* Hover underline for title elements and icon */
-.terminal-name > div > span:hover,
-.terminal-name > div > img:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--vscode-focusBorder, rgba(0, 122, 204, 0.6));
-  text-underline-offset: 2px;
-}

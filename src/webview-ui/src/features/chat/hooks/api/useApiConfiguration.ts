@@ -1,15 +1,34 @@
-import { useState, useEffect } from "react";
-import { extensionService } from "@/shared/platform/extension.service";
-import { ProviderConnectionStore } from "../../stores/provider_connection.store";
-
 /**
- * Hook to manage API URL and providers configuration
+ * ------------------------------------------------------------------
+ * useApiConfiguration
+ * ------------------------------------------------------------------
+ * Quản lý cấu hình API của chat: URL backend và danh sách provider.
+ *
+ * Main features:
+ * - Đọc backend-api-url từ storage và chuẩn hoá dấu "/" cuối
+ * - Tải danh sách provider từ /v1/providers và đồng bộ connection type
+ * - Trả về apiUrl, isApiUrlReady, providers cùng các setter
+ * ------------------------------------------------------------------
  */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import { useState, useEffect } from "react";
+
+// ── Services ──
+import { extensionService } from "@/shared/platform/extension.service";
+
+// ── Stores ──
+import { ProviderConnectionTypeStore } from "../../stores/provider_connection_type.store";
+
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useApiConfiguration = () => {
+  // ── State ──
   const [apiUrl, setApiUrl] = useState("http://localhost:8888");
   const [isApiUrlReady, setIsApiUrlReady] = useState(false);
   const [providers, setProviders] = useState<any[]>([]);
 
+  // ── Effects ──
   // Load API URL from storage
   useEffect(() => {
     const storage = extensionService.getStorage();
@@ -41,7 +60,7 @@ export const useApiConfiguration = () => {
       .then((res: any) => {
         const data = Array.isArray(res) ? res : res?.data;
         if (Array.isArray(data)) {
-          ProviderConnectionStore.sync(data);
+          ProviderConnectionTypeStore.sync(data);
           setProviders(data);
         }
       })

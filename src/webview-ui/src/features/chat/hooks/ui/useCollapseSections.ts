@@ -1,17 +1,31 @@
+/**
+ * ------------------------------------------------------------------
+ * useCollapseSections
+ * ------------------------------------------------------------------
+ * Quản lý tập các section đang được thu gọn trong chat.
+ *
+ * Main features:
+ * - toggleCollapse()       : Bật/tắt trạng thái thu gọn của một section
+ * - setInitiallyCollapsed(): Thu gọn sẵn một danh sách section
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useState, useCallback, useRef } from "react";
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useCollapseSections = () => {
-  const renderCountRef = useRef(0);
-  const toggleCountRef = useRef(0);
+  // ── Refs ──
 
-  renderCountRef.current += 1;
 
+  // ── State ──
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
     new Set(),
   );
 
+  // ── Callbacks ──
   const toggleCollapse = useCallback((sectionId: string) => {
-    toggleCountRef.current += 1;
 
     setCollapsedSections((prev) => {
       const newSet = new Set(prev);

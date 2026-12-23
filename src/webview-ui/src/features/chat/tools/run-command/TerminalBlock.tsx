@@ -1,10 +1,22 @@
+/**
+ * ------------------------------------------------------------------
+ * Terminal Block
+ * ------------------------------------------------------------------
+ * Khối terminal xterm hiển thị log lệnh, trạng thái và thanh nhập.
+ *
+ * Main features:
+ * - TerminalBlock : Component terminal hiển thị output lệnh
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import "../../tools/shared/shared-blocks.css";
 import React, { useEffect, useRef, useState } from "react";
 import { Terminal } from "xterm";
-import { Check, CircleDot, Copy } from "lucide-react";
+import { Check, Copy, Loader2 } from "lucide-react";
 import { FitAddon } from "xterm-addon-fit";
 import "xterm/css/xterm.css";
 import "./TerminalBlock.css";
-import { useProject } from "../../../../context/ProjectContext";
 
 interface TerminalBlockProps {
   logs: string;
@@ -16,10 +28,11 @@ interface TerminalBlockProps {
   rejectedOutline?: boolean;
   status?: string;
   duration?: string;
+  footer?: React.ReactNode;
 }
 
 const TERMINAL_DIVIDER =
-  "1px dashed var(--vscode-widget-border, rgba(255, 255, 255, 0.08))";
+  "1px dashed color-mix(in srgb, var(--vscode-descriptionForeground, #888) 35%, transparent)";
 
 const TerminalInputBar: React.FC<{ onInput: (data: string) => void }> = ({
   onInput,
@@ -120,9 +133,9 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
   rejectedOutline,
   status,
   duration,
+  footer,
 }) => {
   const terminalRef = useRef<HTMLDivElement>(null);
-  const { homedir } = useProject();
 
   const formatCommand = (cmd: string) => {
     if (!cmd) return "";
@@ -151,9 +164,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
       .replace(/\x1B\[[0-9;?]*[A-Za-z~]/g, "")
       .replace(/\x1b\].*?(\x07|\x1b\\)/g, "");
 
-  const visibleEffectCountRef = useRef(0);
   useEffect(() => {
-    visibleEffectCountRef.current += 1;
     const shouldShow = !!logs;
     if (shouldShow) {
       setIsXtermVisible(true);
@@ -162,9 +173,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
     }
   }, [logs]);
 
-  const initTermCountRef = useRef(0);
   useEffect(() => {
-    initTermCountRef.current += 1;
     if (!isXtermVisible || !terminalRef.current) return;
 
     if (!xtermRef.current) {
@@ -208,9 +217,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
 
   const lastWrittenLogsRef = useRef("");
 
-  const updateTermCountRef = useRef(0);
   useEffect(() => {
-    updateTermCountRef.current += 1;
     if (xtermRef.current && isXtermVisible) {
       const trimmedLogs = logs.replace(/[\r\n]+$/, "");
 
@@ -248,7 +255,7 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
         cursor: "transparent",
       };
     }
-  }, [logs, isXtermVisible, rows]);
+  }, [logs, isXtermVisible, rows, isExpanded]);
 
   // Shared text style — same font/size/color for both command and output areas
   const terminalTextStyle: React.CSSProperties = {
@@ -317,7 +324,9 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
             gap: "4px",
           }}
         >
-          {status === "running" && <CircleDot size={12} />}
+          {status === "running" && (
+            <Loader2 size={12} className="terminal-status-spinner" />
+          )}
           {[status, duration].filter(Boolean).join(" · ")}
         </span>
         {[
@@ -384,6 +393,19 @@ export const TerminalBlock: React.FC<TerminalBlockProps> = ({
       </div>
 
       {onInput && <TerminalInputBar onInput={onInput} />}
+
+      {footer && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            padding: "6px 10px",
+            borderTop: TERMINAL_DIVIDER,
+          }}
+        >
+          {footer}
+        </div>
+      )}
     </div>
   );
 };

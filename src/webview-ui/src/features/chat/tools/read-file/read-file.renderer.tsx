@@ -1,25 +1,39 @@
+/**
+ * ------------------------------------------------------------------
+ * Read File Renderer
+ * ------------------------------------------------------------------
+ * Render tool read_file: hiển thị file đã đọc, trạng thái và lỗi.
+ *
+ * Main features:
+ * - ReadFileRenderer : Render tool read_file
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// SERVICES
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
-import { getNextUserMessage } from "../../utils/renderer_utils.util";
+// ── Utils ──
+import { getNextUserMessage } from "../../utils/renderer.util";
 
-// ICONS
+// ── UI ──
 
 import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 
-// COMPONENTS
+// ── Components ──
 import ErrorBlock from "../error/ErrorBlock";
 import { ToolRow } from "../shared/tool-row";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export const ReadFileRenderer: React.FC<BaseRendererProps> = ({
   action,
@@ -35,7 +49,7 @@ export const ReadFileRenderer: React.FC<BaseRendererProps> = ({
   const rawPath =
     action.params.file_path || action.params.path || action.params.symbol || "";
   const displayName = rawPath ? rawPath.split("/").pop() || rawPath : "";
-  const label = getToolLabel(TOOL_REGISTRY.readFile.id);
+  const label = getToolLabel(TOOL_IDS.READ_FILE);
 
   const nextUserMessage = getNextUserMessage(allMessages || [], messageId);
 

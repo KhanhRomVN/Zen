@@ -1,11 +1,12 @@
+import type { ToolFormat } from '@/shared/types/tool-format';
 import { useEffect, useRef, useState } from "react";
 import { getConversationKey } from "../../services/conversation.service";
 import { extensionService } from "@/shared/platform/extension.service";
-import type { ChatSession } from "../../types/chat.types";
+import type { ChatSession } from "../../types/chat/chat.types";
 
 export interface ConversationOverrides {
   useSkillEnabled?: boolean;
-  toolFormat?: "xml" | "json";
+  toolFormat?: ToolFormat;
   workflowAgentId?: string | null;
 }
 
@@ -15,7 +16,7 @@ interface UseConversationOverridesOptions {
     | { conversationOverrides?: ConversationOverrides }
     | null
     | undefined;
-  setConversationToolFormat: (format: "xml" | "json") => void;
+  setConversationToolFormat: (format: ToolFormat) => void;
 }
 
 export const useConversationOverrides = ({

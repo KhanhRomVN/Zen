@@ -1,5 +1,17 @@
+/**
+ * ------------------------------------------------------------------
+ * Text Question
+ * ------------------------------------------------------------------
+ * Câu hỏi nhập văn bản tự do trong khối question.
+ *
+ * Main features:
+ * - TextQuestion : Component câu hỏi nhập text
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
-import { Question } from "@/features/chat/types/message.types";
+import { Question } from "@/features/chat/types/chat/message.types";
 
 interface TextQuestionProps {
   q: Question;

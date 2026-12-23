@@ -1,11 +1,27 @@
-import { pickParam, readJsonParams } from "../shared/agent-tool-parser.util";
-import { TOOL_REGISTRY } from "../tool.registry";
+/**
+ * ------------------------------------------------------------------
+ * Create Agent Parser
+ * ------------------------------------------------------------------
+ * Parse params của tool create_agent và kiểm tra agent_id, agent_type,
+ * agent_name hợp lệ.
+ *
+ * Main functions:
+ * - parseCreateAgent() : Trả về params của agent hoặc _validationError
+ * ------------------------------------------------------------------
+ */
 
-const VALID_AGENT_TYPES = ["planner", "executor", "reviewer", "tester", "runner"];
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { pickParam, readJsonParams } from "../shared/agent-tool-parser.util";
+import { TOOL_IDS } from "../tool-ids";
+
+// ─── Constants ──────────────────────────────────────────────────────────
+const VALID_AGENT_TYPES = ["planner", "executor", "reviewer", "runner"];
 const VALID_AGENT_ID = /^[a-z][a-z0-9_]*$/;
 
+// ─── Functions ──────────────────────────────────────────────────────────
 export function parseCreateAgent(raw: string): Record<string, any> {
-  const json = readJsonParams(raw, TOOL_REGISTRY.createAgent.id);
+  const json = readJsonParams(raw, TOOL_IDS.CREATE_AGENT);
   const agent_id = pickParam(raw, json, "agent_id");
   const agent_type = pickParam(raw, json, "agent_type");
   const agent_name = pickParam(raw, json, "agent_name");

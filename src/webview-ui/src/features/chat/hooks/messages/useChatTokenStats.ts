@@ -1,10 +1,28 @@
+/**
+ * ------------------------------------------------------------------
+ * useChatTokenStats
+ * ------------------------------------------------------------------
+ * Tính tổng token và số request của cuộc hội thoại từ danh sách message,
+ * theo chế độ đếm token (incremental/cumulative) của provider.
+ *
+ * Main features:
+ * - Bỏ qua message đã bị huỷ
+ * - Tính token theo token_count_mode của provider
+ * - Trả về tokens và requests (undefined nếu bằng 0)
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useMemo } from "react";
 
+// ─── Interfaces ─────────────────────────────────────────────────────────
 export interface ChatTokenStats {
   tokens: number | undefined;
   requests: number | undefined;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useChatTokenStats = (
   messages: any[],
   providers: any[],

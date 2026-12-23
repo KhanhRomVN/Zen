@@ -1,9 +1,31 @@
-import { useEffect } from "react";
-import { Message } from "../../types/message.types";
-import { ChatSession } from "../../types/chat.types";
+/**
+ * ------------------------------------------------------------------
+ * useMessageActionEvents
+ * ------------------------------------------------------------------
+ * Xử lý các event action từ extension host và cập nhật trạng thái
+ * action của message rồi lưu conversation. Không sở hữu composer
+ * send/stop actions.
+ *
+ * Main features:
+ * - markActionClicked  : Đánh dấu action đã được click
+ * - markActionFailed   : Đánh dấu action thất bại (coi như đã click)
+ * - markActionRejected : Đánh dấu action bị từ chối
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import { useEffect, useRef } from "react";
+
+// ── Services ──
 import { saveConversation } from "../../services/conversation.service";
 import { extensionService } from "@/shared/platform/extension.service";
 
+// ── Types ──
+import { Message } from "../../types/chat/message.types";
+import { ChatSession } from "../../types/chat/chat.types";
+
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseMessageActionEventsProps {
   selectedTab: ChatSession | null;
   messages: Message[];
@@ -22,6 +44,7 @@ interface UseMessageActionEventsProps {
   ) => Promise<void>;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 /**
  * Hook xử lý host message action events (markActionClicked, markActionFailed, markActionRejected).
  * Không sở hữu composer send/stop actions.
@@ -34,6 +57,13 @@ export const useMessageActionEvents = ({
   backendConversationIdRef,
   saveConversation,
 }: UseMessageActionEventsProps) => {
+  // Event dồn dập trước khi re-render phải tính từ mảng mới nhất
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  // ── Effects ──
   useEffect(() => {
     let handlerCallCount = 0;
 
@@ -45,7 +75,7 @@ export const useMessageActionEvents = ({
       if (command === "markActionClicked" && actionId) {
         const messageId = actionId.split("-action-")[0];
         if (messageId) {
-          const updated = messages.map((m) => {
+          const updated = messagesRef.current.map((m) => {
             if (m.id === messageId) {
               const currentClicked = m.clickedActions || [];
               if (!currentClicked.includes(actionId)) {
@@ -58,6 +88,7 @@ export const useMessageActionEvents = ({
             return m;
           });
 
+          messagesRef.current = updated;
           setMessages(updated);
 
           // Side effect after setState
@@ -79,7 +110,7 @@ export const useMessageActionEvents = ({
       if (command === "markActionFailed" && actionId) {
         const messageId = actionId.split("-action-")[0];
         if (messageId) {
-          const updated = messages.map((m) => {
+          const updated = messagesRef.current.map((m) => {
             if (m.id === messageId) {
               const currentClicked = m.clickedActions || [];
               if (!currentClicked.includes(actionId)) {
@@ -92,6 +123,7 @@ export const useMessageActionEvents = ({
             return m;
           });
 
+          messagesRef.current = updated;
           setMessages(updated);
 
           const sessionId = selectedTab?.sessionId || -1;
@@ -112,7 +144,7 @@ export const useMessageActionEvents = ({
       if (command === "markActionRejected" && actionId) {
         const messageId = actionId.split("-action-")[0];
         if (messageId) {
-          const updated = messages.map((m) => {
+          const updated = messagesRef.current.map((m) => {
             if (m.id === messageId) {
               const currentRejected = m.rejectedActions || [];
               if (!currentRejected.includes(actionId)) {
@@ -125,6 +157,7 @@ export const useMessageActionEvents = ({
             return m;
           });
 
+          messagesRef.current = updated;
           setMessages(updated);
 
           // Side effect after setState

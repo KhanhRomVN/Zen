@@ -38,7 +38,6 @@ export class SaveConversationStateHandler {
       messages: any[];
       backendConversationId?: string;
       toolOutputs?: Record<string, any>;
-      singleLineReviewActions?: Record<string, any>;
       conversationFileStats?: any;
       metadata?: any;
     }
@@ -60,7 +59,6 @@ export class SaveConversationStateHandler {
         messages,
         backendConversationId,
         toolOutputs,
-        singleLineReviewActions,
         conversationFileStats,
         metadata,
       } = message;
@@ -71,7 +69,6 @@ export class SaveConversationStateHandler {
         messages: messages || [],
         backendConversationId,
         toolOutputs,
-        singleLineReviewActions,
         conversationFileStats,
         metadata,
       });

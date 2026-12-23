@@ -1,9 +1,30 @@
+/**
+ * ------------------------------------------------------------------
+ * Use Conversation Restore
+ * ------------------------------------------------------------------
+ * Điều phối lifecycle restore, host event (commit error) và revert/clear conversation.
+ * Logic thuần nằm ở services/conversation_restore.service.ts.
+ *
+ * Main features:
+ * - useConversationRestore : Hook restore + revert + clear conversation
+ * ------------------------------------------------------------------
+ */
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { getFileMutationToolNames } from "../../tools/tool.registry";
-import { Message } from "../../types/message.types";
-import { ChatSession } from "../../types/chat.types";
+import { Message } from "../../types/chat/message.types";
+import { ChatSession } from "../../types/chat/chat.types";
 import { ConversationCache } from "../../services/conversation_cache.service";
 import { deleteConversation } from "../../services/conversation.service";
+import {
+  buildCommitErrorMessage,
+  computeRevert,
+  deriveRestoredSession,
+  getFirstUserContent,
+  mapRestoredMessages,
+  readRevertParent,
+  writeRevertParent,
+} from "./conversation_restore.service";
 import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseConversationRestoreProps {
@@ -51,7 +72,7 @@ export const useConversationRestore = ({
   const revertMessageIdRef = useRef<string | null>(null);
   const loadRequestIdRef = useRef<string | null>(null);
 
-  // Load conversation
+  // Load conversation (cache hit hoặc yêu cầu host)
   useEffect(() => {
     const load = async () => {
       if (!currentChat) {
@@ -71,30 +92,15 @@ export const useConversationRestore = ({
       if (convId) {
         const cached = ConversationCache.get(convId);
         if (cached) {
-          // Restore messages from cache
-          const messagesToRestore = cached.messages;
-          setMessages(messagesToRestore);
+          setMessages(cached.messages);
           if (
             cached.toolOutputs &&
             Object.keys(cached.toolOutputs).length > 0
           ) {
             setToolOutputs(cached.toolOutputs);
           }
-          if (
-            cached.singleLineReviewActions &&
-            Object.keys(cached.singleLineReviewActions).length > 0
-          ) {
-            window.postMessage(
-              {
-                command: "restoreSingleLineReviewActions",
-                actions: cached.singleLineReviewActions,
-              },
-              "*",
-            );
-          }
-          const pendingParent = sessionStorage.getItem(
-            `zen-revert-parent:${convId}`,
-          );
+
+          const pendingParent = readRevertParent(convId);
           if (pendingParent) {
             revertParentMessageIdRef.current = pendingParent;
           }
@@ -130,240 +136,147 @@ export const useConversationRestore = ({
     load();
   }, [currentChat?.sessionId, (currentChat as any)?.conversationId]);
 
-  // Handle incoming messages
+  // Nhận kết quả restore từ host
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       const data = event.data;
-      if (data.command === "conversationResult") {
-        // P0-07 FIX: Guard stale responses with loadRequestIdRef
-        if (data.requestId !== loadRequestIdRef.current) {
-          return;
+      if (data.command !== "conversationResult") return;
+
+      // P0-07 FIX: Guard stale responses with loadRequestIdRef
+      if (data.requestId !== loadRequestIdRef.current) {
+        return;
+      }
+      loadRequestIdRef.current = null;
+
+      if (data.data?.messages) {
+        const restoredMessages = mapRestoredMessages(data.data.messages);
+        setMessages(restoredMessages);
+
+        if (
+          data.data.toolOutputs &&
+          Object.keys(data.data.toolOutputs).length > 0
+        ) {
+          setToolOutputs(data.data.toolOutputs);
         }
-        // Clear request ID once processed to prevent reuse
-        loadRequestIdRef.current = null;
-        if (data.data?.messages) {
-          const restoredMessages = data.data.messages.map(
-            (msg: Message, i: number) => ({
-              ...msg,
-              id: msg.id || `restored-${Date.now()}-${i}`,
-            }),
-          );
 
-          setMessages(restoredMessages);
-
-          if (
-            data.data.toolOutputs &&
-            Object.keys(data.data.toolOutputs).length > 0
-          ) {
-            setToolOutputs(data.data.toolOutputs);
-          }
-
-          if (
-            data.data.singleLineReviewActions &&
-            Object.keys(data.data.singleLineReviewActions).length > 0
-          ) {
-            window.postMessage(
-              {
-                command: "restoreSingleLineReviewActions",
-                actions: data.data.singleLineReviewActions,
-              },
-              "*",
-            );
-          }
-
-          const pendingParent = sessionStorage.getItem(
-            `zen-revert-parent:${data.data?.conversationId}`,
-          );
-          if (pendingParent) {
-            revertParentMessageIdRef.current = pendingParent;
-          }
-
-          if (data.data.messages.length > 0) {
-            setIsRestored(true);
-          }
-          if (data.data.conversationId) {
-            currentConversationIdRef.current = data.data.conversationId;
-            setCurrentConversationId(data.data.conversationId);
-
-            const lastMsgWithBackendId = [...restoredMessages]
-              .reverse()
-              .find((m: Message) => m.conversationId);
-            const backendIdFromMsg = lastMsgWithBackendId?.conversationId;
-            const lastAssistantWithMeta = [...restoredMessages]
-              .reverse()
-              .find(
-                (m: Message) =>
-                  m.role === "assistant" && m.providerId && m.modelId,
-              );
-            const restoredMeta = lastAssistantWithMeta
-              ? {
-                  providerId: lastAssistantWithMeta.providerId,
-                  modelId: lastAssistantWithMeta.modelId,
-                  accountId: lastAssistantWithMeta.accountId,
-                }
-              : undefined;
-            const backendIdToUse =
-              backendIdFromMsg ||
-              data.data.backendConversationId ||
-              data.data.conversationId;
-
-            setBackendConversationId(backendIdToUse, restoredMeta);
-
-            const lastAssistantMsgForMeta = [...restoredMessages]
-              .reverse()
-              .find(
-                (m: Message) =>
-                  m.role === "assistant" && m.providerId && m.modelId,
-              );
-            let modelToCache: any = undefined;
-            let accountToCache: any = undefined;
-            if (lastAssistantMsgForMeta) {
-              modelToCache = {
-                providerId: lastAssistantMsgForMeta.providerId!,
-                id: lastAssistantMsgForMeta.modelId!,
-                name: lastAssistantMsgForMeta.modelId!,
-              };
-              accountToCache = {
-                id: lastAssistantMsgForMeta.accountId!,
-                email: lastAssistantMsgForMeta.email!,
-                provider_id: lastAssistantMsgForMeta.providerId!,
-              };
-              setCurrentModel(modelToCache);
-              setCurrentAccount(accountToCache);
-            }
-
-            ConversationCache.set(data.data.conversationId, {
-              messages: restoredMessages,
-              conversationId: data.data.conversationId,
-              backendConversationId: backendIdToUse,
-              currentModel: modelToCache,
-              currentAccount: accountToCache,
-              toolOutputs: data.data.toolOutputs,
-              singleLineReviewActions: data.data.singleLineReviewActions,
-              conversationFileStats: data.data.conversationFileStats,
-            });
-          }
+        const pendingParent = readRevertParent(data.data?.conversationId);
+        if (pendingParent) {
+          revertParentMessageIdRef.current = pendingParent;
         }
-        setIsLoadingConversation(false);
-        setIsProcessing(false);
-      } else if (data.command === "commitError") {
-        const errorMsg = data.error || "Unknown git error";
-        const errorMessage: Message = {
-          id: `msg-error-${Date.now()}`,
-          role: "assistant",
-          content: `❌ **Lỗi commit/push**\n\n\`\`\`\n${errorMsg}\n\`\`\``,
-          timestamp: Date.now(),
-          isError: true,
-        };
-        setMessages((prev) => [...prev, errorMessage]);
-        const hostApi = extensionService;
-        if (hostApi) {
-          hostApi.postMessage({
-            command: "showError",
-            message: `Lỗi commit/push: ${errorMsg.substring(0, 200)}${errorMsg.length > 200 ? "..." : ""}`,
+
+        if (data.data.messages.length > 0) {
+          setIsRestored(true);
+        }
+        if (data.data.conversationId) {
+          currentConversationIdRef.current = data.data.conversationId;
+          setCurrentConversationId(data.data.conversationId);
+
+          const { backendId, restoredMeta, model, account } =
+            deriveRestoredSession(restoredMessages, data.data);
+
+          setBackendConversationId(backendId, restoredMeta);
+          if (model) {
+            setCurrentModel(model);
+            setCurrentAccount(account);
+          }
+
+          ConversationCache.set(data.data.conversationId, {
+            messages: restoredMessages,
+            conversationId: data.data.conversationId,
+            backendConversationId: backendId,
+            currentModel: model,
+            currentAccount: account,
+            toolOutputs: data.data.toolOutputs,
+            conversationFileStats: data.data.conversationFileStats,
           });
         }
-      } else if (
-        data.command === "conversationRevertedError" &&
-        data.conversationId === currentConversationId
-      ) {
+      }
+      setIsLoadingConversation(false);
+      setIsProcessing(false);
+    };
+    extensionService.addMessageListener(handler);
+    return () => {
+      // P0-07 FIX: Always remove listener on cleanup
+      extensionService.removeMessageListener(handler);
+      loadRequestIdRef.current = null;
+    };
+  }, [currentConversationId]);
+
+  // Host event: lỗi commit/push
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const data = event.data;
+      if (data.command !== "commitError") return;
+
+      const errorMsg = data.error || "Unknown git error";
+      setMessages((prev) => [...prev, buildCommitErrorMessage(errorMsg)]);
+      extensionService.postMessage({
+        command: "showError",
+        message: `Lỗi commit/push: ${errorMsg.substring(0, 200)}${errorMsg.length > 200 ? "..." : ""}`,
+      });
+    };
+    extensionService.addMessageListener(handler);
+    return () => extensionService.removeMessageListener(handler);
+  }, []);
+
+  // Host event: kết quả revert
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const data = event.data;
+      if (data.conversationId !== currentConversationId) return;
+
+      if (data.command === "conversationRevertedError") {
         console.error(
           "[REVERT-DEBUG] Received conversationRevertedError from extension:",
           data.error,
         );
         setIsLoadingConversation(false);
         revertMessageIdRef.current = null;
-      } else if (
-        data.command === "conversationReverted" &&
-        data.conversationId === currentConversationId
-      ) {
-        const targetId = revertMessageIdRef.current;
-        revertMessageIdRef.current = null;
-        if (targetId === "__first__") {
-          deleteConversation(currentConversationId);
-          const firstUserMsg = messagesRef.current.find(
-            (m) => !m.uiHidden && !m.isCancelled && m.role === "user",
-          );
-          let content = firstUserMsg?.content || "";
-          const match = content.match(
-            /<user-message>\n([\s\S]*?)\n<\/user-message>/,
-          );
-          if (match) content = match[1];
-          setMessages([]);
-          setIsLoadingConversation(false);
-          onBack(content);
-        } else {
-          // P0-04D FIX: Extract side effects from updater
-          const currentMessages = messagesRef.current;
-          const idx = targetId
-            ? currentMessages.findIndex((m) => m.id === targetId)
-            : -1;
-          if (idx === -1) {
-            setIsLoadingConversation(false);
-            setIsProcessing(false);
-            return;
-          }
-
-          const msg = currentMessages[idx];
-          const match = msg.content.match(
-            /<user-message>\n([\s\S]*?)\n<\/user-message>/,
-          );
-          const content = match ? match[1] : msg.content;
-          const prevAssistant = [...currentMessages.slice(0, idx)]
-            .reverse()
-            .find((m) => m.role === "assistant");
-
-          revertParentMessageIdRef.current =
-            prevAssistant?.response_message_id || null;
-
-          const reverted = currentMessages.slice(0, idx);
-          setMessages(reverted);
-
-          // Side effects after setState
-          if (revertParentMessageIdRef.current) {
-            sessionStorage.setItem(
-              `zen-revert-parent:${currentConversationId}`,
-              revertParentMessageIdRef.current,
-            );
-          } else {
-            sessionStorage.removeItem(
-              `zen-revert-parent:${currentConversationId}`,
-            );
-          }
-
-          setRevertInput({ value: content, nonce: Date.now() });
-
-          const existing = ConversationCache.get(currentConversationId);
-          ConversationCache.set(currentConversationId, {
-            messages: reverted,
-            conversationId: currentConversationId,
-            backendConversationId: existing?.backendConversationId,
-            currentModel: existing?.currentModel,
-            currentAccount: existing?.currentAccount,
-          });
-
-          setIsLoadingConversation(false);
-          setIsProcessing(false);
-        }
+        return;
       }
+
+      if (data.command !== "conversationReverted") return;
+
+      const targetId = revertMessageIdRef.current;
+      revertMessageIdRef.current = null;
+
+      if (targetId === "__first__") {
+        const content = getFirstUserContent(messagesRef.current);
+        deleteConversation(currentConversationId);
+        setMessages([]);
+        setIsLoadingConversation(false);
+        onBack(content);
+        return;
+      }
+
+      const result = computeRevert(messagesRef.current, targetId);
+      if (!result) {
+        setIsLoadingConversation(false);
+        setIsProcessing(false);
+        return;
+      }
+
+      revertParentMessageIdRef.current = result.parentMessageId;
+      setMessages(result.reverted);
+      writeRevertParent(currentConversationId, result.parentMessageId);
+      setRevertInput({ value: result.content, nonce: Date.now() });
+
+      const existing = ConversationCache.get(currentConversationId);
+      ConversationCache.set(currentConversationId, {
+        messages: result.reverted,
+        conversationId: currentConversationId,
+        backendConversationId: existing?.backendConversationId,
+        currentModel: existing?.currentModel,
+        currentAccount: existing?.currentAccount,
+      });
+
+      setIsLoadingConversation(false);
+      setIsProcessing(false);
     };
     extensionService.addMessageListener(handler);
-    return () => {
-      // P0-07 FIX: Always remove listener on cleanup
-      extensionService.removeMessageListener(handler);
-      // Clear any pending request ID to prevent stale updates
-      loadRequestIdRef.current = null;
-    };
+    return () => extensionService.removeMessageListener(handler);
   }, [currentConversationId]);
 
-  const handleClearConfirmed = async () => {
-    if (currentChat) {
-      await deleteConversation(currentConversationId);
-      setMessages([]);
-      setIsProcessing(false);
-      setCurrentConversationId(Date.now().toString());
-    }
-  };
 
   const handleRevertConversation = useCallback(
     (messageId: string, timestamp: number) => {
@@ -402,7 +315,7 @@ export const useConversationRestore = ({
       React.SetStateAction<boolean>
     >,
     handleRevertConversation,
-    handleClearConfirmed,
+
     setRevertInput,
   };
 };

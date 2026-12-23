@@ -1,5 +1,17 @@
+/**
+ * ------------------------------------------------------------------
+ * Confirm Question
+ * ------------------------------------------------------------------
+ * Câu hỏi dạng xác nhận có/không trong khối question.
+ *
+ * Main features:
+ * - ConfirmQuestion : Component câu hỏi xác nhận
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
-import { Question } from "@/features/chat/types/message.types";
+import { Question } from "@/features/chat/types/chat/message.types";
 
 interface ConfirmQuestionProps {
   q: Question;

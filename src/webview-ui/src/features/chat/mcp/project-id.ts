@@ -1,3 +1,16 @@
+/**
+ * ------------------------------------------------------------------
+ * MCP Project Id
+ * ------------------------------------------------------------------
+ * Sinh project id ổn định cho MCP từ đường dẫn thư mục, gồm slug tên
+ * thư mục và hash ngắn của toàn bộ đường dẫn.
+ *
+ * Main functions:
+ * - getMcpProjectId() : Tạo project id dạng "<slug>-<hash>"
+ * ------------------------------------------------------------------
+ */
+
+// ─── Functions ──────────────────────────────────────────────────────────
 // 6 ký tự hex FNV-1a, đủ cho số project trên một máy — upgrade path: tăng độ dài hash nếu bị trùng
 const shortHash = (value: string): string => {
   let hash = 0x811c9dc5;

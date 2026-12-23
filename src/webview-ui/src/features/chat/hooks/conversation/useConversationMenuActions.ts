@@ -1,6 +1,26 @@
+/**
+ * ------------------------------------------------------------------
+ * useConversationMenuActions
+ * ------------------------------------------------------------------
+ * Các hành động trong menu của một cuộc hội thoại: copy, export và
+ * xoá conversation.
+ *
+ * Main features:
+ * - handleCopyAsMarkdown()    : Copy hội thoại dạng Markdown
+ * - handleCopyAsJson()        : Copy hội thoại dạng JSON
+ * - handleExportAsJson()      : Tải hội thoại về file JSON
+ * - handleDeleteConversation(): Xoá conversation qua extension host
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useCallback } from "react";
+
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseConversationMenuActionsOptions {
   messages: any[];
   currentConversationId: string | null;
@@ -8,12 +28,14 @@ interface UseConversationMenuActionsOptions {
   onBack: () => void;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useConversationMenuActions = ({
   messages,
   currentConversationId,
   conversationTitle,
   onBack,
 }: UseConversationMenuActionsOptions) => {
+  // ── Callbacks ──
   const handleCopyAsMarkdown = useCallback(() => {
     const lines: string[] = [];
     for (const msg of messages) {

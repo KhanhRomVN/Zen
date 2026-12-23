@@ -1,12 +1,28 @@
+/**
+ * ------------------------------------------------------------------
+ * Find Files Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool find_files: gửi yêu cầu tìm file tới extension và định
+ * dạng danh sách kết quả kèm số lỗi/cảnh báo cho agent.
+ *
+ * Main features:
+ * - execute() : Gửi findFiles, định dạng kết quả và xử lý timeout
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
+} from "../../types/tool/executor.types";
 
+// ─── Class ──────────────────────────────────────────────────────────────
 export class FindFilesExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     options: ExecutorOptions = {},
   ): Promise<string | null> {

@@ -1,19 +1,38 @@
+/**
+ * ------------------------------------------------------------------
+ * useProviderCapabilities
+ * ------------------------------------------------------------------
+ * Suy ra khả năng của provider đang dùng từ danh sách provider, account
+ * và model hiện tại.
+ *
+ * Main features:
+ * - canRegenerate     : Provider có hỗ trợ regenerate/revert hay không
+ * - getMaxInputTokens(): Giới hạn input token của model hiện tại
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useCallback, useMemo, useRef } from "react";
 
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseProviderCapabilitiesOptions {
   providers: any[];
   currentAccount: any;
   currentModel: any;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useProviderCapabilities = ({
   providers,
   currentAccount,
   currentModel,
 }: UseProviderCapabilitiesOptions) => {
+  // ── Refs ──
   const currentModelRef = useRef<any>(currentModel);
   currentModelRef.current = currentModel;
 
+  // ── Derived ──
   const canRegenerate = useMemo(() => {
     if (!currentAccount?.provider_id) {
       return true;

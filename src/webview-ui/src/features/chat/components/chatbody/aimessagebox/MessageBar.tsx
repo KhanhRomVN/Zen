@@ -1,23 +1,16 @@
 import React from 'react';
+import "../../../tools/shared/shared-blocks.css";
+import { DIVIDER_LINE } from '../../../constants/divider.constants';
+import { requestRevertPreview } from "../../../services/revert_preview.service";
 import { createPortal } from 'react-dom';
 
 import { Braces, Download, Loader2, RotateCw, Undo2, Upload, X } from 'lucide-react';
-import { extensionService } from '@/shared/platform/extension.service';
-import { getFileMutationToolNames } from '@/features/chat/tools/tool.registry';
-import { Message } from '@/features/chat/types/message.types';
+import { Message } from '@/features/chat/types/chat/message.types';
 
 import CodeBlock from '@/shared/components/CodeBlock';
-import RevertConfirmDrawer from '../../revert/RevertConfirmDrawer';
+import RevertConfirmDrawer from '../../RevertConfirmDrawer';
+import { formatCompactCount } from '@/shared/utils/tokenizer.util';
 
-export const formatTokenCount = (num: number): string => {
-  if (num < 1000) return num.toString();
-  if (num < 1_000_000) {
-    const k = num / 1000;
-    return `${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)}K`;
-  }
-  const m = num / 1_000_000;
-  return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1)}M`;
-};
 
 type ParseDebugInfo = NonNullable<Message['parseDebugInfo']>;
 
@@ -354,35 +347,14 @@ export const MessageBar: React.FC<MessageBarProps> = ({
 
     setCheckingRevert(true);
 
-    const handler = (event: MessageEvent) => {
-      const data = event.data;
-      if (data?.command === 'revertPreviewResult' && data?.messageId === targetId) {
-        extensionService.removeMessageListener(handler);
-        clearTimeout(timeoutId);
-        setCheckingRevert(false);
-        const hasFiles = Array.isArray(data.files) && data.files.length > 0;
-        if (hasFiles) {
-          setShowRevertModal(true);
-        } else if (onRevertConversation) {
-          const targetTimestamp = previousUserMessage?.timestamp ?? message.timestamp;
-          onRevertConversation(targetId, targetTimestamp);
-        }
-      }
-    };
-
-    extensionService.addMessageListener(handler);
-    extensionService.postMessage({
-      command: 'getRevertPreview',
-      conversationId,
-      messageId: targetId,
-      fileMutationTools: getFileMutationToolNames(),
-    });
-
-    const timeoutId = setTimeout(() => {
-      extensionService.removeMessageListener(handler);
+    requestRevertPreview(conversationId, targetId).then((files) => {
       setCheckingRevert(false);
-      setShowRevertModal(true);
-    }, 3000);
+      if (!files || files.length > 0) {
+        setShowRevertModal(true);
+      } else if (onRevertConversation) {
+        onRevertConversation(targetId, previousUserMessage?.timestamp ?? message.timestamp);
+      }
+    });
   };
 
   const handleConfirmRevert = () => {
@@ -417,11 +389,11 @@ export const MessageBar: React.FC<MessageBarProps> = ({
           <span>{range?.label ?? `[${responseNumber}]`}</span>
           <span style={stat} title="Request tokens">
             <Upload size={13} />
-            {formatTokenCount(range?.reqTokens ?? reqTokens)}
+            {formatCompactCount(range?.reqTokens ?? reqTokens, { trimZeroDecimal: true })}
           </span>
           <span style={stat} title="Response tokens">
             <Download size={13} />
-            {formatTokenCount(range?.resTokens ?? resTokens)}
+            {formatCompactCount(range?.resTokens ?? resTokens, { trimZeroDecimal: true })}
           </span>
         </div>
 
@@ -435,7 +407,7 @@ export const MessageBar: React.FC<MessageBarProps> = ({
             opacity: 0.4,
           }}
         >
-          {'-'.repeat(500)}
+          {DIVIDER_LINE}
         </span>
 
         {!range && (

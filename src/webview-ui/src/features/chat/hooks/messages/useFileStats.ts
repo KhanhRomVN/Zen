@@ -1,55 +1,72 @@
-import { useMemo, useRef } from "react";
-import { Message } from "../../types/message.types";
-import { getAllToolLogic, useToolLogicVersion } from "../../tools/tool-logic";
+/**
+ * ------------------------------------------------------------------
+ * useFileStats
+ * ------------------------------------------------------------------
+ * Tính thống kê file thay đổi của cuộc hội thoại (số file, dòng thêm,
+ * dòng xoá) bằng cách quét các message assistant, theo kiểu tăng dần.
+ *
+ * Main features:
+ * - Chỉ quét message mới khi danh sách chỉ tăng thêm
+ * - Quét lại toàn bộ khi message bị sửa hoặc tool logic đổi phiên bản
+ * - Trả về totalFiles, totalAdditions, totalDeletions
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import { useMemo, useRef } from "react";
+
+// ── Utils ──
+import { getToolLogic, useToolLogicVersion } from "../../tools/tool-logic";
+import { getFileMutationToolNames } from "../../tools/tool.registry";
+import { parseAIResponse } from "../../processing/parsers/response/response.parser";
+
+// ── Types ──
+import type { ToolAction } from "../../types/chat/response.types";
+
+// ── Types ──
+import { Message } from "../../types/chat/message.types";
+
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface FileStats {
   totalFiles: number;
   totalAdditions: number;
   totalDeletions: number;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 /**
  * Hook to calculate conversation file statistics with incremental computation
  */
 export const useFileStats = (messages: Message[]): FileStats => {
-  const renderCountRef = useRef(0);
-  renderCountRef.current += 1;
-
-  //   Track last computed file stats for incremental updates
-  const lastFileStatsLengthRef = useRef(0);
-  const lastFileStatsMapRef = useRef<
-    Map<string, { additions: number; deletions: number }>
-  >(new Map());
-
   const logicVersion = useToolLogicVersion();
-  const lastLogicVersionRef = useRef(-1);
+  const actionsCacheRef = useRef(new WeakMap<Message, ToolAction[]>());
 
   const conversationFileStats = useMemo(() => {
-    // PERF OPTIMIZATION: Incremental computation - only scan new messages
-    const canUseIncremental =
-      messages.length >= lastFileStatsLengthRef.current &&
-      lastLogicVersionRef.current === logicVersion;
+    const fileChanges = new Map<string, { additions: number; deletions: number }>();
+    const mutationTools = new Set<string>(getFileMutationToolNames());
 
-    let fileChanges: Map<string, { additions: number; deletions: number }>;
+    for (const msg of messages) {
+      if (msg.role !== "assistant" || !msg.content) continue;
 
-    if (canUseIncremental && lastFileStatsLengthRef.current > 0) {
-      // Start from previous map and scan only new messages
-      fileChanges = new Map(lastFileStatsMapRef.current);
+      let actions = actionsCacheRef.current.get(msg);
+      if (!actions) {
+        actions = parseActions(msg.content);
+        actionsCacheRef.current.set(msg, actions);
+      }
 
-      const newMessages = messages.slice(lastFileStatsLengthRef.current);
-
-      scanMessagesForFileChanges(newMessages, fileChanges);
-    } else {
-      // Full scan (messages were edited or first render)
-      fileChanges = new Map();
-
-      scanMessagesForFileChanges(messages, fileChanges);
+      for (const action of actions) {
+        if (action.isError || !mutationTools.has(action.type)) continue;
+        const filePath = action.params.file_path || action.params.path;
+        const change = getToolLogic(action.type)?.getFileChange?.(action.params);
+        if (!filePath || !change || change.deleted) continue;
+        const stats = fileChanges.get(filePath) ?? { additions: 0, deletions: 0 };
+        fileChanges.set(filePath, {
+          additions: stats.additions + change.additions,
+          deletions: stats.deletions + change.deletions,
+        });
+      }
     }
-
-    // Cache map for next incremental update
-    lastFileStatsLengthRef.current = messages.length;
-    lastLogicVersionRef.current = logicVersion;
-    lastFileStatsMapRef.current = fileChanges;
 
     const totalFiles = fileChanges.size;
     const totalAdditions = Array.from(fileChanges.values()).reduce(
@@ -71,18 +88,8 @@ export const useFileStats = (messages: Message[]): FileStats => {
   return conversationFileStats;
 };
 
-/**
- * Helper function to scan messages for file changes
- */
-function scanMessagesForFileChanges(
-  messagesToScan: Message[],
-  fileChanges: Map<string, { additions: number; deletions: number }>,
-) {
-  messagesToScan.forEach((msg) => {
-    if (msg.role === "assistant" && msg.content) {
-      for (const logic of getAllToolLogic()) {
-        logic.scanXmlFileChanges?.(msg.content, fileChanges);
-      }
-    }
-  });
+// ASSUMED: the message does not record its tool format, so try JSON first then XML
+function parseActions(content: string): ToolAction[] {
+  const jsonActions = parseAIResponse(content, "json").actions;
+  return jsonActions.length > 0 ? jsonActions : parseAIResponse(content, "xml").actions;
 }

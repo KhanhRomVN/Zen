@@ -88,14 +88,16 @@ const SearchBar: React.FC<SearchBarProps> = ({
   useEffect(() => {
     const root = bodyRef.current;
     if (!root) return;
-    const prev = root.querySelectorAll("mark.zen-search-hl");
-    prev.forEach((el) => {
-      const parent = el.parentNode;
-      if (parent) {
-        parent.replaceChild(document.createTextNode(el.textContent || ""), el);
-        parent.normalize();
-      }
-    });
+    const clearMarks = () => {
+      root.querySelectorAll("mark.zen-search-hl").forEach((el) => {
+        const parent = el.parentNode;
+        if (parent) {
+          parent.replaceChild(document.createTextNode(el.textContent || ""), el);
+          parent.normalize();
+        }
+      });
+    };
+    clearMarks();
     const regex = buildRegex(localQuery);
     if (!regex) {
       setMatchCount(0);
@@ -152,6 +154,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
     });
     setMatchCount(total);
     setCurrentIdx(total > 0 ? 1 : 0);
+    return clearMarks;
   }, [localQuery, flags, buildRegex, bodyRef]);
 
   const navigate = (dir: 1 | -1) => {

@@ -1,22 +1,36 @@
+/**
+ * ------------------------------------------------------------------
+ * Delete Agent Renderer
+ * ------------------------------------------------------------------
+ * Render tool delete_agent: agent bị xóa và trạng thái.
+ *
+ * Main features:
+ * - DeleteAgentRenderer : Render tool delete_agent
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// STORES
+// ── Stores ──
 import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
-import { getNextUserMessage } from "@/features/chat/utils/renderer_utils.util";
+// ── Utils ──
+import { getNextUserMessage } from "@/features/chat/utils/renderer.util";
 
-// COMPONENTS
+// ── Components ──
 import ErrorBlock from "../error/ErrorBlock";
 import { humanizeAgentId } from "../shared/agent-card";
 import { ToolRow } from "../shared/tool-row";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer cho tool delete_agent.
@@ -38,7 +52,7 @@ export const DeleteAgentRenderer: React.FC<BaseRendererProps> = ({
   const outputEntry = toolOutputs?.[actionId];
   const output = outputEntry?.output || "";
   const isError =
-    !!outputEntry?.isError || !!validationError || output.includes("Error -");
+    !!outputEntry?.isError || !!validationError;
   const nextUserMessage = getNextUserMessage(allMessages || [], messageId);
   const isCompleted =
     !!outputEntry || isActionClicked || isError || !!nextUserMessage;
@@ -70,7 +84,7 @@ export const DeleteAgentRenderer: React.FC<BaseRendererProps> = ({
     >
       <ToolRow
         toolIcon="agent-delete"
-        name={getToolLabel(TOOL_REGISTRY.deleteAgent.id)}
+        name={getToolLabel(TOOL_IDS.DELETE_AGENT)}
         value={targetName}
         subText={[target?.type, status].filter(Boolean).join(" · ")}
         tone={tone}

@@ -1,8 +1,23 @@
-import { pickParam, readJsonParams } from "../shared/agent-tool-parser.util";
-import { TOOL_REGISTRY } from "../tool.registry";
+/**
+ * ------------------------------------------------------------------
+ * Send Message Parser
+ * ------------------------------------------------------------------
+ * Parse params của tool send_message, hỗ trợ cả JSON và XML, và kiểm
+ * tra agent_id, message bắt buộc.
+ *
+ * Main functions:
+ * - parseSendMessage() : Trả về { agent_id, message, delay_seconds } hoặc _validationError
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { pickParam, readJsonParams } from "../shared/agent-tool-parser.util";
+import { TOOL_IDS } from "../tool-ids";
+
+// ─── Functions ──────────────────────────────────────────────────────────
 export function parseSendMessage(raw: string): Record<string, any> {
-  const json = readJsonParams(raw, TOOL_REGISTRY.sendMessage.id);
+  const json = readJsonParams(raw, TOOL_IDS.SEND_MESSAGE);
   const agent_id = pickParam(raw, json, "agent_id");
   const message =
     pickParam(raw, json, "message") ??

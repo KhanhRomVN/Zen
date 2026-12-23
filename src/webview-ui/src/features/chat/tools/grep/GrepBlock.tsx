@@ -1,10 +1,24 @@
+/**
+ * ------------------------------------------------------------------
+ * Grep Block
+ * ------------------------------------------------------------------
+ * Khối hiển thị kết quả grep theo file và dòng khớp.
+ *
+ * Main features:
+ * - GrepBlock : Component hiển thị kết quả tìm kiếm
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import { decodeHtmlEntities } from "../../utils/html_entities_decoder.util";
 import React, { useState } from "react";
 import { extensionService } from "@/shared/platform/extension.service";
 import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 import ErrorBlock from "../error/ErrorBlock";
+import type { ToolAction } from "../../types/chat/response.types";
 
 interface GrepBlockProps {
-  action: any;
+  action: ToolAction;
   actionId: string;
   toolOutputs?: Record<string, { output: string; isError: boolean }>;
   isPartial: boolean;
@@ -24,7 +38,7 @@ interface MatchResult {
   lineContent: string;
 }
 
-interface GrepResultData {
+interface GrepViewData {
   searchTerm: string;
   pattern: string;
   results: Record<string, MatchResult[]>;
@@ -32,7 +46,7 @@ interface GrepResultData {
   totalMatches: number;
 }
 
-function parseCompactGrepOutput(output: string): GrepResultData | null {
+function parseCompactGrepOutput(output: string): GrepViewData | null {
   if (!output) return null;
   try {
     const headerMatch = output.match(
@@ -44,8 +58,8 @@ function parseCompactGrepOutput(output: string): GrepResultData | null {
       );
       if (emptyMatch) {
         return {
-          searchTerm: emptyMatch[1],
-          pattern: emptyMatch[1],
+          searchTerm: decodeHtmlEntities(emptyMatch[1]),
+          pattern: decodeHtmlEntities(emptyMatch[1]),
           results: {},
           totalFilesSearched: parseInt(emptyMatch[2], 10),
           totalMatches: 0,
@@ -53,15 +67,15 @@ function parseCompactGrepOutput(output: string): GrepResultData | null {
       }
       return null;
     }
-    const searchTerm = headerMatch[1];
+    const searchTerm = decodeHtmlEntities(headerMatch[1]);
     const totalMatches = parseInt(headerMatch[2], 10);
     const totalFilesSearched = parseInt(headerMatch[4], 10);
     const results: Record<string, MatchResult[]> = {};
     const fileRegex =
-      /<file\s+path="([^"]*)"\s+matches="\d+">([\s\S]*?)<\/file>/g;
+      /<file\s+path="([^"]*)"\s+matches="\d+"[^>]*>([\s\S]*?)<\/file>/g;
     let fileMatch: RegExpExecArray | null;
     while ((fileMatch = fileRegex.exec(output)) !== null) {
-      const filePath = fileMatch[1];
+      const filePath = decodeHtmlEntities(fileMatch[1]);
       const fileContent = fileMatch[2];
       const matches: MatchResult[] = [];
       const lineRegex = /^\s*(\d+):\s(.*)$/gm;
@@ -149,7 +163,7 @@ const GrepBlock: React.FC<GrepBlockProps> = ({
   // Check for validation error from parser
   const validationError = action.params._validationError;
 
-  const grepResult = React.useMemo((): GrepResultData | null => {
+  const grepResult = React.useMemo((): GrepViewData | null => {
     const output = toolOutputs?.[actionId]?.output;
     if (!output) {
       return null;
@@ -160,11 +174,7 @@ const GrepBlock: React.FC<GrepBlockProps> = ({
     }
 
     // Check for error messages first (before attempting JSON parse)
-    if (
-      output.startsWith("Error - ") ||
-      output.startsWith("Error:") ||
-      output.includes("not found")
-    ) {
+    if (output.startsWith("Error - ") || output.startsWith("Error:")) {
       // This is an error message, not grep results - will be handled by ErrorBlock
       return null;
     }
@@ -177,10 +187,10 @@ const GrepBlock: React.FC<GrepBlockProps> = ({
     try {
       const parsed = JSON.parse(output);
       if (parsed.searchTerm !== undefined) {
-        return parsed as GrepResultData;
+        return parsed as GrepViewData;
       }
       if (parsed.success && parsed.data) {
-        return parsed.data as GrepResultData;
+        return parsed.data as GrepViewData;
       }
       return null;
     } catch (e) {

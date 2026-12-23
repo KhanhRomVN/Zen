@@ -1,9 +1,25 @@
+/**
+ * ------------------------------------------------------------------
+ * List Files Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool list_files: gửi yêu cầu liệt kê thư mục tới extension,
+ * lưu cây JSON cho UI và định dạng cây dạng text cho agent.
+ *
+ * Main features:
+ * - execute() : Gửi listFiles, lưu toolOutputs và định dạng cây thư mục
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
+} from "../../types/tool/executor.types";
 
+// ─── Functions ──────────────────────────────────────────────────────────
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -28,9 +44,10 @@ function countFilesRecursive(nodes: any[]): number {
   return count;
 }
 
+// ─── Class ──────────────────────────────────────────────────────────────
 export class ListFilesExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     options: ExecutorOptions = {},
   ): Promise<string | null> {
@@ -85,7 +102,8 @@ export class ListFilesExecutor implements ToolExecutor {
             setToolOutputs((prev) => ({
               ...prev,
               [actionId]: {
-                output: listResults, // Store raw JSON array for UI
+                // ToolOutput.output is typed string but TreeBlock reads this raw array; widen ToolOutput.output to fix properly.
+                output: listResults as unknown as string,
                 isError: false,
               },
             }));

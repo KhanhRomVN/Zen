@@ -1,3 +1,16 @@
+/**
+ * ------------------------------------------------------------------
+ * Tool Row
+ * ------------------------------------------------------------------
+ * Dòng hiển thị chung của một tool trong chat gồm icon, nhãn, trạng thái và phần thân.
+ *
+ * Main features:
+ * - ToolRow : Component dòng tool dùng chung cho các renderer
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import "./tool-row.css";
 import React from "react";
 import {
   BookOpen,
@@ -18,35 +31,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { TOOL_REGISTRY } from "../tool.registry";
-
-const TOOL_ROW_CSS = `
-.tr-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 4px 8px; }
-.tr-wrap { border-left: 2px solid var(--tr-color); animation: tr-in .2s ease-out both; }
-@keyframes tr-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .tr-wrap, .tr-row.partial { animation: none; } }
-.tr-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 2px 36px; }
-.tr-wrap .tr-body > * { margin-top: 0 !important; border-radius: 6px; background-color: var(--vscode-editor-background, var(--vscode-textCodeBlock-background)); }
-.tr-wrap .tr-body > *, .tr-wrap .tr-body > * > * { border-color: transparent !important; outline: none !important; }
-.tr-wrap .tr-body > .tr-flat { background: transparent; }
-.tr-body:empty { display: none; }
-.tr-row.clickable { cursor: pointer; }
-.tr-row.partial { animation: tr-pulse 1.2s ease-in-out infinite; }
-.tr-badge { width: 20px; height: 20px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; }
-.tr-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.tr-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; min-height: 20px; }
-.tr-name { flex-shrink: 0; font-weight: 500; color: var(--secondary-text, var(--vscode-descriptionForeground)); }
-.tr-val { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
-.tr-val img { width: 14px; height: 14px; flex-shrink: 0; }
-.tr-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; opacity: .9; color: var(--vscode-editor-foreground); }
-.tr-value.link { cursor: pointer; }
-.tr-value.link:hover { text-decoration: underline; }
-.tr-trail { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; }
-.tr-path.link { cursor: pointer; }
-.tr-path.link:hover { text-decoration: underline; }
-.tr-l2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--vscode-descriptionForeground); }
-@keyframes tr-pulse { 50% { opacity: .55; } }
-`;
+import { TOOL_IDS } from "../tool-ids";
 
 export type ToolRowTone = "success" | "error" | "pending" | "danger";
 
@@ -86,20 +71,20 @@ const TOOL_ICONS = {
 export type ToolIconKey = keyof typeof TOOL_ICONS;
 
 export const TOOL_TYPE_ICON: Record<string, ToolIconKey> = {
-  [TOOL_REGISTRY.readFile.id]: "read",
-  [TOOL_REGISTRY.writeToFile.id]: "write",
-  [TOOL_REGISTRY.replaceInFile.id]: "edit",
-  [TOOL_REGISTRY.deleteFile.id]: "delete",
-  [TOOL_REGISTRY.listFiles.id]: "list",
-  [TOOL_REGISTRY.findFiles.id]: "find",
-  [TOOL_REGISTRY.grep.id]: "grep",
-  [TOOL_REGISTRY.runCommand.id]: "terminal",
-  [TOOL_REGISTRY.readSkill.id]: "skill",
-  [TOOL_REGISTRY.sendMessage.id]: "mail",
+  [TOOL_IDS.READ_FILE]: "read",
+  [TOOL_IDS.WRITE_TO_FILE]: "write",
+  [TOOL_IDS.REPLACE_IN_FILE]: "edit",
+  [TOOL_IDS.DELETE_FILE]: "delete",
+  [TOOL_IDS.LIST_FILES]: "list",
+  [TOOL_IDS.FIND_FILES]: "find",
+  [TOOL_IDS.GREP]: "grep",
+  [TOOL_IDS.RUN_COMMAND]: "terminal",
+  [TOOL_IDS.READ_SKILL]: "skill",
+  [TOOL_IDS.SEND_MESSAGE]: "mail",
   receive_message: "mail-receive",
-  [TOOL_REGISTRY.createAgent.id]: "agent-add",
-  [TOOL_REGISTRY.deleteAgent.id]: "agent-delete",
-  [TOOL_REGISTRY.listAgents.id]: "agents",
+  [TOOL_IDS.CREATE_AGENT]: "agent-add",
+  [TOOL_IDS.DELETE_AGENT]: "agent-delete",
+  [TOOL_IDS.LIST_AGENTS]: "agents",
   question: "question",
 };
 
@@ -204,7 +189,6 @@ export const ToolRow: React.FC<ToolRowProps> = ({
       title={tooltip}
       onClick={onClick}
     >
-      <style>{TOOL_ROW_CSS}</style>
       <span
         className="tr-badge"
         style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}

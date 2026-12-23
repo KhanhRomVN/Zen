@@ -1,6 +1,6 @@
 // src/webview-ui/src/features/chat/utils/grepFormatter.ts
 
-export interface GrepResultData {
+interface GrepResultData {
   searchTerm: string;
   results: Record<
     string,
@@ -15,30 +15,21 @@ export interface GrepResultData {
   totalMatches: number;
 }
 
-/**
- * Format grep result data as compact XML-like text to minimize LLM token usage.
- * Instead of JSON (with braces, quotes, commas), uses a structured tag format.
- *
- * Example output:
- * <grep_results search="foo" total_matches="12" files="3">
- * <file path="src/a.ts" matches="2" errors="1" warnings="2">
- *   3: const foo = 1
- *  17: foo.init()
- * </file>
- * </grep_results>
- */
+const escapeAttr = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
 export const formatGrepResultCompact = (data: GrepResultData): string => {
   const { searchTerm, results, totalFilesSearched, totalMatches } = data;
   const filePaths = Object.keys(results);
   const fileCount = filePaths.length;
 
   if (totalMatches === 0) {
-    return `<grep_results search="${searchTerm}" total_matches="0" files_searched="${totalFilesSearched}" />\n`;
+    return `<grep_results search="${escapeAttr(searchTerm)}" total_matches="0" files_searched="${totalFilesSearched}" />\n`;
   }
 
   const lines: string[] = [];
   lines.push(
-    `<grep_results search="${searchTerm}" total_matches="${totalMatches}" files="${fileCount}" files_searched="${totalFilesSearched}">`,
+    `<grep_results search="${escapeAttr(searchTerm)}" total_matches="${totalMatches}" files="${fileCount}" files_searched="${totalFilesSearched}">`,
   );
 
   for (const filePath of filePaths) {
@@ -60,7 +51,7 @@ export const formatGrepResultCompact = (data: GrepResultData): string => {
     }
 
     // Build file tag attributes
-    let fileTag = `<file path="${filePath}" matches="${matches.length}"`;
+    let fileTag = `<file path="${escapeAttr(filePath)}" matches="${matches.length}"`;
     if (errorCount > 0 || warningCount > 0) {
       if (errorCount > 0) {
         fileTag += ` errors="${errorCount}"`;
@@ -78,7 +69,7 @@ export const formatGrepResultCompact = (data: GrepResultData): string => {
       const lineNum = String(match.lineNumber).padStart(5);
       const content =
         match.lineContent.length > 120
-          ? match.lineContent.slice(0, 117) + "..."
+          ? match.lineContent.slice(0, 117) + '...'
           : match.lineContent;
       lines.push(`${lineNum}: ${content}`);
     }
@@ -86,5 +77,5 @@ export const formatGrepResultCompact = (data: GrepResultData): string => {
   }
 
   lines.push(`</grep_results>`);
-  return lines.join("\n");
+  return lines.join('\n');
 };

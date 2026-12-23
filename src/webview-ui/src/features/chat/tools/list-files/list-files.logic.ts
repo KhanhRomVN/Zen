@@ -1,16 +1,28 @@
-import type { ToolLogic } from "../tool-logic";
-import { TOOL_REGISTRY } from "../tool.registry";
+/**
+ * ------------------------------------------------------------------
+ * List Files Logic
+ * ------------------------------------------------------------------
+ * Logic dùng chung của tool list_files: mô tả action.
+ *
+ * Main features:
+ * - formatAction()        : Mô tả action kèm folder_path và type
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { TOOL_IDS } from "../tool-ids";
+
+// ── Types ──
+import type { ToolLogic } from "../tool-logic";
+
+// ─── Logic ──────────────────────────────────────────────────────────────
 const listFilesLogic: ToolLogic = {
   formatAction: ({ params }) => {
     const type = params.type ? ` [${params.type}]` : "";
-    return `${TOOL_REGISTRY.listFiles.id}: ${params.folder_path || "unknown"}${type}`;
+    return `${TOOL_IDS.LIST_FILES}: ${params.folder_path || "unknown"}${type}`;
   },
 
-  getCompletedTooltip: ({ fileCount }) =>
-    fileCount
-      ? `✓ Listed ${fileCount} ${fileCount === 1 ? "item" : "items"}`
-      : "✓ Directory listed successfully",
 };
 
 export default listFilesLogic;

@@ -1,22 +1,35 @@
+/**
+ * ------------------------------------------------------------------
+ * Error Renderer
+ * ------------------------------------------------------------------
+ * Render khối lỗi, dịch thông báo lỗi thô sang nội dung dễ đọc.
+ *
+ * Main features:
+ * - ErrorRenderer : Render khối lỗi, dịch thông báo lỗi thô sang nội dung dễ đọc
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import "../../tools/shared/shared-blocks.css";
 import React from 'react';
 
-// COMPONENTS
+// ── Components ──
 import ErrorBlock from './ErrorBlock';
 
 
+// ─── Interfaces ──────────────────────────────────────────────────────────────
+
 interface ErrorRendererProps {
   content: string;
-  errorCode?: string;
   toolName?: string;
-  isLast?: boolean;
-  isLastMessage?: boolean;
   maxHeight?: string;
   label?: string;
 }
 
+// ─── Component ───────────────────────────────────────────────────────────────
+
 export const ErrorRenderer: React.FC<ErrorRendererProps> = ({
   content,
-  errorCode,
   toolName,
   maxHeight = '300px',
   label,

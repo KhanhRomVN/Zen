@@ -1,9 +1,25 @@
+/**
+ * ------------------------------------------------------------------
+ * Run Command Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool run_command: gửi lệnh tới extension và chờ tiến trình
+ * kết thúc hoặc người dùng bấm kết thúc.
+ *
+ * Main features:
+ * - execute() : Gửi runCommand, xử lý kết quả đến sớm và đăng ký resolver
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
+} from "../../types/tool/executor.types";
 
+// ─── Class ──────────────────────────────────────────────────────────────
 export class RunCommandExecutor implements ToolExecutor {
   private pendingToolResolvers: Map<string, (result: string | null) => void>;
   private commandStartTimes: Map<string, number>;
@@ -20,7 +36,7 @@ export class RunCommandExecutor implements ToolExecutor {
   }
 
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     options: ExecutorOptions = {},
   ): Promise<string | null> {
@@ -51,8 +67,20 @@ export class RunCommandExecutor implements ToolExecutor {
         return;
       }
 
+      // ASSUMED: ngưỡng 15 phút; lệnh không bị kill, chỉ ngừng chờ để vòng agent không treo
+      const watchdog = setTimeout(() => {
+        this.pendingToolResolvers.delete(actionId);
+        console.warn("[RunCommand] watchdog expired", { actionId });
+        resolve(
+          `Output: [run_command for '${action.params.command}'] No completion signal after 15 minutes. Output is partial or unavailable; the command may still be running.`,
+        );
+      }, 15 * 60 * 1000);
+
       // Only resolve when process finishes naturally or user clicks "Kết thúc"
-      this.pendingToolResolvers.set(actionId, resolve);
+      this.pendingToolResolvers.set(actionId, (result) => {
+        clearTimeout(watchdog);
+        resolve(result);
+      });
     });
   }
 }

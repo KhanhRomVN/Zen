@@ -1,5 +1,20 @@
+/**
+ * ------------------------------------------------------------------
+ * Grep Parser
+ * ------------------------------------------------------------------
+ * Parse nội dung tag grep thành params của tool và kiểm tra tính hợp lệ
+ * của search_term (regex) cùng file_path / folder_path.
+ *
+ * Main functions:
+ * - parseGrep() : Trả về GrepParams, kèm _validationError nếu không hợp lệ
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
 import { extractParamValue } from "../../utils/tool_parser.util";
 
+// ─── Types ──────────────────────────────────────────────────────────────
 export interface GrepParams {
   search_term: string;
   file_path?: string;
@@ -8,6 +23,7 @@ export interface GrepParams {
   _validationError?: string; // Internal flag for invalid regex
 }
 
+// ─── Functions ──────────────────────────────────────────────────────────
 /**
  * Validate regex pattern using Rust regex syntax
  * Returns error message if invalid, null if valid

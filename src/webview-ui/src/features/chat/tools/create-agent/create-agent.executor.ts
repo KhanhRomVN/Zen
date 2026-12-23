@@ -1,11 +1,29 @@
-import type { ToolExecutor } from '../../types/executor.types';
-import { isAgentInCurrentWorkflow, useWorkflowStore } from '../../stores/workflow.store';
-import { AGENT_TYPE_COLORS, type AgentType } from '../../types/agents.types';
+/**
+ * ------------------------------------------------------------------
+ * Create Agent Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool create_agent: thêm agent vào workflow store, gán model
+ * và account nếu có, rồi mở tab Zen cho agent.
+ *
+ * Main features:
+ * - execute()            : Tạo agent và mở tab Zen
+ * - OPEN_AGENT_PANEL_EVENT / FOCUS_AGENT_PANEL_EVENT : Tên event điều khiển tab agent
+ * ------------------------------------------------------------------
+ */
 
-export const OPEN_AGENT_PANEL_EVENT = 'zen:open-agent-panel';
-export const FOCUS_AGENT_PANEL_EVENT = 'zen:focus-agent-panel';
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Stores ──
+import { useWorkflowStore } from '../../stores/workflow.store';
+
+// ── Types ──
+import type { ExecutableToolAction, ToolExecutor } from '../../types/tool/executor.types';
+import type { AgentType } from '../../types/agent/agents.types';
+import { AGENT_TYPE_COLORS, OPEN_AGENT_PANEL_EVENT } from '../../constants/agents.constants';
+
+// ─── Constants ──────────────────────────────────────────────────────────
 const OPEN_AGENT_PANEL_TIMEOUT_MS = 8000;
 
+// ─── Functions ──────────────────────────────────────────────────────────
 const openAgentPanel = (agentId: string, title: string) =>
   new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), OPEN_AGENT_PANEL_TIMEOUT_MS);
@@ -24,7 +42,7 @@ const openAgentPanel = (agentId: string, title: string) =>
   });
 
 export class CreateAgentExecutor implements ToolExecutor {
-  async execute(action: any): Promise<string | null> {
+  async execute(action: ExecutableToolAction): Promise<string | null> {
     const p = action.params || {};
     const fail = (msg: string) => `[create_agent] Result: Error - ${msg}`;
 
@@ -36,13 +54,16 @@ export class CreateAgentExecutor implements ToolExecutor {
       );
     }
 
+    if (!/^[a-z0-9]+(_[a-z0-9]+)*$/.test(String(agent_id))) {
+      return fail(`agent_id '${agent_id}' must be snake_case.`);
+    }
+    if (!['executor', 'planner', 'reviewer', 'runner'].includes(String(agent_type))) {
+      return fail(`agent_type '${agent_type}' must be one of executor, planner, reviewer, runner.`);
+    }
+
     const store = useWorkflowStore.getState();
-    const existing = store.getAgent(agent_id);
-    if (existing) {
-      if (isAgentInCurrentWorkflow(existing)) {
-        return fail(`Agent with id '${agent_id}' already exists`);
-      }
-      store.removeAgent(agent_id);
+    if (store.getAgent(agent_id)) {
+      return fail(`Agent id '${agent_id}' is already taken. Choose a different agent_id.`);
     }
 
     const typeLabel = `${agent_type.charAt(0).toUpperCase()}${agent_type.slice(1)}`;

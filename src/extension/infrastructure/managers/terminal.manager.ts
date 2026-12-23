@@ -98,11 +98,6 @@ export class TerminalManager {
   }>();
   public onDidWriteData = this.onDidWriteDataEmitter.event;
 
-  private onTerminalStatusChangedEmitter = new vscode.EventEmitter<{
-    terminalId: string;
-    status: "busy" | "free";
-  }>();
-  public onTerminalStatusChanged = this.onTerminalStatusChangedEmitter.event;
 
   // Throttle terminal data events to reduce IPC overhead
   private dataBuffers = new Map<
@@ -247,10 +242,6 @@ export class TerminalManager {
     entry.commandText = cleanCmd;
     entry.output = "";
 
-    this.onTerminalStatusChangedEmitter.fire({
-      terminalId: id,
-      status: "busy",
-    });
 
     entry.writeEmitter.fire(`$ ${cleanCmd}\r\n`);
 
@@ -303,11 +294,6 @@ export class TerminalManager {
         });
       }
 
-      this.onTerminalStatusChangedEmitter.fire({
-        terminalId: id,
-        status: "free",
-      });
-
       // Auto-cleanup after command finishes to free resources
       this._cleanup(id);
     };
@@ -346,10 +332,6 @@ export class TerminalManager {
           commandText: cleanCmd,
         });
       }
-      this.onTerminalStatusChangedEmitter.fire({
-        terminalId: id,
-        status: "free",
-      });
       this._cleanup(id);
     });
   }
@@ -377,10 +359,6 @@ export class TerminalManager {
 
     this.killProcessTree(entry);
     entry.isBusy = false;
-    this.onTerminalStatusChangedEmitter.fire({
-      terminalId: id,
-      status: "free",
-    });
 
     const activeActionId = entry.activeActionId;
     const output = entry.output;
@@ -434,6 +412,5 @@ export class TerminalManager {
     // Dispose all event emitters
     this.onCommandFinishedEmitter.dispose();
     this.onDidWriteDataEmitter.dispose();
-    this.onTerminalStatusChangedEmitter.dispose();
   }
 }

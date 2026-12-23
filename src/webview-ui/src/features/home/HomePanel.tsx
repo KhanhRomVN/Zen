@@ -15,6 +15,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
+import type { ToolFormat } from '@/shared/types/tool-format';
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { listItem, SPRING } from "@/shared/motion/motion.presets";
@@ -164,7 +165,7 @@ interface HomePanelProps {
     account: any,
     conversationOverrides?: {
       useSkillEnabled?: boolean;
-      toolFormat?: "xml" | "json";
+      toolFormat?: ToolFormat;
   workflowAgentId?: string | null;
     },
   ) => void;

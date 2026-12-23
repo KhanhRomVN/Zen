@@ -1,10 +1,30 @@
-import type { ToolExecutor } from "../../types/executor.types";
+/**
+ * ------------------------------------------------------------------
+ * Delete Agent Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool delete_agent: đóng tab Zen và xóa agent khỏi workflow
+ * store. Không cho xóa orchestrator.
+ *
+ * Main features:
+ * - execute()                : Kiểm tra agent_id, đóng tab và xóa agent
+ * - CLOSE_AGENT_PANEL_EVENT  : Tên event đóng tab agent
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Stores ──
+import { CLOSE_AGENT_PANEL_EVENT } from "../../constants/agents.constants";
 import { useWorkflowStore } from "../../stores/workflow.store";
+import { useDeleteAgentConfirmStore } from "../../stores/delete_agent_confirm.store";
 
-export const CLOSE_AGENT_PANEL_EVENT = "zen:close-agent-panel";
+// ── Types ──
+import type { ExecutableToolAction, ToolExecutor } from "../../types/tool/executor.types";
 
+// ─── Constants ──────────────────────────────────────────────────────────
+
+// ─── Class ──────────────────────────────────────────────────────────────
 export class DeleteAgentExecutor implements ToolExecutor {
-  async execute(action: any): Promise<string | null> {
+  async execute(action: ExecutableToolAction): Promise<string | null> {
     const { agent_id, _validationError } = action.params || {};
     const fail = (msg: string) => `[delete_agent] Result: Error - ${msg}`;
 
@@ -17,6 +37,9 @@ export class DeleteAgentExecutor implements ToolExecutor {
     if (!agent) {
       return fail(`Agent '${agent_id}' does not exist. Use list_agents to see existing agents.`);
     }
+
+    const allowed = await useDeleteAgentConfirmStore.getState().ask(agent_id, agent.name);
+    if (!allowed) return fail(`The user declined deleting agent '${agent_id}'`);
 
     window.dispatchEvent(
       new CustomEvent(CLOSE_AGENT_PANEL_EVENT, { detail: { agentId: agent_id } }),

@@ -1,13 +1,19 @@
+/**
+ * ------------------------------------------------------------------
+ * Reveal
+ * ------------------------------------------------------------------
+ * Component hiện/ẩn nội dung có animation, giữ children mounted trong lúc thu lại.
+ *
+ * Main features:
+ * - Reveal : Bọc children với animation mở/đóng
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import "./reveal.css";
 import React from "react";
 
 const REVEAL_DURATION_MS = 200;
-
-const REVEAL_CSS = `
-.rv-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows ${REVEAL_DURATION_MS}ms ease, opacity ${REVEAL_DURATION_MS}ms ease; }
-.rv-wrap.open { grid-template-rows: 1fr; opacity: 1; }
-.rv-inner { min-height: 0; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .rv-wrap { transition: none; } }
-`;
 
 interface RevealProps {
   open: boolean;
@@ -35,7 +41,6 @@ export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
   if (!mounted) return null;
   return (
     <div className={`rv-wrap${shown ? " open" : ""}`}>
-      <style>{REVEAL_CSS}</style>
       <div className="rv-inner">{children}</div>
     </div>
   );

@@ -3,12 +3,10 @@
  * Security Validator
  * ------------------------------------------------------------------
  * Kiểm tra bảo mật tĩnh: chặn truy cập file nhạy cảm (.env, .pem,
- * credentials...), thư mục hệ thống, và lệnh nguy hiểm (rm -rf,
- * sudo, curl | sh...).
+ * credentials...) và thư mục hệ thống.
  *
  * Main functions:
  * - validatePath()    : Kiểm tra đường dẫn file có an toàn không
- * - validateCommand() : Kiểm tra lệnh shell có chứa pattern nguy hiểm không
  * ------------------------------------------------------------------
  */
 
@@ -69,38 +67,6 @@ export class SecurityValidator {
     "C:\\Users\\All Users",
   ];
 
-  private static readonly DANGEROUS_COMMAND_PATTERNS = [
-    { pattern: /;\s*rm\s+-rf\s+\//, label: "rm -rf /" },
-    { pattern: /\|\s*sh\b/, label: "pipe to sh" },
-    { pattern: /\|\s*bash\b/, label: "pipe to bash" },
-    { pattern: /`[^`]+`/, label: "backtick execution" },
-    { pattern: />\s*\/etc\//, label: "write to /etc" },
-    { pattern: />\s*\/usr\//, label: "write to /usr" },
-    { pattern: /curl\s.*\|\s*(bash|sh)/, label: "curl pipe to shell" },
-    { pattern: /wget\s.*\|\s*(bash|sh)/, label: "wget pipe to shell" },
-    { pattern: /mkfs\./, label: "filesystem format" },
-    { pattern: /dd\s+if=.*of=\/dev\//, label: "dd to device" },
-    { pattern: /:\(\)\s*\{.*\|.*&\s*\}/, label: "fork bomb" },
-    { pattern: /chmod\s+777\s+\//, label: "chmod 777 root" },
-    { pattern: />\s*\/dev\/sda/, label: "write to disk device" },
-    { pattern: /eval\s+"?\$/, label: "eval variable" },
-    // FIX P1: Bổ sung dangerous patterns cho Windows
-    { pattern: /\bdel\s+\/[fFsS].*\\Windows/i, label: "del Windows files" },
-    { pattern: /\bformat\s+[cCdD]:/i, label: "format drive" },
-    { pattern: /\bdiskpart/i, label: "diskpart" },
-    { pattern: /\breg\s+delete.*/i, label: "registry delete" },
-    { pattern: /\bcmd\s+\/c.*\bdel\b/i, label: "cmd /c del" },
-    { pattern: /\bpowershell.*-Command.*Remove-Item/i, label: "powershell remove-item" },
-  ];
-
-  private static readonly ELEVATION_PATTERNS = [
-    /\bsudo\b/,
-    /\bsu\s+-?\s/,
-    /\bdoas\b/,
-    // FIX: Bổ sung elevation Windows
-    /\brunas\b/i,
-  ];
-
   /**
    * Validate a file path for safety.
    */
@@ -149,39 +115,6 @@ export class SecurityValidator {
             reason: `Writing to protected system directory is blocked: ${dir}`,
           };
         }
-      }
-    }
-
-    return { safe: true };
-  }
-
-  /**
-   * Validate a command for safety.
-   */
-  public static validateCommand(command: string): SecurityResult {
-    if (!command || typeof command !== "string") {
-      return { safe: false, reason: "Invalid or empty command" };
-    }
-
-    // Check dangerous patterns
-    for (const { pattern, label } of this.DANGEROUS_COMMAND_PATTERNS) {
-      if (pattern.test(command)) {
-        return {
-          safe: false,
-          reason: `Command rejected: dangerous pattern detected (${label})`,
-        };
-      }
-    }
-
-    // Check elevated privilege patterns — flagged as "dangerous" so the UI can
-    // show a warning + Cancel/Proceed dialog instead of silently blocking.
-    for (const pattern of this.ELEVATION_PATTERNS) {
-      if (pattern.test(command)) {
-        return {
-          safe: false,
-          reason:
-            "This command requires elevated privileges (sudo/su/doas). Confirm before continuing?",
-        };
       }
     }
 

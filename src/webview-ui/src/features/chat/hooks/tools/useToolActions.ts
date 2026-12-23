@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ToolAction } from "../../processing/parsers/response/response.parser";
-import { Message } from "../../types/message.types";
-import { getPermissionDecision } from "./useToolExecution";
-import { requiresManualApproval } from "../../utils/permission_utils.util";
-import { TOOL_ACTION_TYPES } from "../../constants/chat.constants";
+import { Message } from "../../types/chat/message.types";
+
+
 import { isToolClickable } from "../../tools/tool-tag.registry";
-import { isQuestionFullyAnswered } from "../../utils/question_utils.util";
+import { isQuestionFullyAnswered } from "../../tools/question/question-draft.util";
 import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseToolActionsProps {
@@ -13,12 +12,6 @@ interface UseToolActionsProps {
     action: ToolAction | ToolAction[],
     message: Message,
     isAutoTrigger?: boolean,
-    actionType?: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
-  ) => void;
-  onToolAction?: (
-    actionId: string,
-    actionType: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
-    toolName?: string,
   ) => void;
   parsedMessages: any[];
   isProcessing?: boolean; // Prevents auto-triggering mid-stream
@@ -28,36 +21,32 @@ interface UseToolActionsProps {
 
 export const useToolActions = ({
   onSendToolRequest,
-  onToolAction,
   parsedMessages,
   isProcessing = false,
   isRestored = false,
   conversationId, // P0-06: Add conversationId to track conversation changes
 }: UseToolActionsProps) => {
-  const [clickedActions, setClickedActions] = useState<Set<string>>(new Set());
+  const [dispatchedActionIds, setDispatchedActionIds] = useState<Set<string>>(new Set());
   const [failedActions, setFailedActions] = useState<Set<string>>(new Set());
   const [rejectedActions, setRejectedActions] = useState<Set<string>>(
     new Set(),
   );
-  const triggeredIdsRef = useRef<Set<string>>(new Set());
+  const scheduledActionIdsRef = useRef<Set<string>>(new Set());
   const prevConversationIdRef = useRef<string | null>(null);
 
   // P0-06 FIX: Reset state when conversationId changes
   useEffect(() => {
     if (prevConversationIdRef.current !== null && prevConversationIdRef.current !== conversationId) {
-      setClickedActions(new Set());
+      setDispatchedActionIds(new Set());
       setFailedActions(new Set());
       setRejectedActions(new Set());
-      triggeredIdsRef.current = new Set();
+      scheduledActionIdsRef.current = new Set();
       loadHistoryPrevLengthRef.current = 0;
     }
     prevConversationIdRef.current = conversationId;
   }, [conversationId]);
 
-  // Sync ref with state to catch updates from anywhere
-  useEffect(() => {
-    triggeredIdsRef.current = new Set([...clickedActions, ...failedActions]);
-  }, [clickedActions, failedActions]);
+
 
   // Load initially clicked actions from message history
   const loadHistoryPrevLengthRef = useRef(0);
@@ -85,7 +74,7 @@ export const useToolActions = ({
     });
 
     if (historicalClicked.size > 0) {
-      setClickedActions((prev) => {
+      setDispatchedActionIds((prev) => {
         const hasNew = Array.from(historicalClicked).some(
           (id) => !prev.has(id),
         );
@@ -116,30 +105,21 @@ export const useToolActions = ({
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const { command, actionId } = event.data;
-      if (command === "removeClickedAction" && actionId) {
-        setClickedActions((prev: Set<string>) => {
-          const newSet = new Set(prev);
-          newSet.delete(actionId);
-          triggeredIdsRef.current.delete(actionId);
-          return newSet;
-        });
-      }
-
       if (command === "markActionClicked" && actionId) {
-        setClickedActions((prev: Set<string>) => {
+        setDispatchedActionIds((prev: Set<string>) => {
           const newSet = new Set(prev);
           newSet.add(actionId);
-          triggeredIdsRef.current.add(actionId);
+          scheduledActionIdsRef.current.add(actionId);
           return newSet;
         });
       }
 
       if (command === "markActionFailed" && actionId) {
         // Mark as clicked AND failed
-        setClickedActions((prev: Set<string>) => {
+        setDispatchedActionIds((prev: Set<string>) => {
           const newSet = new Set(prev);
           newSet.add(actionId);
-          triggeredIdsRef.current.add(actionId);
+          scheduledActionIdsRef.current.add(actionId);
           return newSet;
         });
         setFailedActions((prev: Set<string>) => new Set(prev).add(actionId));
@@ -151,7 +131,6 @@ export const useToolActions = ({
     };
 
     const disposers = [
-      "removeClickedAction",
       "markActionClicked",
       "markActionFailed",
       "markActionRejected",
@@ -163,12 +142,13 @@ export const useToolActions = ({
     return () => disposers.forEach((dispose) => dispose());
   }, []);
 
+  const lastSingleClickRef = useRef(new Map<string, number>());
+
   const handleToolClick = useCallback(
     (
       actionOrActions: ToolAction | ToolAction[],
       message: Message,
       actionIndex: number,
-      type: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES] = TOOL_ACTION_TYPES.ACCEPT,
     ) => {
       if (!onSendToolRequest) {
         return;
@@ -177,20 +157,6 @@ export const useToolActions = ({
       const actionIdBase = `${message.id}-action-`;
       const actionId = `${actionIdBase}${actionIndex}`;
 
-      if (type === TOOL_ACTION_TYPES.REJECT) {
-        const actions = Array.isArray(actionOrActions)
-          ? actionOrActions.map((a) => ({ ...a, _index: actionIndex }))
-          : [{ ...actionOrActions, _index: actionIndex }];
-        onSendToolRequest(
-          actions as any,
-          message,
-          false,
-          TOOL_ACTION_TYPES.REJECT,
-        );
-        return;
-      }
-
-      // accept_all logic removed — only accept (formerly accept_once) is kept
 
       if (Array.isArray(actionOrActions)) {
         // 🔧 FIX: When user clicks on a merged action group, only send the SINGLE action at actionIndex
@@ -214,7 +180,7 @@ export const useToolActions = ({
         const actionId = `${actionIdBase}${actionIndex}`;
 
         // Skip if already clicked
-        if (clickedActions.has(actionId)) {
+        if (dispatchedActionIds.has(actionId)) {
           return;
         }
 
@@ -226,23 +192,30 @@ export const useToolActions = ({
             _index: actionIndex,
           };
 
-          onSendToolRequest(actionToProcess, message, false, type);
+          onSendToolRequest(actionToProcess, message, false);
         }
       } else {
         // Handle Single
         const action = actionOrActions;
         const actionId = `${actionIdBase}${actionIndex}`;
 
+        const lastClick = lastSingleClickRef.current.get(actionId) ?? 0;
+        if (dispatchedActionIds.has(actionId) || Date.now() - lastClick < 1000) {
+          return;
+        }
+
         if (isToolClickable(action.type)) {
+          // ASSUMED: chặn double-click trong 1 giây, vẫn cho bấm lại sau đó nếu lần trước thất bại
+          lastSingleClickRef.current.set(actionId, Date.now());
           // DON'T mark as clicked here - let handleToolRequest do it
           // This prevents the "already clicked" skip logic from triggering
           // Also attach _index for ChatPanel logic to track completion
           const actionWithId = { ...action, actionId, _index: actionIndex };
-          onSendToolRequest(actionWithId, message, false, type);
+          onSendToolRequest(actionWithId, message, false);
         }
       }
     },
-    [onSendToolRequest, onToolAction, clickedActions],
+    [onSendToolRequest, dispatchedActionIds],
   );
 
   // Auto-execute tools logic
@@ -294,16 +267,12 @@ export const useToolActions = ({
       const actionId = `${lastMessage.id}-action-${idx}`;
 
 
-      // Tools that must wait for the user to click Accept/Reject
-      if (requiresManualApproval(action.type)) {
-        return;
-      }
 
       // Has it completed running/cancelled?
       if (
-        clickedActions.has(actionId) ||
+        dispatchedActionIds.has(actionId) ||
         failedActions.has(actionId) ||
-        triggeredIdsRef.current.has(actionId)
+        scheduledActionIdsRef.current.has(actionId)
       ) {
         return;
       }
@@ -323,8 +292,8 @@ export const useToolActions = ({
           if (prevBlock.type === "tool") {
             const prevActionId = `${lastMessage.id}-action-${prevBlock.actionIndex}`;
             return (
-              !clickedActions.has(prevActionId) &&
-              !triggeredIdsRef.current.has(prevActionId)
+              !dispatchedActionIds.has(prevActionId) &&
+              !scheduledActionIdsRef.current.has(prevActionId)
             );
           }
           return false;
@@ -334,19 +303,15 @@ export const useToolActions = ({
         return;
       }
 
-      // Check if settings specify this tool runs auto or deny
-      const decision = getPermissionDecision(action.type);
-      if (decision === "allow" || decision === TOOL_ACTION_TYPES.REJECT) {
-        // Collect for batch update
-        actionsToMarkTriggered.push(actionId);
-        actionsToRun.push({ ...action, actionId, _index: idx } as any);
-      }
+      // Collect for batch update
+      actionsToMarkTriggered.push(actionId);
+      actionsToRun.push({ ...action, actionId, _index: idx } as any);
     });
 
     // 🔧 BATCH STATE UPDATE: Update all triggered actions at once (after loop)
     if (actionsToMarkTriggered.length > 0) {
-      actionsToMarkTriggered.forEach((id) => triggeredIdsRef.current.add(id));
-      setClickedActions((prev: Set<string>) => {
+      actionsToMarkTriggered.forEach((id) => scheduledActionIdsRef.current.add(id));
+      setDispatchedActionIds((prev: Set<string>) => {
         const newSet = new Set(prev);
         actionsToMarkTriggered.forEach((id) => newSet.add(id));
         return newSet;
@@ -354,45 +319,19 @@ export const useToolActions = ({
     }
 
     if (actionsToRun.length > 0 && onSendToolRequest) {
-      // Check if there are REJECT actions (malformed tools)
-      const rejectActions = actionsToRun.filter(
-        (a: any) => a._actionType === TOOL_ACTION_TYPES.REJECT,
-      );
-      const acceptActions = actionsToRun.filter(
-        (a: any) => a._actionType !== TOOL_ACTION_TYPES.REJECT,
-      );
-
-      // Send REJECT actions first (to generate error feedback)
-      if (rejectActions.length > 0) {
-        onSendToolRequest(
-          rejectActions as any,
-          lastMessage,
-          true,
-          TOOL_ACTION_TYPES.REJECT,
-        );
-      }
-
-      // Then send ACCEPT actions
-      if (acceptActions.length > 0) {
-        onSendToolRequest(
-          acceptActions as any,
-          lastMessage,
-          true,
-          TOOL_ACTION_TYPES.ACCEPT,
-        );
-      }
+      onSendToolRequest(actionsToRun as any, lastMessage, true);
     }
   }, [
     parsedMessages,
     onSendToolRequest,
-    clickedActions,
+    dispatchedActionIds,
     failedActions,
     isProcessing,
     isRestored,
   ]);
 
   return {
-    clickedActions,
+    dispatchedActionIds,
     handleToolClick,
     failedActions,
     rejectedActions,

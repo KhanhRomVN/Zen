@@ -1,10 +1,26 @@
+/**
+ * ------------------------------------------------------------------
+ * Read Skill Parser
+ * ------------------------------------------------------------------
+ * Parse nội dung tag read_skill thành params của tool và kiểm tra
+ * skill_id bắt buộc.
+ *
+ * Main functions:
+ * - parseReadSkill() : Trả về ReadSkillParams, kèm _validationError nếu thiếu skill_id
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
 import { extractParamValue } from "../../utils/tool_parser.util";
 
+// ─── Types ──────────────────────────────────────────────────────────────
 export interface ReadSkillParams {
   skill_id: string;
   _validationError?: string;
 }
 
+// ─── Functions ──────────────────────────────────────────────────────────
 /**
  * Parse read_skill tool: đọc chi tiết + nội dung markdown đầy đủ của 1 skill
  * theo skill_id (fetch từ mcp.directory, không phụ thuộc skill đã cài local).

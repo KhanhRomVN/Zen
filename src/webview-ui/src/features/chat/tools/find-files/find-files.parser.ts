@@ -1,8 +1,21 @@
+/**
+ * ------------------------------------------------------------------
+ * Find Files Parser
+ * ------------------------------------------------------------------
+ * Parse nội dung tag find_files thành params của tool.
+ *
+ * Main functions:
+ * - parseFindFiles() : Trả về FindFilesParams chứa file_name và folder_path
+ * ------------------------------------------------------------------
+ */
+
+// ─── Types ──────────────────────────────────────────────────────────────
 export interface FindFilesParams {
   file_name: string;
   folder_path?: string;
 }
 
+// ─── Functions ──────────────────────────────────────────────────────────
 export function parseFindFiles(content: string): FindFilesParams {
   // Match <file_name>...</file_name> tag (single file name only)
   const fileNameMatch = /<file_name>(.*?)<\/file_name>/s.exec(content);

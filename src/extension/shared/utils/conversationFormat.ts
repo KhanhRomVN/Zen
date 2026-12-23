@@ -39,7 +39,7 @@ export function toDiskConversation(conversationId: string, pending: any, existin
     metadata,
     toolOutputs: nonEmpty({ ...old.toolOutputs, ...pending.toolOutputs }),
     questionAnswers: old.questionAnswers,
-    singleLineReviewActions: nonEmpty({ ...old.singleLineReviewActions, ...pending.singleLineReviewActions }),
+
     conversationFileStats: pending.conversationFileStats ?? old.conversationFileStats,
   });
 }
@@ -66,7 +66,7 @@ export function fromDiskConversation(raw: any): any {
     backendConversationId,
     toolOutputs: raw.toolOutputs,
     questionAnswers: raw.questionAnswers,
-    singleLineReviewActions: raw.singleLineReviewActions,
+
     conversationFileStats: raw.conversationFileStats,
   };
 }

@@ -1,0 +1,25 @@
+.tr-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 4px 8px; }
+.tr-wrap { border-left: 2px solid var(--tr-color); animation: tr-in .2s ease-out both; }
+@keyframes tr-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tr-wrap, .tr-row.partial { animation: none; } }
+.tr-body { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 2px 36px; }
+.tr-wrap .tr-body > * { margin-top: 0 !important; border-radius: 6px; background-color: var(--vscode-editor-background, var(--vscode-textCodeBlock-background)); }
+.tr-wrap .tr-body > *, .tr-wrap .tr-body > * > * { border-color: transparent !important; outline: none !important; }
+.tr-wrap .tr-body > .tr-flat { background: transparent; }
+.tr-body:empty { display: none; }
+.tr-row.clickable { cursor: pointer; }
+.tr-row.partial { animation: tr-pulse 1.2s ease-in-out infinite; }
+.tr-badge { width: 20px; height: 20px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; }
+.tr-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.tr-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; min-height: 20px; }
+.tr-name { flex-shrink: 0; font-weight: 500; color: var(--secondary-text, var(--vscode-descriptionForeground)); }
+.tr-val { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.tr-val img { width: 14px; height: 14px; flex-shrink: 0; }
+.tr-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; opacity: .9; color: var(--vscode-editor-foreground); }
+.tr-value.link { cursor: pointer; }
+.tr-value.link:hover { text-decoration: underline; }
+.tr-trail { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; }
+.tr-path.link { cursor: pointer; }
+.tr-path.link:hover { text-decoration: underline; }
+.tr-l2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--vscode-descriptionForeground); }
+@keyframes tr-pulse { 50% { opacity: .55; } }

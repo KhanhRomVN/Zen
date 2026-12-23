@@ -1,15 +1,29 @@
+/**
+ * ------------------------------------------------------------------
+ * Read Skill Renderer
+ * ------------------------------------------------------------------
+ * Render tool read_skill: skill_id, trạng thái và output có thể thu gọn.
+ *
+ * Main features:
+ * - ReadSkillRenderer : Render tool read_skill
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// COMPONENTS
+// ── Components ──
 import { ToolRow } from "../shared/tool-row";
 import { Reveal } from "../shared/reveal";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer cho tool read_skill (SKILL marketplace).
@@ -51,7 +65,7 @@ export const ReadSkillRenderer: React.FC<BaseRendererProps> = ({
     >
       <ToolRow
         toolIcon="skill"
-        name={getToolLabel(TOOL_REGISTRY.readSkill.id)}
+        name={getToolLabel(TOOL_IDS.READ_SKILL)}
         value={mainParam}
         subText={subText}
         tone={tone}

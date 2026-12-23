@@ -1,5 +1,22 @@
+/**
+ * ------------------------------------------------------------------
+ * Queued Message Store
+ * ------------------------------------------------------------------
+ * Zustand store giữ hàng đợi tin nhắn người dùng gửi khi agent đang
+ * xử lý, theo từng conversation. Tin nhắn mới được nối vào tin đã xếp.
+ *
+ * Main actions:
+ * - enqueue() : Thêm text và file vào hàng đợi của conversation
+ * - take()    : Lấy và xoá tin nhắn đã xếp của conversation
+ * - clear()   : Xoá tin nhắn đã xếp của conversation
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Store ──
 import { create } from "zustand";
 
+// ─── Interfaces ─────────────────────────────────────────────────────────
 export interface QueuedMessage {
   text: string;
   files: any[];
@@ -12,6 +29,7 @@ interface QueuedMessageStore {
   clear: (conversationId: string) => void;
 }
 
+// ─── Store ──────────────────────────────────────────────────────────────
 export const useQueuedMessageStore = create<QueuedMessageStore>((set, get) => ({
   queued: {},
   enqueue: (conversationId, text, files) =>

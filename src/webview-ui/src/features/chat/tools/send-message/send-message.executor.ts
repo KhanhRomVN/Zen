@@ -1,16 +1,34 @@
-import type {
-  ExecutorContext,
-  ExecutorOptions,
-  ToolExecutor,
-} from "../../types/executor.types";
+/**
+ * ------------------------------------------------------------------
+ * Send Message Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool send_message: chuyển tin nhắn từ agent hiện tại tới
+ * agent đích qua workflow store, hỗ trợ gửi trễ.
+ *
+ * Main features:
+ * - execute() : Kiểm tra agent đích, tab đang mở và gửi hoặc hẹn giờ gửi
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Stores ──
 import {
   isAgentInCurrentWorkflow,
   useWorkflowStore,
 } from "../../stores/workflow.store";
 
+// ── Types ──
+import type {
+  ExecutableToolAction,
+  ExecutorContext,
+  ExecutorOptions,
+  ToolExecutor,
+} from "../../types/tool/executor.types";
+
+// ─── Class ──────────────────────────────────────────────────────────────
 export class SendMessageExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     _options: ExecutorOptions = {},
   ): Promise<string | null> {

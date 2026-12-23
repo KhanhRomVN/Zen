@@ -1,4 +1,4 @@
-import type { ToolFormat } from "../code/tool-format";
+import type { ToolFormat } from "./tool-format";
 import {
   FILE_TOOLS,
   TOOL_REGISTRY,
@@ -55,3 +55,34 @@ export const HONESTY_RULES = `# STRICT HONESTY RULES
 - Do NOT pretend the tool succeeded.
 **Never hallucinate.** Only report what is explicitly present in the tool output. If the result is empty or absent, say so directly.
 **Be direct, not pleasing.** Do not frame failures as successes. Do not add "✅" or "completed successfully" when you have no evidence the operation worked.`;
+
+export interface QuestionItem {
+  id: string;
+  type: "single" | "multi" | "text" | "confirm";
+  label: string;
+  options?: string[];
+}
+
+export const fenceQuestion = (
+  questions: QuestionItem[],
+  format: ToolFormat,
+): string => {
+  if (format === "json") {
+    return (
+      "```json\n" + JSON.stringify({ type: "question", questions }) + "\n```"
+    );
+  }
+  const body = questions
+    .map((q) => {
+      const head = `<q id="${q.id}" type="${q.type}" label="${q.label.replace(/"/g, "&" + "quot;")}"`;
+      if (!q.options || q.options.length === 0) {
+        return `  ${head} />`;
+      }
+      const options = q.options
+        .map((option) => `    <option>${option}</option>`)
+        .join("\n");
+      return `  ${head}>\n${options}\n  </q>`;
+    })
+    .join("\n");
+  return "```xml\n<question>\n" + body + "\n</question>\n```";
+};

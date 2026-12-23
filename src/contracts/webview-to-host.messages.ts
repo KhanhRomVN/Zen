@@ -64,12 +64,14 @@ export interface ReadFilePayload
 export interface WriteFilePayload
   extends PathAliasFields, IgnoreBypassFields, ConversationScopeFields {
   content: string;
+  allowSensitive?: boolean;
 }
 
 export interface ReplaceInFilePayload
   extends PathAliasFields, IgnoreBypassFields, ConversationScopeFields {
   old_str?: string;
   new_str?: string;
+  allowSensitive?: boolean;
   diff?: string;
   messageId?: string;
   messageTimestamp?: number;
@@ -104,13 +106,14 @@ export interface ValidateFuzzyMatchPayload {
 
 export interface DeleteFilePayload {
   file_path: string;
+  allowSensitive?: boolean;
 }
 
 export interface RunCommandPayload {
   commandText: string;
   actionId?: string;
   folderPath?: string;
-  _bypassDangerCheck?: boolean;
+
 }
 
 export interface CloseTerminalPayload {
@@ -191,7 +194,6 @@ export interface SaveConversationStatePayload {
   messages?: unknown[];
   backendConversationId?: string;
   toolOutputs?: Record<string, unknown>;
-  singleLineReviewActions?: Record<string, unknown>;
   conversationFileStats?: unknown;
   metadata?: object;
 }

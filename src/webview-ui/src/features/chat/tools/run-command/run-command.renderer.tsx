@@ -1,33 +1,43 @@
-import { TOOL_REGISTRY } from "../tool.registry";
+/**
+ * ------------------------------------------------------------------
+ * Run Command Renderer
+ * ------------------------------------------------------------------
+ * Render tool run_command: terminal, trạng thái chạy và kết quả.
+ *
+ * Main features:
+ * - RunCommandRenderer : Render tool run_command
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import { TOOL_IDS } from "../tool-ids";
 import React from "react";
 
-// HOOKS
+// ── Hooks ──
 
-// SERVICES
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
-// CONSTANTS
-import {
-  TOOL_ACTION_TYPES,
-  TERMINAL_STATUS,
-  type TerminalStatus,
-} from "../../constants/chat.constants";
+// ── Constants ──
+
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 
-// TYPES
+// ── Types ──
 import { ToolAction } from "../../processing/parsers/response/response.parser";
-import { Message } from "../../types/message.types";
+import { Message } from "../../types/chat/message.types";
 
-// UTILS
+// ── Utils ──
 
-// ICONS
-import { ShieldAlert } from "lucide-react";
-import { getFolderIconPath } from "@/shared/files/file_icon_mapper.util";
+// ── UI ──
 
-// COMPONENTS
+
+// ── Components ──
 import { ToolRow } from "../shared/tool-row";
 import { TerminalBlock } from "./TerminalBlock";
+import { userFinishedActions } from "./user-finished";
 import ErrorBlock from "../error/ErrorBlock";
+
+// ─── Interfaces ──────────────────────────────────────────────────────────────
 
 interface RunCommandRendererProps {
   action: ToolAction;
@@ -41,27 +51,19 @@ interface RunCommandRendererProps {
     string,
     { output: string; isError: boolean; terminalId?: string }
   >;
-  terminalStatus?: Record<string, TerminalStatus>;
+
   nextUserMessage?: Message;
   rootPath?: string;
   onToolClick: (
     action: ToolAction,
     messageId: string,
     index: number,
-    type: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
   ) => void;
   storedOutput?: string | null;
   isDisplayOnly?: boolean;
-  /** Dangerous command warning info (if detected) */
-  dangerousCommand?: {
-    actionId: string;
-    commandText: string;
-    folderPath?: string;
-    reason: string;
-  };
-  onProceedDangerousCommand?: (actionId: string) => void;
-  onCancelDangerousCommand?: (actionId: string) => void;
 }
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
   action,
@@ -70,17 +72,12 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
   isActionClicked,
   isRejected: isRejectedProp,
   isActiveGroup,
-  isLastMessage,
   toolOutputs,
-  terminalStatus,
   nextUserMessage,
   rootPath,
   onToolClick,
   storedOutput,
   isDisplayOnly = false,
-  dangerousCommand,
-  onProceedDangerousCommand,
-  onCancelDangerousCommand,
 }) => {
   const [isCollapsed, setIsCollapsed] = React.useState(true);
   const [isRejectedLocal, setIsRejectedLocal] = React.useState(false);
@@ -110,8 +107,6 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
 
   const commandText = action.params.command || "";
 
-  const folderPath =
-    action.params.folder_path || action.params.cwd || rootPath || "";
 
   let extractedOutput: string | undefined;
   if (!outputData?.output && nextUserMessage?.content) {
@@ -125,18 +120,16 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
   }
 
   const terminalId =
-    (outputData as any)?.terminalId || action.params.terminal_id;
+    (outputData as any)?.terminalId;
   const hasOutput = !!outputData || !!extractedOutput || !!storedOutput;
 
-  const isTerminalBusy = isDisplayOnly
-    ? false // display-only: không có terminal thật, không busy
-    : !isRejected &&
-      (hasOutput
-        ? terminalStatus?.[terminalId] === TERMINAL_STATUS.BUSY
-        : terminalId
-          ? terminalStatus?.[terminalId] === TERMINAL_STATUS.BUSY ||
-            (isActionClicked && terminalStatus?.[terminalId] === undefined)
-          : isActionClicked);
+  const isCommandDone = !!(outputData as any)?.done;
+  const isTerminalBusy =
+    !isDisplayOnly &&
+    !isRejected &&
+    isActionClicked &&
+    !isCommandDone &&
+    (terminalId ? !outputData?.isError : !hasOutput);
 
   const isLoading = isActionClicked && (!hasOutput || isTerminalBusy);
   const isCompleted = isDisplayOnly ? true : hasOutput && !isTerminalBusy;
@@ -172,7 +165,7 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
 
   // Lệnh đang chạy hoặc chờ duyệt rủi ro phải mở để còn nhập input / bấm duyệt
   const showDetail =
-    !isCollapsed || isTerminalBusy || (!!dangerousCommand && !isCompleted);
+    !isCollapsed || isTerminalBusy;
 
   return (
     <div
@@ -186,7 +179,7 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
     >
       <ToolRow
         toolIcon="terminal"
-        name={getToolLabel(TOOL_REGISTRY.runCommand.id)}
+        name={getToolLabel(TOOL_IDS.RUN_COMMAND)}
         value={commandText.split("\n")[0]}
         branch
         subText={isWorkspaceFolder ? undefined : rawFolder}
@@ -225,6 +218,49 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
             cwd={action.params.cwd || rootPath}
             status={statusText}
             duration={duration}
+            footer={
+              isTerminalBusy ? (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    userFinishedActions.add(actionId);
+                    extensionService.postMessage({
+                      command: "closeTerminal",
+                      actionId,
+                      terminalId,
+                    });
+                  }}
+                  title="Finish output, end the process and remove the terminal"
+                  style={{
+                    background:
+                      "color-mix(in srgb, var(--vscode-errorForeground, #f44336) 10%, transparent)",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "var(--vscode-errorForeground, #f44336)",
+                    padding: "4px 8px",
+                    borderRadius: "6px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    gap: "6px",
+                    height: "24px",
+                  }}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <rect x="6" y="6" width="12" height="12" />
+                  </svg>
+                  Finish
+                </button>
+              ) : undefined
+            }
             onInput={
               isTerminalBusy
                 ? (data: any) => {
@@ -238,174 +274,6 @@ export const RunCommandRenderer: React.FC<RunCommandRendererProps> = ({
                 : undefined
             }
           />
-
-          {/* 2. Dangerous Command Warning & Actions (Inserted below Terminal) */}
-          {dangerousCommand && !isCompleted && (
-            <div
-              style={{
-                marginTop: "8px",
-                padding: "8px 10px",
-                backgroundColor:
-                  "color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 5%, transparent)",
-                border:
-                  "1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 22%, transparent)",
-                borderRadius: "8px",
-                display: "flex",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "8px 12px",
-              }}
-            >
-              {/* Icon + message */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "8px",
-                  flex: "1 1 200px",
-                  minWidth: 0,
-                }}
-              >
-                <ShieldAlert
-                  size={14}
-                  strokeWidth={2}
-                  style={{
-                    color: "var(--vscode-editorWarning-foreground, #e3b341)",
-                    flexShrink: 0,
-                    marginTop: "1px",
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: "11px",
-                    lineHeight: 1.5,
-                    color: "var(--vscode-foreground)",
-                    opacity: 0.85,
-                  }}
-                >
-                  Review this command carefully before running it.
-                </span>
-              </div>
-
-              {/* Actions */}
-              <div style={{ display: "flex", gap: "6px", marginLeft: "auto" }}>
-                {/* Cancel: ghost button */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCancelDangerousCommand?.(dangerousCommand.actionId);
-                  }}
-                  style={{
-                    background: "transparent",
-                    color: "var(--vscode-descriptionForeground, #8b8b8b)",
-                    border:
-                      "1px solid var(--vscode-widget-border, rgba(128,128,128,0.25))",
-                    cursor: "pointer",
-                    padding: "0 10px",
-                    borderRadius: "6px",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    height: "24px",
-                    transition: "all 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(128,128,128,0.12)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "transparent";
-                  }}
-                >
-                  Cancel
-                </button>
-
-                {/* Accept risk: soft warning-tinted button */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onProceedDangerousCommand?.(dangerousCommand.actionId);
-                  }}
-                  style={{
-                    background:
-                      "color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 14%, transparent)",
-                    color: "var(--vscode-editorWarning-foreground, #e3b341)",
-                    border:
-                      "1px solid color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 30%, transparent)",
-                    cursor: "pointer",
-                    padding: "0 10px",
-                    borderRadius: "6px",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    height: "24px",
-                    transition: "all 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background =
-                      "color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 24%, transparent)";
-                    e.currentTarget.style.borderColor =
-                      "color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 45%, transparent)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background =
-                      "color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 14%, transparent)";
-                    e.currentTarget.style.borderColor =
-                      "color-mix(in srgb, var(--vscode-editorWarning-foreground, #e3b341) 30%, transparent)";
-                  }}
-                >
-                  Accept risk
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 3. Standard Busy State Controls */}
-          {isTerminalBusy && (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                marginTop: "4px",
-              }}
-            >
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  extensionService.postMessage({
-                    command: "closeTerminal",
-                    actionId,
-                    terminalId,
-                  });
-                }}
-                title="Finish output, end the process and remove the terminal"
-                style={{
-                  background:
-                    "color-mix(in srgb, var(--vscode-errorForeground, #f44336) 10%, transparent)",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "var(--vscode-errorForeground, #f44336)",
-                  padding: "4px 8px",
-                  borderRadius: "6px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  gap: "6px",
-                  height: "24px",
-                }}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <rect x="6" y="6" width="12" height="12" />
-                </svg>
-                Finish
-              </button>
-            </div>
-          )}
 
         </>
       )}

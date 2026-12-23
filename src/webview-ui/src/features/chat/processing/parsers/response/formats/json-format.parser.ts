@@ -1,14 +1,33 @@
-import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
-import { parseThinking } from "../../content/thinking.parser";
-import { createToolAction } from "../../tool-calls/tool-action.factory";
-import type { ContentBlock } from "../../../../types/renderer.types";
-import type { ParsedResponse, ToolAction } from '../../../../types/response.types';
+/**
+ * ------------------------------------------------------------------
+ * JSON Format Parser
+ * ------------------------------------------------------------------
+ * Parser cho response ở định dạng JSON: quét các khối ```json hợp lệ
+ * (tool call hoặc UI object markdown/code/question), phần text còn lại
+ * được coi là markdown.
+ *
+ * Main functions:
+ * - parseAIResponseJson() : Parse response JSON thành ParsedResponse
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
+import { parseThinking } from "../../../../tools/thinking/thinking.parser";
+import { createToolAction } from "../../tool-calls/tool-action.factory";
+
+// ── Types ──
+import type { ContentBlock } from "../../../../types/tool/renderer.types";
+import type { ParsedResponse, ToolAction } from '../../../../types/chat/response.types';
+
+// ─── Functions ──────────────────────────────────────────────────────────
 const paramsToXmlInner = (params: Record<string, any>): string => {
   return Object.entries(params)
     .map(([key, val]) => {
       if (val === null || val === undefined) return "";
-      return `<${key}>${String(val)}</${key}>`;
+      const text = typeof val === "object" ? JSON.stringify(val) : String(val);
+      return `<${key}>${text}</${key}>`;
     })
     .join("");
 };
@@ -182,7 +201,7 @@ export const parseAIResponseJson = (
       }
 
       if (uiType === "question" && Array.isArray(parsed.questions)) {
-        const questions: import("../../../../types/message.types").Question[] = [];
+        const questions: import("../../../../types/chat/message.types").Question[] = [];
         for (const q of parsed.questions) {
           if (
             !q ||
@@ -191,7 +210,7 @@ export const parseAIResponseJson = (
             typeof q.label !== "string"
           )
             continue;
-          const qType = q.type as import("../../../../types/message.types").QuestionType;
+          const qType = q.type as import("../../../../types/chat/message.types").QuestionType;
           const options: string[] = Array.isArray(q.options)
             ? q.options.filter((o: any) => typeof o === "string")
             : [];

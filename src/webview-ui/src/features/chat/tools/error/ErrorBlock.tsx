@@ -1,9 +1,21 @@
+/**
+ * ------------------------------------------------------------------
+ * Error Block
+ * ------------------------------------------------------------------
+ * Khối hiển thị thông báo lỗi, phân tích lỗi hệ thống thành câu dễ đọc.
+ *
+ * Main features:
+ * - ErrorBlock : Component hiển thị lỗi
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React, { useState } from "react";
 import "./ErrorBlock.css";
 
 export interface ErrorBlockProps {
   content: string;
-  errorCode?: string;
+
   compact?: boolean;
   maxHeight?: string;
 }

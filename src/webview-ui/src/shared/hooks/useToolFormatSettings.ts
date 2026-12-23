@@ -13,6 +13,8 @@
  * ------------------------------------------------------------------
  */
 
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
+import type { ToolFormat } from '@/shared/types/tool-format';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { splitModelAndEffort } from "@/shared/utils/model_effort.util";
 
@@ -24,11 +26,11 @@ const storageKey = (providerId: string, modelId: string) =>
 const loadToolFormat = (
   providerId: string,
   modelId: string,
-): "xml" | "json" => {
+): ToolFormat => {
   try {
     const key = storageKey(providerId, modelId);
     const raw = localStorage.getItem(key);
-    const result: "xml" | "json" = raw === "xml" ? "xml" : "json";
+    const result: ToolFormat = raw === "xml" || raw === "json" ? raw : DEFAULT_TOOL_FORMAT;
     return result;
   } catch (e) {
     console.warn("[ToolFormat] load failed:", e);
@@ -39,7 +41,7 @@ const loadToolFormat = (
 const saveToolFormat = (
   providerId: string,
   modelId: string,
-  format: "xml" | "json",
+  format: ToolFormat,
 ) => {
   try {
     const key = storageKey(providerId, modelId);
@@ -62,7 +64,7 @@ export function useToolFormatSettings(
     : rawModelId;
 
   // Khởi tạo từ preset của model (nếu có) hoặc default 'xml'
-  const [toolFormat, setToolFormatState] = useState<"xml" | "json">(() => {
+  const [toolFormat, setToolFormatState] = useState<ToolFormat>(() => {
     if (providerId && modelId) {
       return loadToolFormat(providerId, modelId);
     }
@@ -90,7 +92,7 @@ export function useToolFormatSettings(
 
   // Setter: lưu per-model
   const setToolFormat = useCallback(
-    (format: "xml" | "json") => {
+    (format: ToolFormat) => {
       setToolFormatState(format);
       if (providerId && modelId) {
         saveToolFormat(providerId, modelId, format);

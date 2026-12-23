@@ -1,84 +1,69 @@
+/**
+ * ------------------------------------------------------------------
+ * Read File Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool read_file: gửi yêu cầu đọc file tới extension, hỏi
+ * người dùng khi file nhạy cảm và lưu kết quả cho UI.
+ *
+ * Main features:
+ * - execute() : Gửi readFile, xử lý file nhạy cảm, lỗi và timeout
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { runFileRequest } from "../shared/run-file-request";
+
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
-import { useSensitiveReadStore } from "../../stores/sensitive_read.store";
+} from "../../types/tool/executor.types";
 
-
+// ─── Class ──────────────────────────────────────────────────────────────
 export class ReadFileExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     options: ExecutorOptions = {},
   ): Promise<string | null> {
     const { bypassIgnore = false } = options;
-    const {
-      setToolOutputs,
-      getToolTimeout,
-      extensionService,
-      messageDispatcher,
-    } = context;
+    const { setToolOutputs } = context;
+    const filePath = action.params.path || action.params.file_path;
+    const actionId = action.actionId;
 
-    return new Promise((resolve) => {
-      const filePath = action.params.path || action.params.file_path;
-      const actionId = action.actionId;
-
-      const fail = (error: string) => {
+    return runFileRequest({
+      action,
+      context,
+      requestPrefix: "read",
+      filePath,
+      timeoutDetail: "The file operation took too long to complete.",
+      buildMessage: (requestId, allowSensitive) => ({
+        command: "readFile",
+        path: filePath,
+        start_line: action.params.start_line,
+        end_line: action.params.end_line,
+        requestId,
+        bypassIgnore,
+        allowSensitive,
+      }),
+      onSuccess: (msg) => {
+        const content = msg.content || "";
+        setToolOutputs((prev) => ({
+          ...prev,
+          [actionId]: { output: content, isError: false },
+        }));
+        return `[read_file for '${filePath}'] Result:\n\`\`\`\n${content}\n\`\`\``;
+      },
+      fail: (error) => {
         setToolOutputs((prev) => ({
           ...prev,
           [actionId]: { output: `Error - ${error}`, isError: true },
         }));
-        resolve(`[read_file for '${filePath}'] Result: Error - ${error}`);
-      };
-
-      const send = (allowSensitive: boolean) => {
-        const requestId = `read-${Date.now()}-${Math.random()}`;
-        messageDispatcher.register(
-          requestId,
-          (msg) => {
-            if (msg.sensitive && !allowSensitive) {
-              useSensitiveReadStore
-                .getState()
-                .ask(actionId, filePath)
-                .then((allow) =>
-                  allow ? send(true) : fail("Read rejected by user"),
-                );
-            } else if (msg.error) {
-              fail(msg.error);
-            } else {
-              const content = msg.content || "";
-              setToolOutputs((prev) => ({
-                ...prev,
-                [actionId]: { output: content, isError: false },
-              }));
-              resolve(
-                `[read_file for '${filePath}'] Result:\n\`\`\`\n${content}\n\`\`\``,
-              );
-            }
-          },
-          getToolTimeout(action.type),
-          () => {
-            console.warn(`[read_file] Timeout`, { requestId, filePath });
-            fail(
-              `Operation timed out after ${
-                getToolTimeout(action.type) / 1000
-              }s. The file operation took too long to complete.`,
-            );
-          },
-        );
-        extensionService.postMessage({
-          command: "readFile",
-          path: filePath,
-          start_line: action.params.start_line,
-          end_line: action.params.end_line,
-          requestId,
-          bypassIgnore,
-          allowSensitive,
-        });
-      };
-
-      send(false);
+        return `[read_file for '${filePath}'] Result: Error - ${error}`;
+      },
     });
   }
 }

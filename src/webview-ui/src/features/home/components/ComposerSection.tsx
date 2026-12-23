@@ -1,6 +1,6 @@
 import React from "react";
 import { useMcpSessionStatus } from "@/features/composer/hooks/useMcpSessionStatus";
-import { useMcpHeartbeat } from "@/features/chat/hooks/api/useMcpHeartbeat";
+import { useMcpBrowserSessionWatch } from "@/features/chat/hooks/api/useMcpBrowserSessionWatch";
 
 interface ComposerSectionProps {
   apiUrl?: string;
@@ -34,7 +34,7 @@ const ComposerSection: React.FC<ComposerSectionProps> = ({
     enabled: isMcpProvider && !!currentAccount?.id,
   });
 
-  useMcpHeartbeat({
+  useMcpBrowserSessionWatch({
     apiUrl,
     providerId: currentModel?.providerId,
     email: currentAccount?.email,

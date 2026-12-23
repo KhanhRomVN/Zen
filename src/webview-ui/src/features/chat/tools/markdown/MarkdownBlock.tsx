@@ -1,91 +1,28 @@
+/**
+ * ------------------------------------------------------------------
+ * Markdown Block
+ * ------------------------------------------------------------------
+ * Khối render markdown, nhận diện đường dẫn file/thư mục thành chip bấm được.
+ *
+ * Main features:
+ * - MarkdownBlock : Component render markdown
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { getFileIconPath, getFolderIconPath } from "@/shared/files/file_icon_mapper.util";
-import { extensionService } from "@/shared/platform/extension.service";
+import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 import { CodeBlock } from "@/shared/components/CodeBlock";
-import { parseMarkdown } from "@/features/chat/processing/parsers/content/markdown.parser";
+import { parseMarkdown } from "@/features/chat/tools/markdown/markdown.parser";
+import "./MarkdownBlock.css";
+import { PathChip, PathListContext, PATH_TOKEN_REGEX } from "./path-chip";
 
 const ABSOLUTE_PATH_REGEX = /^(\/[^\s<>"'`]+|[A-Za-z]:\\[^\s<>"'`]+)/;
 const RELATIVE_PATH_WITH_FOLDERS_REGEX =
   /^[^\s<>"'`|*?:]+[/\\][^\s<>"'`|*?:]+\.[a-zA-Z0-9]{1,10}$/;
 const FILENAME_REGEX = /^[^\s/\\<>"'`]+\.[a-zA-Z0-9]{1,10}$/;
-const isLikelyFolder = (token: string): boolean => {
-  if (token.endsWith("/") || token.endsWith("\\")) return true;
-  if (ABSOLUTE_PATH_REGEX.test(token)) {
-    const lastSegment =
-      token
-        .replace(/[/\\]$/, "")
-        .split(/[/\\]/)
-        .pop() || "";
-    return !lastSegment.includes(".");
-  }
-  return false;
-};
-
-interface PathChipProps {
-  displayText: string;
-  resolvedPath: string;
-}
-
-const PathChip: React.FC<PathChipProps> = ({ displayText, resolvedPath }) => {
-  const isFolder = isLikelyFolder(resolvedPath);
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isFolder) {
-      extensionService.postMessage({
-        command: "openFolder",
-        path: resolvedPath,
-      });
-    } else {
-      extensionService.postMessage({ command: "openFile", path: resolvedPath });
-    }
-  };
-
-  return (
-    <span
-      onClick={handleClick}
-      title={
-        isFolder ? `Open folder: ${resolvedPath}` : `Open file: ${resolvedPath}`
-      }
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "3px",
-        padding: "1px 4px",
-        borderRadius: "3px",
-        color: "var(--primary-text)",
-        fontSize: "var(--font-size-sm)",
-        fontFamily: "inherit",
-        cursor: "pointer",
-        verticalAlign: "middle",
-        transition: "opacity 0.15s",
-        userSelect: "none",
-        textDecoration: "none",
-      }}
-      onMouseEnter={(e) =>
-        ((e.currentTarget as HTMLElement).style.opacity = "0.75")
-      }
-      onMouseLeave={(e) =>
-        ((e.currentTarget as HTMLElement).style.opacity = "1")
-      }
-    >
-      <img
-        src={
-          isFolder
-            ? getFolderIconPath(resolvedPath)
-            : getFileIconPath(resolvedPath)
-        }
-        alt=""
-        style={{ width: "12px", height: "12px", flexShrink: 0 }}
-      />
-      {displayText}
-    </span>
-  );
-};
-
 type ReactChild = React.ReactNode;
 
 // Helper to extract filename from path
@@ -144,7 +81,13 @@ const domNodeToReact = (
   knownFilePaths: Map<string, string>,
 ): ReactChild => {
   if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent || "";
+    const text = node.textContent || "";
+    if (node.parentElement?.closest("a, code, pre")) return text;
+    const parts = text.split(PATH_TOKEN_REGEX);
+    if (parts.length === 1) return text;
+    return parts.map((part, i) =>
+      i % 2 ? <PathChip key={`${key}-p${i}`} displayText={part} resolvedPath={part} /> : part,
+    );
   }
 
   if (node.nodeType !== Node.ELEMENT_NODE) {
@@ -358,15 +301,16 @@ const MarkdownBlock: React.FC<MarkdownBlockProps> = React.memo(
       return Array.from(wrapper.childNodes).map((child, i) =>
         domNodeToReact(child, i, resolvedMap),
       );
-    }, [content, resolvedMap.size]);
+    }, [content, resolvedMap]);
+
+    const allPaths = [...(content.match(PATH_TOKEN_REGEX) ?? []), ...resolvedMap.values()];
 
     return (
-      <div
-        className={`markdown-content-inline ${className || ""}`}
-        style={style}
-      >
-        {reactNodes}
-      </div>
+      <PathListContext.Provider value={allPaths}>
+        <div className={`markdown-content-inline ${className || ""}`} style={style}>
+          {reactNodes}
+        </div>
+      </PathListContext.Provider>
     );
   },
   (prev, next) => {
@@ -374,7 +318,8 @@ const MarkdownBlock: React.FC<MarkdownBlockProps> = React.memo(
     return (
       prev.content === next.content &&
       prev.className === next.className &&
-      (prev.knownFilePaths?.size ?? 0) === (next.knownFilePaths?.size ?? 0)
+      prev.knownFilePaths === next.knownFilePaths &&
+      prev.style === next.style
     );
   },
 );

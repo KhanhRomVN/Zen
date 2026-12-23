@@ -1,10 +1,29 @@
-import { useWorkflowStore } from '../stores/workflow.store';
-import { TOOL_DOCS } from '../prompts/code/tools-reference';
-import { ORCHESTRATOR_TOOLS } from '../prompts/orchestrator/tools-reference';
-import { PLANNER_TOOLS } from '../prompts/planner/tools-reference';
-import { REVIEWER_TOOLS } from '../prompts/reviewer/tools-reference';
-import { EXECUTOR_TOOLS } from '../prompts/executor/tools-list';
+/**
+ * ------------------------------------------------------------------
+ * MCP Tool Sets
+ * ------------------------------------------------------------------
+ * Xác định danh sách tool MCP đang được mở theo chế độ hiện tại:
+ * single-agent dùng toàn bộ tool, multi-agent dùng tool theo vai trò
+ * của các agent đang mở tab.
+ *
+ * Main functions:
+ * - getActiveMcpToolNames() : Lấy tên các tool MCP đang active
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Stores ──
+import { useWorkflowStore } from '../stores/workflow.store';
+
+// ── Utils ──
+import { TOOL_DOCS } from '../tools/tool-docs';
+import { ORCHESTRATOR_TOOLS } from '../agents/orchestrator/prompt/tools-reference';
+import { PLANNER_TOOLS } from '../agents/planner/prompt/tools-reference';
+import { REVIEWER_TOOLS } from '../agents/reviewer/prompt/tools-reference';
+import { EXECUTOR_TOOLS } from '../agents/executor/prompt/tools-list';
+import { RUNNER_TOOLS } from '../agents/runner';
+
+// ─── Constants ──────────────────────────────────────────────────────────
 const SINGLE_AGENT_TOOLS: string[] = TOOL_DOCS.map((doc) => doc[0]);
 
 const ROLE_TOOLS: Record<string, readonly string[]> = {
@@ -12,8 +31,10 @@ const ROLE_TOOLS: Record<string, readonly string[]> = {
   planner: PLANNER_TOOLS,
   executor: EXECUTOR_TOOLS,
   reviewer: REVIEWER_TOOLS,
+  runner: RUNNER_TOOLS,
 };
 
+// ─── Functions ──────────────────────────────────────────────────────────
 const getModeMcpToolNames = (): string[] => {
   const { openAgentIds, getAgent } = useWorkflowStore.getState();
   if (openAgentIds.length === 0) return SINGLE_AGENT_TOOLS;

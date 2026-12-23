@@ -1,22 +1,36 @@
+/**
+ * ------------------------------------------------------------------
+ * Grep Renderer
+ * ------------------------------------------------------------------
+ * Render tool grep: kết quả tìm kiếm theo file.
+ *
+ * Main features:
+ * - GrepRenderer : Render tool grep
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
+// ── Utils ──
 import {
   collectConvFilePaths,
   getDisplayPath,
   getNextUserMessage,
-} from "../../utils/renderer_utils.util";
+} from "../../utils/renderer.util";
 
-// COMPONENTS
+// ── Components ──
 import GrepBlock from "./GrepBlock";
 import { ToolRow } from "../shared/tool-row";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export const GrepRenderer: React.FC<BaseRendererProps> = ({
   action,
@@ -90,7 +104,7 @@ export const GrepRenderer: React.FC<BaseRendererProps> = ({
     >
       <ToolRow
         toolIcon="grep"
-        name={getToolLabel(TOOL_REGISTRY.grep.id)}
+        name={getToolLabel(TOOL_IDS.GREP)}
         value={searchTerm}
         branch
         subText={[where, result].filter(Boolean).join(" · ")}

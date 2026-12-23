@@ -1,28 +1,43 @@
+/**
+ * ------------------------------------------------------------------
+ * Create Agent Renderer
+ * ------------------------------------------------------------------
+ * Render tool create_agent: thông tin agent và chọn model/account.
+ *
+ * Main features:
+ * - CreateAgentRenderer : Render tool create_agent
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
 
-// CONTEXT
+// ── Context ──
 import { useSettings } from '@/context/SettingsContext';
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from '@/features/chat/tools/tool-tag.registry';
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// HOOKS
+// ── Hooks ──
 import { useDbFetch } from '@/shared/hooks/useDbFetch';
 import { useProviders } from '@/features/composer/hooks/useProviders';
 
-// TYPES
-import { BaseRendererProps } from '@/features/chat/types/renderer.types';
+// ── Types ──
+import { BaseRendererProps } from '@/features/chat/types/tool/renderer.types';
 
-// UTILS
-import { getNextUserMessage } from '@/features/chat/utils/renderer_utils.util';
+// ── Utils ──
+import { getNextUserMessage } from '@/features/chat/utils/renderer.util';
 
-// COMPONENTS
+// ── Components ──
 import ModelAccountPickerDrawer from '@/features/composer/components/ModelAccountPickerDrawer';
 import ErrorBlock from '../error/ErrorBlock';
 import { ToolRow } from '../shared/tool-row';
-import { FOCUS_AGENT_PANEL_EVENT } from './create-agent.executor';
-import { AGENT_TYPE_COLORS, type AgentType } from '../../types/agents.types';
+import { FOCUS_AGENT_PANEL_EVENT } from '@/features/chat/constants/agents.constants';
+import type { AgentType } from '../../types/agent/agents.types';
+import { AGENT_TYPE_COLORS } from '../../constants/agents.constants';
+
+// ─── Interfaces ──────────────────────────────────────────────────────────────
 
 interface ModelSelection {
   providerId: string;
@@ -43,6 +58,8 @@ const buttonStyle = (primary: boolean, disabled = false): React.CSSProperties =>
     ? 'var(--vscode-button-background)'
     : 'color-mix(in srgb, var(--vscode-foreground) 10%, transparent)',
 });
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer cho tool create_agent.
@@ -73,7 +90,7 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
   const actionId = `${messageId}-action-${actionIndex}`;
   const outputEntry = toolOutputs?.[actionId];
   const output = outputEntry?.output || '';
-  const isError = !!outputEntry?.isError || !!validationError || output.includes('Error -');
+  const isError = !!outputEntry?.isError || !!validationError;
   const nextUserMessage = getNextUserMessage(allMessages || [], messageId);
   const isCompleted = !!outputEntry || isActionClicked || isError || !!nextUserMessage;
   const isCreating = isActionClicked && !outputEntry;
@@ -133,12 +150,9 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
         }),
       },
     };
-    onToolClick(updatedAction, messageId, actionIndex, 'accept');
+    onToolClick(updatedAction, messageId, actionIndex);
   };
 
-  const handleCancel = () => {
-    onToolClick(action, messageId, actionIndex, 'reject');
-  };
 
   const handleNoModelClick = () => {
     if (canAct) {
@@ -200,7 +214,7 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
     >
       <ToolRow
         toolIcon='agent-add'
-        name={getToolLabel(TOOL_REGISTRY.createAgent.id)}
+        name={getToolLabel(TOOL_IDS.CREATE_AGENT)}
         value={
           <>
             {agentName || '—'}
@@ -237,16 +251,7 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
 
       {canAct && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button
-            type='button'
-            style={{
-              ...buttonStyle(false),
-              color: 'var(--secondary-text, var(--vscode-descriptionForeground))',
-            }}
-            onClick={handleCancel}
-          >
-            Cancel
-          </button>
+
           <button
             type='button'
             style={{
@@ -276,6 +281,7 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
           currentModelId={effective?.modelId}
           currentAccountId={effective?.accountId}
           onSelect={handleSelectModel}
+          showEffortPicker
         />
       )}
     </div>

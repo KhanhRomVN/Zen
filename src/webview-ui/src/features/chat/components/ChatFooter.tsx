@@ -1,3 +1,4 @@
+import type { ToolFormat } from '@/shared/types/tool-format';
 import { extensionService } from "@/shared/platform/extension.service";
 /**
  * ------------------------------------------------------------------
@@ -19,15 +20,14 @@ import { useBackendConnection } from "@/context/BackendConnectionContext";
 
 // ── Hooks & Stores ──
 import { useBrowserSession } from "../hooks/llm/useBrowserSession";
-import { ProviderConnectionStore } from "../stores/provider_connection.store";
+
 import { useDraftManagement } from "../hooks/conversation/useDraftManagement";
-import { useExternalMessages } from "../hooks/events/useExternalMessages";
 import { useChatComposerActions } from "../hooks/handlers/useChatComposerActions";
 import { useTextareaHandlers } from "../hooks/handlers/useTextareaHandlers";
 import { useChatAttachments } from "../hooks/workspace/useChatAttachments";
 import type { ChatSessionState } from "../hooks/llm/useChatSession";
 import type { useUIState } from "../hooks/ui/useUIState";
-import type { ChatSession } from "../types/chat.types";
+import type { ChatSession } from "../types/chat/chat.types";
 
 // ── Components ──
 import { Composer, FilesPreviews } from "@/features/composer";
@@ -76,7 +76,7 @@ interface ChatFooterProps {
     e: React.ChangeEvent<HTMLInputElement>,
   ) => void;
   handleFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  footerPaddingBottom: string;
+
 
   onRevertConversation?: (messageId: string, timestamp: number) => void;
   autoScrollPaused?: boolean;
@@ -84,7 +84,7 @@ interface ChatFooterProps {
   /** Gọi khi xác nhận chọn skill — truyền toàn bộ tập skill mới (thay thế tập cũ). */
   onSelectSkills?: (items: any[]) => void;
   /** Tool format cho conversation này */
-  conversationToolFormat?: "xml" | "json";
+  conversationToolFormat?: ToolFormat;
   onConversationToolFormatToggle?: () => void;
   /** Hàng đợi message hiển thị trên cùng footer */
   queuedSlot?: React.ReactNode;
@@ -131,7 +131,7 @@ const ChatFooterView: React.FC<ChatFooterProps> = ({
   externalFileInputRef,
   handleExternalFileInputChange,
   handleFileInputChange,
-  footerPaddingBottom,
+
 
   onRevertConversation,
   autoScrollPaused = false,
@@ -142,8 +142,6 @@ const ChatFooterView: React.FC<ChatFooterProps> = ({
   queuedSlot,
 }) => {
   // ── Refs ──
-  const renderCountRef = React.useRef(0);
-  renderCountRef.current++;
 
   // ── Derived ─
   const responseRange = React.useMemo(() => {
@@ -342,15 +340,6 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
   const { handleTextareaChange, handleKeyDown, handleOpenImage } =
     useTextareaHandlers({ setMessage, handleDraftKeyDown });
 
-  useExternalMessages({
-    currentChat,
-    currentConversationId: session.currentConversationId,
-    messages: session.messages,
-    setMessages: session.setMessages,
-    setProjectContext: ui.setProjectContext,
-    addAttachedItem: att.addAttachedItem,
-  });
-
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
@@ -365,12 +354,7 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
     return !!(currentChat as any)?.conversationId && !currentChat?.canAccept;
   }, [currentChat]);
 
-  const footerPaddingBottom =
-    (showBrowserWarning && session.currentModel?.providerId === "zai-browser") ||
-    (ProviderConnectionStore.get(session.currentModel?.providerId) === "mcp" &&
-      !session.currentAccount?.id)
-      ? "20px"
-      : "8px";
+
   const footerModel = session.currentModel;
 
   return (
@@ -415,7 +399,7 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
       externalFileInputRef={att.externalFileInputRef}
       handleExternalFileInputChange={att.handleExternalFileInputChange}
       handleFileInputChange={att.handleFileInputChange}
-      footerPaddingBottom={footerPaddingBottom}
+
       onRevertConversation={session.handleRevertConversation}
       autoScrollPaused={ui.autoScrollPaused}
       scrollToBottom={session.scrollToBottomRef.current || undefined}

@@ -1,11 +1,44 @@
+/**
+ * ------------------------------------------------------------------
+ * useWorkflowInbox
+ * ------------------------------------------------------------------
+ * Tập hợp hook và helper kết nối một tab agent với workflow store:
+ * nhận tin trong inbox, đồng bộ conversation, thống kê, hoạt động và
+ * trạng thái mở tab của agent.
+ *
+ * Main functions:
+ * - wrapAgentMessage() / parseAgentMessage() : Đóng gói/giải mã tin giữa agent
+ * - useWorkflowInbox()                : Tự gửi tin trong inbox khi agent rảnh
+ * - useOrchestratorConversationSync() : Đồng bộ conversation và model của orchestrator
+ * - useAgentConversationSync()        : Đồng bộ chat conversation của sub-agent
+ * - useAgentStatsSync()               : Đồng bộ token và số message
+ * - useAgentActivitySync()            : Đồng bộ trạng thái hoạt động
+ * - useAgentTabPresence()             : Đánh dấu tab agent đang mở
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useEffect, useRef } from 'react';
-import { useWorkflowStore, type AgentActivity } from '../../stores/workflow.store';
-import { EXECUTION_STATUS } from '../../constants/chat.constants';
-import { getToolLabel } from '../../tools/tool-tag.registry';
+
+// ── Hooks ──
 import { useContextUsage } from '../messages/useContextUsage';
-import type { Message } from '../../types/message.types';
+
+// ── Stores ──
+import { useWorkflowStore, type AgentActivity } from '../../stores/workflow.store';
+
+// ── Utils ──
+import { EXECUTION_STATUS } from '../../constants/execution-status.constants';
+
+// ── Types ──
+import type { ToolAction } from '../../types/chat/response.types';
+import { getToolLabel } from '../../tools/tool-tag.registry';
 import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
 
+// ── Types ──
+import type { Message } from '../../types/chat/message.types';
+
+// ─── Constants ──────────────────────────────────────────────────────────
 const AGENT_MESSAGE_REGEX = /<agent-message from="([^"]+)">\n([\s\S]*?)\n<\/agent-message>/;
 
 export const wrapAgentMessage = (from: string, content: string): string =>
@@ -102,7 +135,7 @@ export const useAgentStatsSync = (agentId: string | null, messages: Message[]) =
   }, [agentId, usage.total, count]);
 };
 
-const summarizeAction = (action: any): string => {
+const summarizeAction = (action: ToolAction | undefined): string => {
   const p = action?.params ?? {};
   const target =
     p.file_path ?? p.folder_path ?? p.command ?? p.agent_id ?? p.file_name ?? p.search_term ?? '';

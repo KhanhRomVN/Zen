@@ -128,11 +128,16 @@ export class ReplaceInFileHandler {
       absPath = resolvedPath;
     }
 
-    const sec = SecurityValidator.validatePath(absPath.fsPath, true);
+    const sec = SecurityValidator.validatePath(
+      absPath.fsPath,
+      true,
+      message.allowSensitive === true,
+    );
     if (!sec.safe) {
       webviewView.webview.postMessage({
         command: "replaceInFileResult",
         requestId: message.requestId,
+        sensitive: sec.sensitive,
         error: sec.reason || "Security validation failed",
       });
       return;

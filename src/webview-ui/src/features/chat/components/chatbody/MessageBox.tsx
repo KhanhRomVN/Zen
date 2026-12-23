@@ -21,12 +21,11 @@ import { motion } from "motion/react";
 import { MESSAGE_ENTER } from "@/shared/motion/motion.presets";
 
 // ── Types & Constants ──
-import { Message } from "../../types/message.types";
+import { Message } from "../../types/chat/message.types";
+import type { ToolAction } from "../../types/chat/response.types";
 import {
   EXECUTION_STATUS,
-  TOOL_ACTION_TYPES,
-  TERMINAL_STATUS,
-} from "../../constants/chat.constants";
+} from "../../constants/execution-status.constants";
 import { ParsedResponse } from "../../processing/parsers/response/response.parser";
 
 // ── Components ──
@@ -39,14 +38,13 @@ export interface MessageBoxProps {
   parsedContent: ParsedResponse;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
-  clickedActions: Set<string>;
+  dispatchedActionIds: Set<string>;
   failedActions?: Set<string>;
   rejectedActions?: Set<string>;
   onToolClick: (
-    action: any,
+    action: ToolAction,
     message: Message,
     index: number,
-    type: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
   ) => void;
   requestNumber?: number | null;
   executionState?: {
@@ -58,7 +56,7 @@ export interface MessageBoxProps {
   hasNextAssistantMessage?: boolean;
   isRestored?: boolean;
   toolOutputs?: Record<string, { output: string; isError: boolean }>;
-  terminalStatus?: Record<string, "busy" | "free">;
+
   nextUserMessage?: Message;
   allMessages?: Message[];
   activeTerminalIds?: Set<string>;
@@ -83,12 +81,6 @@ export interface MessageBoxProps {
   onSelectOption?: (messageId: string, option: string) => void;
   onRevertConversation?: (messageId: string, timestamp: number) => void;
   onRegenerateRequest?: (messageId: string) => void;
-  singleLineReviewActions?: Record<
-    string,
-    { action: any; actionId: string; messageId: string }
-  >;
-  onConfirmSingleLineAction?: (actionId: string) => void;
-  onRejectSingleLineAction?: (actionId: string) => void;
 
   onBackToHome?: (summary: string) => void;
   responseNumber?: number | null;
@@ -97,18 +89,6 @@ export interface MessageBoxProps {
   canRegenerate?: boolean;
   /** Ẩn MessageBar khi đã có bar của ToolSection đại diện cho response này */
   hideMessageBar?: boolean;
-  /** Dangerous command warnings keyed by actionId */
-  dangerousCommands?: Record<
-    string,
-    {
-      actionId: string;
-      commandText: string;
-      folderPath?: string;
-      reason: string;
-    }
-  >;
-  onProceedDangerousCommand?: (actionId: string) => void;
-  onCancelDangerousCommand?: (actionId: string) => void;
 }
 
 // ─── Error Boundary ────────────────────────────────────────────────────

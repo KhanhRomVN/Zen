@@ -1,3 +1,15 @@
+/**
+ * ------------------------------------------------------------------
+ * Agent Tool Parser Utils
+ * ------------------------------------------------------------------
+ * Helper dùng chung cho parser của các tool agent, đọc tham số từ XML hoặc JSON.
+ *
+ * Main features:
+ * - readJsonParams() : Đọc params từ khối JSON của tool
+ * - pickParam()      : Lấy một tham số từ JSON hoặc XML
+ * ------------------------------------------------------------------
+ */
+
 const readTag = (raw: string, tag: string): string | undefined => {
   const m = raw.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
   return m ? m[1].trim() : undefined;

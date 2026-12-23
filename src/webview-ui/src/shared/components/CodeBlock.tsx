@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
-import { DiffHighlight } from "@/features/chat/utils/diff_utils.util";
+import { DiffHighlight } from "@/features/chat/utils/diff.util";
 
 interface CodeBlockHeaderProps {
   language: string;

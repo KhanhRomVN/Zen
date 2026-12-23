@@ -1,27 +1,22 @@
+/**
+ * ------------------------------------------------------------------
+ * Tool Tag Registry
+ * ------------------------------------------------------------------
+ * Registry hợp nhất các tag UI và tag tool, kèm hàm tra nhãn và danh sách tag.
+ *
+ * Main features:
+ * - TAG_REGISTRY  : Map id tag sang TagDefinition
+ * - getToolLabel() : Lấy nhãn hiển thị của tool
+ * - getAllToolTypes() : Lấy danh sách id tool
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import { TOOL_DEFS } from './tool.registry';
-import { TOOL_IDS, UI_TAG_IDS } from './tool-ids';
-import type { TagDefinition } from '../types/tag.types';
+import { TOOL_IDS } from './tool-ids';
+import type { TagDefinition } from '../types/tool/tag.types';
 
-// ============= UI TAG REGISTRY =============
-const UI_TAG_REGISTRY: Record<string, TagDefinition> = {
-  [UI_TAG_IDS.MARKDOWN]: {
-    id: UI_TAG_IDS.MARKDOWN,
-    title: null,
-    category: 'ui',
-  },
-  [UI_TAG_IDS.THINKING]: {
-    id: UI_TAG_IDS.THINKING,
-    title: null,
-    category: 'ui',
-  },
-  [UI_TAG_IDS.QUESTION]: {
-    id: UI_TAG_IDS.QUESTION,
-    title: 'QUESTION',
-    category: 'ui',
-  },
-};
-
-// ============= UNIFIED TAG REGISTRY =============
+// ============= TAG REGISTRY =============
 export const TAG_REGISTRY: Record<string, TagDefinition> = {
   ...Object.fromEntries(
     TOOL_DEFS.map((def) => [
@@ -29,13 +24,14 @@ export const TAG_REGISTRY: Record<string, TagDefinition> = {
       {
         id: def.id,
         title: def.title,
-        category: def.category ?? 'tool',
         timeout: def.timeout,
         features: def.features,
       } as TagDefinition,
     ]),
   ),
-  ...UI_TAG_REGISTRY,
+  [TOOL_IDS.MARKDOWN]: { id: TOOL_IDS.MARKDOWN, title: null },
+  [TOOL_IDS.THINKING]: { id: TOOL_IDS.THINKING, title: null },
+  [TOOL_IDS.QUESTION]: { id: TOOL_IDS.QUESTION, title: 'QUESTION' },
 };
 
 // ============= HELPER FUNCTIONS =============
@@ -50,34 +46,28 @@ export const getTagDef = (type: string): TagDefinition | undefined => {
 /**
  * Lấy tất cả tool types (chỉ tools)
  */
-export const getAllToolTypes = (): string[] => {
-  return Object.entries(TAG_REGISTRY)
-    .filter(([_, def]) => def.category === 'tool')
-    .map(([key]) => key);
-};
+export const getAllToolTypes = (): string[] =>
+  TOOL_DEFS.filter((def) => !def.hidden).map((def) => def.id);
 
 /**
  * Check if a tool should show file stats
  */
 export const shouldShowFileStats = (toolType: string): boolean => {
-  const tag = getTagDef(toolType);
-  return tag?.category === 'tool' ? (tag.features?.showFileStats ?? false) : false;
+  return getTagDef(toolType)?.features?.showFileStats ?? false;
 };
 
 /**
  * Check if a tool should validate fuzzy match before execution
  */
 export const shouldValidateFuzzyMatch = (toolType: string): boolean => {
-  const tag = getTagDef(toolType);
-  return tag?.category === 'tool' ? (tag.features?.validateFuzzyMatch ?? false) : false;
+  return getTagDef(toolType)?.features?.validateFuzzyMatch ?? false;
 };
 
 /**
  * Get timeout (ms) for a tool. Default: 60000ms (60s)
  */
 export const getToolTimeout = (toolType: string): number => {
-  const tag = getTagDef(toolType);
-  return tag?.category === 'tool' ? (tag.timeout ?? 60000) : 60000;
+  return getTagDef(toolType)?.timeout ?? 60000;
 };
 
 /**
@@ -85,8 +75,7 @@ export const getToolTimeout = (toolType: string): number => {
  * UI tags are not clickable because they're just display content
  */
 export const isToolClickable = (type: string): boolean => {
-  const tag = getTagDef(type);
-  return tag?.category === 'tool';
+  return TOOL_DEFS.some((def) => def.id === type && !def.hidden);
 };
 
 /**

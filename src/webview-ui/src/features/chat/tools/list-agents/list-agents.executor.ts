@@ -1,9 +1,26 @@
-import type { ToolExecutor } from "../../types/executor.types";
+/**
+ * ------------------------------------------------------------------
+ * List Agents Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool list_agents: liệt kê các agent trong workflow hiện tại
+ * kèm model và account đã gán.
+ *
+ * Main features:
+ * - execute() : Đọc workflow store và trả về JSON danh sách agent
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Stores ──
 import {
   isAgentInCurrentWorkflow,
   useWorkflowStore,
 } from "../../stores/workflow.store";
 
+// ── Types ──
+import type { ToolExecutor } from "../../types/tool/executor.types";
+
+// ─── Class ──────────────────────────────────────────────────────────────
 export class ListAgentsExecutor implements ToolExecutor {
   async execute(): Promise<string | null> {
     const { agents, configs } = useWorkflowStore.getState();

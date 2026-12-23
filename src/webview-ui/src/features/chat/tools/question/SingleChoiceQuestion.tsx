@@ -1,5 +1,17 @@
+/**
+ * ------------------------------------------------------------------
+ * Single Choice Question
+ * ------------------------------------------------------------------
+ * Câu hỏi chọn một đáp án trong khối question.
+ *
+ * Main features:
+ * - SingleChoiceQuestion : Component câu hỏi chọn một
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
-import { Question } from "@/features/chat/types/message.types";
+import { Question } from "@/features/chat/types/chat/message.types";
 
 interface SingleChoiceQuestionProps {
   q: Question;

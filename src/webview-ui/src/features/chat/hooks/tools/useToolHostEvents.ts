@@ -1,25 +1,43 @@
+/**
+ * ------------------------------------------------------------------
+ * useToolHostEvents
+ * ------------------------------------------------------------------
+ * Lắng nghe các event thực thi tool từ extension host và cập nhật
+ * state tương ứng: output tool, trạng thái terminal, review từng dòng
+ * và cảnh báo lệnh nguy hiểm.
+ *
+ * Main features:
+ * - setToolOutput                : Ghi output tool do host gửi
+ * - commandExecuted / terminalOutput : Cập nhật output và resolve lệnh
+
+
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useEffect } from "react";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { extensionService } from "@/shared/platform/extension.service";
-import { TERMINAL_STATUS } from "../../constants/chat.constants";
-import type {
-  DangerousCommandEntry,
-  SingleLineReviewEntry,
-  TerminalStatusValue,
-  ToolOutputsState,
-} from "../../types/tool-execution.types";
 
+// ── Services ──
+import { extensionService } from "@/shared/platform/extension.service";
+
+// ── Utils ──
+import {
+  userFinishedActions,
+  USER_FINISHED_NOTE,
+} from "../../tools/run-command/user-finished";
+
+import { isMcpActionId } from "../../mcp/mcp-action-id";
+
+// ── Types ──
+import type { ToolOutputs } from "../../types/tool/tool_outputs.types";
+
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseToolHostEventsParams {
-  setToolOutputs: Dispatch<SetStateAction<ToolOutputsState>>;
-  setTerminalStatus: Dispatch<
-    SetStateAction<Record<string, TerminalStatusValue>>
-  >;
-  setSingleLineReviewActions: Dispatch<
-    SetStateAction<Record<string, SingleLineReviewEntry>>
-  >;
-  setDangerousCommands: Dispatch<
-    SetStateAction<Record<string, DangerousCommandEntry>>
-  >;
+  setToolOutputs: Dispatch<SetStateAction<ToolOutputs>>;
+
+
   pendingToolResolvers: MutableRefObject<
     Map<string, (result: string | null) => void>
   >;
@@ -28,16 +46,15 @@ interface UseToolHostEventsParams {
   earlyCommandResults: MutableRefObject<Map<string, any>>;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useToolHostEvents = ({
   setToolOutputs,
-  setTerminalStatus,
-  setSingleLineReviewActions,
-  setDangerousCommands,
   pendingToolResolvers,
   terminalToActionMap,
   commandStartTimes,
   earlyCommandResults,
 }: UseToolHostEventsParams) => {
+  // ── Effects ──
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const { command, actionId, output, isError } = event.data || {};
@@ -55,6 +72,7 @@ export const useToolHostEvents = ({
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const message = event.data;
+      if (isMcpActionId(message?.actionId)) return;
 
       if (message.command === "commandExecuted") {
         if (message.actionId) {
@@ -93,9 +111,12 @@ export const useToolHostEvents = ({
             const cmdText =
               message.commandText || message.commandTextRaw || "command";
             const outputContent = (message.output || "").trim();
+            const finishNote = userFinishedActions.delete(message.actionId)
+              ? USER_FINISHED_NOTE
+              : "";
             const resultMsg = message.error
-              ? `Output: [run_command for '${cmdText}'] Error - ${message.error}\n\`\`\`\n${outputContent}\n\`\`\``
-              : `Output: [run_command for '${cmdText}']\n\`\`\`\n${outputContent}\n\`\`\``;
+              ? `Output: [run_command for '${cmdText}'] Error - ${message.error}${finishNote}\n\`\`\`\n${outputContent}\n\`\`\``
+              : `Output: [run_command for '${cmdText}']${finishNote}\n\`\`\`\n${outputContent}\n\`\`\``;
             resolver(resultMsg);
             pendingToolResolvers.current.delete(message.actionId);
           } else {
@@ -117,16 +138,6 @@ export const useToolHostEvents = ({
             };
           });
         }
-      } else if (message.command === "terminalStatusChanged") {
-        setTerminalStatus((prev) => ({
-          ...prev,
-          [message.terminalId]:
-            message.status as (typeof TERMINAL_STATUS)[keyof typeof TERMINAL_STATUS],
-        }));
-      } else if (message.command === "restoreSingleLineReviewActions") {
-        if (message.actions && Object.keys(message.actions).length > 0) {
-          setSingleLineReviewActions(message.actions);
-        }
       } else if (message.command === "runCommandResult") {
         if (message.terminalId && message.actionId) {
           terminalToActionMap.current.set(message.terminalId, message.actionId);
@@ -137,27 +148,9 @@ export const useToolHostEvents = ({
               terminalId: message.terminalId,
             },
           }));
-          setTerminalStatus((prev) => ({
-            ...prev,
-            [message.terminalId]: TERMINAL_STATUS.BUSY,
-          }));
-        }
-      } else if (message.command === "dangerousCommandDetected") {
-        // Lệnh nguy hiểm được phát hiện — hiển thị cảnh báo + Cancel/Proceed
-        if (message.actionId) {
-          const newEntry = {
-            actionId: message.actionId,
-            commandText: message.commandText,
-            folderPath: message.folderPath,
-            reason: message.reason,
-          };
 
-          setDangerousCommands((prev) => {
-            const nextState = { ...prev, [message.actionId]: newEntry };
-            return nextState;
-          });
         }
-      }
+            }
     };
 
     extensionService.addMessageListener( handleMessage);

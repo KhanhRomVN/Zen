@@ -1,16 +1,30 @@
+/**
+ * ------------------------------------------------------------------
+ * Question Renderer
+ * ------------------------------------------------------------------
+ * Render khối câu hỏi/lựa chọn, hỗ trợ một hoặc nhiều câu hỏi.
+ *
+ * Main features:
+ * - QuestionRenderer : Render khối câu hỏi/lựa chọn, hỗ trợ một hoặc nhiều câu hỏi
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// TYPES
-import { Question, QuestionAnswer } from "@/features/chat/types/message.types";
+// ── Types ──
+import { Question, QuestionAnswer } from "@/features/chat/types/chat/message.types";
 
-// COMPONENTS
+// ── Components ──
 import QuestionBlock from "./QuestionBlock";
+import LegacyOptionsQuestion from "./LegacyOptionsQuestion";
+
+// ─── Interfaces ──────────────────────────────────────────────────────────────
 
 interface QuestionRendererProps {
   questions?: Question[];
   options?: string[];
   title?: string;
-  optional?: boolean;
   selectedOption?: string;
   questionAnswers?: Record<string, QuestionAnswer>;
   disabled?: boolean;
@@ -19,15 +33,16 @@ interface QuestionRendererProps {
   onOptionSelect?: (option: string) => void;
 }
 
+// ─── Component ───────────────────────────────────────────────────────────────
+
 /**
- * Renderer for question/option blocks
- * Handles both single-option and multi-question formats
+ * Chọn flow theo dữ liệu: có questions thì dùng QuestionBlock (phân trang),
+ * chỉ có options thì dùng LegacyOptionsQuestion (định dạng cũ).
  */
 export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   questions,
   options,
   title,
-  optional,
   selectedOption,
   questionAnswers,
   disabled,
@@ -35,35 +50,28 @@ export const QuestionRenderer: React.FC<QuestionRendererProps> = ({
   onAllAnswered,
   onOptionSelect,
 }) => {
-  const hasQuestions = questions && questions.length > 0;
+  if (questions && questions.length > 0) {
+    return (
+      <QuestionBlock
+        questions={questions}
+        title={title}
+        questionAnswers={questionAnswers}
+        disabled={disabled}
+        onAnswer={onAnswer}
+        onAllAnswered={onAllAnswered}
+      />
+    );
+  }
+
+  if (!options || options.length === 0) return null;
 
   return (
-    <QuestionBlock
-      questions={hasQuestions ? questions : undefined}
-      options={!hasQuestions ? options : undefined}
+    <LegacyOptionsQuestion
+      options={options}
       title={title}
-      optional={optional}
-      selectedOption={!hasQuestions ? selectedOption : undefined}
-      questionAnswers={hasQuestions ? questionAnswers : undefined}
+      selectedOption={selectedOption}
       disabled={disabled}
-      onAnswer={(questionId, value) => {
-        if (!hasQuestions) return;
-        if (onAnswer) {
-          onAnswer(questionId, value);
-        }
-      }}
-      onAllAnswered={(answers) => {
-        if (!hasQuestions) return;
-        if (onAllAnswered) {
-          onAllAnswered(answers);
-        }
-      }}
-      onOptionSelect={(option: string) => {
-        if (hasQuestions) return;
-        if (onOptionSelect) {
-          onOptionSelect(option);
-        }
-      }}
+      onOptionSelect={onOptionSelect}
     />
   );
 };

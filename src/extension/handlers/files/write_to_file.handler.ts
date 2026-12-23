@@ -91,7 +91,21 @@ export class WriteToFileHandler {
       let absolutePath: vscode.Uri;
       absolutePath = this.resolveWorkspacePath(workspaceFolder, pathValue);
 
-      const sec = SecurityValidator.validatePath(absolutePath.fsPath, true);
+      const sec = SecurityValidator.validatePath(
+        absolutePath.fsPath,
+        true,
+        message.allowSensitive === true,
+      );
+      if (sec.sensitive) {
+        webviewView.webview.postMessage({
+          command: "writeFileResult",
+          requestId: message.requestId,
+          path: pathValue,
+          sensitive: true,
+          error: sec.reason,
+        });
+        return;
+      }
       if (!sec.safe)
         throw new Error(sec.reason || "Security validation failed");
 

@@ -1,6 +1,25 @@
-import { extensionService } from "@/shared/platform/extension.service";
-import { useCallback, useRef, useEffect } from "react";
+/**
+ * ------------------------------------------------------------------
+ * useTextareaHandlers
+ * ------------------------------------------------------------------
+ * Các handler ổn định (đọc callback qua ref) cho textarea của composer:
+ * thay đổi nội dung, phím tắt và mở ảnh đính kèm.
+ *
+ * Main features:
+ * - handleTextareaChange() : Cập nhật message, debounce checkMentions
+ * - handleKeyDown()        : Chuyển phím tới handler draft (undo/redo)
+ * - handleOpenImage()      : Mở ảnh tạm trong extension host
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import { useCallback, useRef, useEffect } from 'react';
+
+// ── Services ──
+import { extensionService } from '@/shared/platform/extension.service';
+
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseTextareaHandlersProps {
   setMessage: (value: string) => void;
   checkMentions?: (value: string) => void;
@@ -10,57 +29,40 @@ interface UseTextareaHandlersProps {
   ) => void;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useTextareaHandlers = ({
   setMessage,
   checkMentions,
   handleDraftKeyDown,
 }: UseTextareaHandlersProps) => {
-  const renderCountRef = useRef(0);
-  const changeCountRef = useRef(0);
-  const keyDownCountRef = useRef(0);
+  // ── Refs ──
 
-  // 🚀 PERF FIX: Debounce checkMentions to avoid expensive regex on every keystroke
-  const checkMentionsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const checkMentionsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 🚀 NEW: Debounce state updates for very large text
-  const setMessageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const setMessageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 🚀 PERF FIX #2: Store callback dependencies in refs to stabilize useCallback
   const checkMentionsRef = useRef(checkMentions);
   const handleDraftKeyDownRef = useRef(handleDraftKeyDown);
   const setMessageRef = useRef(setMessage);
 
-  // Sync refs when props change
   useEffect(() => {
     checkMentionsRef.current = checkMentions;
     handleDraftKeyDownRef.current = handleDraftKeyDown;
     setMessageRef.current = setMessage;
   }, [checkMentions, handleDraftKeyDown, setMessage]);
 
-  renderCountRef.current += 1;
 
   const handleTextareaChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      const changeStart = performance.now();
-      changeCountRef.current += 1;
       const value = e.target.value;
-      const hasAtSymbol = value.includes("@");
+      const hasAtSymbol = value.includes('@');
       const isVeryLargeText = value.length > 50000;
 
-      // 🚀 OPTIMIZATION: For very large text, use debounced state update
-      // but still update immediately for textarea responsiveness
       if (isVeryLargeText) {
-        // Clear any pending state update
         if (setMessageTimeoutRef.current) {
           clearTimeout(setMessageTimeoutRef.current);
         }
 
-        // Debounce React state update to avoid expensive re-renders
-        // Textarea will still update immediately (browser-native)
         setMessageTimeoutRef.current = setTimeout(() => {
           setMessageRef.current(value);
         }, 150);
@@ -87,7 +89,6 @@ export const useTextareaHandlers = ({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      keyDownCountRef.current += 1;
       handleDraftKeyDownRef.current(e, checkMentionsRef.current ?? (() => {}));
     },
     [], // 🚀 Empty deps - stable reference, reads latest callbacks from refs
@@ -97,7 +98,7 @@ export const useTextareaHandlers = ({
     const hostApi = extensionService;
     if (hostApi) {
       hostApi.postMessage({
-        command: "openTempImage",
+        command: 'openTempImage',
         content: file.content,
         filename: file.name,
       });

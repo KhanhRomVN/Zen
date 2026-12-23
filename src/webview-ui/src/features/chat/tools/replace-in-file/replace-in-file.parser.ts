@@ -1,5 +1,21 @@
+/**
+ * ------------------------------------------------------------------
+ * Replace In File Parser
+ * ------------------------------------------------------------------
+ * Parse nội dung tag replace_in_file thành params của tool, có fallback
+ * tên tag thay thế và báo lỗi khi thiếu tag đóng hoặc thiếu tham số.
+ *
+ * Main functions:
+ * - parseReplaceInFile() : Trả về ReplaceInFileParams, kèm _validationError nếu lỗi
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { detectMissingClosingTag } from "../../utils/tool_parser.util";
 import { extractParamValue } from "../../utils/tool_parser.util";
 
+// ─── Types ──────────────────────────────────────────────────────────────
 export interface ReplaceInFileParams {
   file_path: string;
   old_content: string;
@@ -10,33 +26,6 @@ export interface ReplaceInFileParams {
   /** Sandbox path gốc của claude trước khi map về workspace */
   original_path?: string;
 }
-
-/**
- * Helper function to detect missing closing tag
- */
-const detectMissingClosingTag = (
-  content: string,
-  paramName: string,
-  alternativeNames: string[] = [],
-): string | null => {
-  const allNames = [paramName, ...alternativeNames];
-
-  for (const name of allNames) {
-    const openingTag = new RegExp(`<${name}(?:\\s+[^>]*)?>`, "i");
-    const hasOpening = openingTag.test(content);
-
-    if (hasOpening) {
-      const closingTag = `</${name}>`;
-      const hasClosing = content.includes(closingTag);
-
-      if (!hasClosing) {
-        return name; // Found opening but missing closing
-      }
-    }
-  }
-
-  return null;
-};
 
 export const parseReplaceInFile = (
   innerContent: string,

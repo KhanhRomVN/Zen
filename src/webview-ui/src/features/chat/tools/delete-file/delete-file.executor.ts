@@ -1,51 +1,52 @@
+/**
+ * ------------------------------------------------------------------
+ * Delete File Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool delete_file: gửi yêu cầu xóa file tới extension và trả
+ * kết quả cho agent.
+ *
+ * Main features:
+ * - execute() : Gửi deleteFile và chờ phản hồi hoặc timeout
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { runFileRequest } from "../shared/run-file-request";
+
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
+} from "../../types/tool/executor.types";
 
+// ─── Class ──────────────────────────────────────────────────────────────
 export class DeleteFileExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     options: ExecutorOptions = {},
   ): Promise<string | null> {
-    const { getToolTimeout, extensionService, messageDispatcher } = context;
+    const filePath = action.params.file_path;
 
-    return new Promise((resolve) => {
-      const requestId = `delete-file-${Date.now()}-${Math.random()}`;
-      const filePath = action.params.file_path;
-
-      const sendRequest = () => extensionService.postMessage({
+    return runFileRequest({
+      action,
+      context,
+      requestPrefix: "delete-file",
+      filePath,
+      timeoutDetail: "Failed to delete file.",
+      buildMessage: (requestId, allowSensitive) => ({
         command: "deleteFile",
         file_path: filePath,
         requestId,
-      });
-
-      messageDispatcher.register(
-        requestId,
-        (msg) => {
-          if (msg.error) {
-            resolve(
-              `[delete_file for '${filePath}'] Result: Error - ${msg.error}`,
-            );
-            return;
-          }
-          resolve(
-            `[delete_file for '${filePath}'] Result: File deleted successfully`,
-          );
-        },
-        getToolTimeout(action.type),
-        () => {
-          const timeoutError = `Operation timed out after ${
-            getToolTimeout(action.type) / 1000
-          }s. Failed to delete file.`;
-          resolve(
-            `[delete_file for '${filePath}'] Result: Error - ${timeoutError}`,
-          );
-        },
-      );
-      sendRequest();
+        allowSensitive,
+      }),
+      onSuccess: () =>
+        `[delete_file for '${filePath}'] Result: File deleted successfully`,
+      fail: (error) =>
+        `[delete_file for '${filePath}'] Result: Error - ${error}`,
     });
   }
 }

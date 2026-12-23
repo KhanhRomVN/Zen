@@ -42,6 +42,8 @@ export interface ProviderModelDrawerProps {
   currentAccountId?: string;
   /** Effort hiện tại user đang chọn trên toolbar — dùng để giữ selection khi pick model */
   currentEffort?: EffortLevel;
+  /** Hiện UI chọn effort ngay trong drawer (bước chọn account) */
+  showEffortPicker?: boolean;
   onSelect: (model: {
     providerId: string;
     modelId: string;

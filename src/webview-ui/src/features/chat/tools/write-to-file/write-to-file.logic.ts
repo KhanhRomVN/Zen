@@ -1,16 +1,32 @@
+/**
+ * ------------------------------------------------------------------
+ * Write To File Logic
+ * ------------------------------------------------------------------
+ * Logic dùng chung của tool write_to_file: thống kê thay đổi file, mô
+ * tả action, tooltip, kiểm tra nội dung dồn một dòng và quét XML.
+ *
+ * Main features:
+ * - formatAction()            : Mô tả action kèm file_path
+ * - getFileChange()           : Đếm số dòng thêm
+
+ * - scanXmlFileChanges()      : Quét thay đổi file từ nội dung XML
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
 import type { ToolLogic } from "../tool-logic";
 
+// ─── Functions ──────────────────────────────────────────────────────────
 const countLines = (s: unknown): number =>
   typeof s === "string" && s.length > 0 ? s.split("\n").length : 0;
 
-const SINGLE_LINE_MIN_LENGTH = 100;
+// ─── Constants ──────────────────────────────────────────────────────────
 
 const WRITE_XML_PATTERN =
   /<write_to_file>\s*<file_path>([^<]+)<\/file_path>\s*<content>([\s\S]*?)<\/content>\s*<\/write_to_file>/g;
 
 const writeToFileLogic: ToolLogic = {
-  isFileMutation: true,
-
   formatAction: (action) =>
     `write_to_file: ${action.params.file_path || "unknown"}`,
 
@@ -20,20 +36,7 @@ const writeToFileLogic: ToolLogic = {
     deleted: false,
   }),
 
-  getCompletedTooltip: ({ lineCount }) =>
-    lineCount
-      ? `✓ File created (+${lineCount} lines)`
-      : "✓ File created successfully",
 
-  needsSingleLineReview: (params) => {
-    const content = params.content || "";
-    return !content.includes("\n") && content.length > SINGLE_LINE_MIN_LENGTH;
-  },
-
-  buildSingleLineRejection: (params) => {
-    const filePath = params.file_path || params.path || "unknown";
-    return `[write_to_file for '${filePath}'] Result: Error - Nội dung file bị dồn vào 1 dòng duy nhất (${params.content?.length || 0} ký tự). Vui lòng chia lại thành nhiều dòng với ngắt dòng (\\n) thực sự trước khi thực hiện write_to_file.`;
-  },
 
   scanXmlFileChanges: (content, changes) => {
     for (const match of content.matchAll(WRITE_XML_PATTERN)) {

@@ -11,16 +11,14 @@ import { useToolGroupState } from '../../../hooks/tools/useToolGroupState';
 
 // CONSTANTS
 import {
-  TOOL_ACTION_TYPES,
   EXECUTION_STATUS,
-  type TerminalStatus,
-} from '../../../constants/chat.constants';
+} from '../../../constants/execution-status.constants';
 import { isToolClickable } from '../../../tools/tool-tag.registry';
 
 // TYPES
 import { ToolAction } from '../../../processing/parsers/response/response.parser';
-import { Message } from '../../../types/message.types';
-import { GroupType } from '../../../types/renderer.types';
+import { Message } from '../../../types/chat/message.types';
+import { GroupType } from '../../../types/tool/renderer.types';
 
 // UTILS
 import { formatActionForDisplay } from '../../../processing/parsers/response/response.parser';
@@ -39,13 +37,12 @@ import { isActionHiddenByApproval } from '../../../services/tool_action.service'
 interface TagRouterProps {
   group: GroupType;
   messageId: string;
-  clickedActions: Set<string>;
+  dispatchedActionIds: Set<string>;
   rejectedActions?: Set<string>;
   onToolClick: (
     action: ToolAction,
     messageId: string,
     actionIndex: number,
-    type: (typeof TOOL_ACTION_TYPES)[keyof typeof TOOL_ACTION_TYPES],
   ) => void;
   executionState?: {
     total: number;
@@ -58,14 +55,11 @@ interface TagRouterProps {
   isRestored?: boolean;
   isLastGroup?: boolean;
   toolOutputs?: Record<string, { output: string; isError: boolean; terminalId?: string }>;
-  terminalStatus?: Record<string, TerminalStatus>;
+
   nextUserMessage?: Message;
   allMessages?: Message[];
   allActions?: ToolAction[];
   conversationId?: string;
-  singleLineReviewActions?: Record<string, { action: any; actionId: string; messageId: string }>;
-  onConfirmSingleLineAction?: (actionId: string) => void;
-  onRejectSingleLineAction?: (actionId: string) => void;
 
   onBackToHome?: (summary: string) => void;
   knownFilePaths?: Map<string, string>;
@@ -82,19 +76,12 @@ interface TagRouterProps {
   ) => void;
   isBlockedByPrecedingInteraction?: boolean;
   firstUnclickedActionIndex?: number;
-  /** Dangerous command warnings keyed by actionId */
-  dangerousCommands?: Record<
-    string,
-    { actionId: string; commandText: string; folderPath?: string; reason: string }
-  >;
-  onProceedDangerousCommand?: (actionId: string) => void;
-  onCancelDangerousCommand?: (actionId: string) => void;
 }
 
 const TagRouterInternal: React.FC<TagRouterProps> = ({
   group,
   messageId,
-  clickedActions,
+  dispatchedActionIds,
   rejectedActions,
   onToolClick,
   executionState,
@@ -104,14 +91,10 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
   isRestored = false,
   isLastGroup = true,
   toolOutputs,
-  terminalStatus,
   nextUserMessage,
   allMessages,
   allActions,
   conversationId,
-  singleLineReviewActions,
-  onConfirmSingleLineAction,
-  onRejectSingleLineAction,
 
   onBackToHome,
   knownFilePaths,
@@ -120,9 +103,6 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
   onSendMessage,
   isBlockedByPrecedingInteraction = false,
   firstUnclickedActionIndex,
-  dangerousCommands,
-  onProceedDangerousCommand,
-  onCancelDangerousCommand,
 }) => {
   const { rootPath } = useProject();
   // Handle UI blocks (markdown, code, question, error, warning)
@@ -144,17 +124,18 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
     );
   }
 
+  // Hook phải được gọi trước mọi early-return
+  const { fileStatsMap } = useToolGroupState({
+    toolGroup: group.type === 'tools' ? group.items : [],
+    messageId,
+  });
+
   if (group.type === 'question') {
     const hasQuestions = group.questions && group.questions.length > 0;
     const isAnswered = hasQuestions
       ? (group.questions ?? []).every((q: any) => group.questionAnswers?.[q.id] !== undefined)
       : !!group.selectedOption;
     if (!isAnswered && (!isLastMessage || !!nextUserMessage)) {
-      const dbgWin = window as any;
-      dbgWin.__zenQHidden = dbgWin.__zenQHidden || {};
-      if (!dbgWin.__zenQHidden[messageId]) {
-        dbgWin.__zenQHidden[messageId] = true;
-      }
       return null;
     }
     return (
@@ -162,7 +143,6 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
         questions={hasQuestions ? group.questions : undefined}
         options={!hasQuestions ? group.options : undefined}
         title={group.title}
-        optional={group.optional}
         selectedOption={group.selectedOption}
         questionAnswers={group.questionAnswers}
         disabled={!!nextUserMessage || isGenerating}
@@ -208,10 +188,7 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
     return (
       <ErrorRenderer
         content={group.content}
-        errorCode={group.errorCode}
         toolName={group.toolName}
-        isLast={isLastGroup}
-        isLastMessage={isLastMessage}
         maxHeight="300px"
       />
     );
@@ -223,7 +200,7 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
         label={group.label}
         message={group.message}
         warningColor="var(--vscode-editorWarning-foreground, #cca700)"
-        isPulsing={false}
+
       />
     );
   }
@@ -239,24 +216,16 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
 
   const toolGroup = group.items;
 
-  const { fileStatsMap } = useToolGroupState({
-    toolGroup,
-    messageId,
-    nextUserMessage,
-    conversationId,
-    isActiveGroup,
-    clickedActions,
-    onToolClick,
-  });
-
   if (!toolGroup || toolGroup.length === 0) return null;
 
   const firstAction = toolGroup[0].action;
   const toolType = firstAction.type;
   const isLastItemInList = isLastGroup;
 
-  if (firstAction.isError) {
-    // ASSUMED: tool call lỗi/không hợp lệ hiển thị như markdown
+  const toolDef = getToolDef(toolType);
+
+  if (firstAction.isError && !toolDef?.loadRenderer) {
+    // ASSUMED: tool call lỗi không có renderer riêng thì hiển thị như markdown
     return (
       <MarkdownRenderer
         content={`**${toolType}**: ${firstAction.errorMessage || 'Unknown error occurred'}`}
@@ -264,9 +233,7 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
       />
     );
   }
-
-  const toolDef = getToolDef(toolType);
-  if (toolDef?.category === 'ui') {
+  if (toolDef?.hidden) {
     return null;
   }
 
@@ -276,7 +243,7 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
       <>
         {toolGroup.map(({ action, index }) => {
           const actionId = `${messageId}-action-${index}`;
-          const isClicked = clickedActions.has(actionId);
+          const isClicked = dispatchedActionIds.has(actionId);
 
           if (
             toolDef.hideUntilApproved &&
@@ -305,16 +272,9 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
                 onToolClick={onToolClick}
                 conversationId={conversationId}
                 mergedItems={toolGroup.length > 1 ? toolGroup : undefined}
-                rejectedActions={rejectedActions}
-                singleLineReviewActions={singleLineReviewActions}
-                onConfirmSingleLineAction={onConfirmSingleLineAction}
-                onRejectSingleLineAction={onRejectSingleLineAction}
-                terminalStatus={terminalStatus}
+
                 nextUserMessage={nextUserMessage}
                 rootPath={rootPath}
-                dangerousCommand={dangerousCommands?.[actionId]}
-                onProceedDangerousCommand={onProceedDangerousCommand}
-                onCancelDangerousCommand={onCancelDangerousCommand}
               />
             </motion.div>
           );
@@ -342,7 +302,7 @@ const TagRouterInternal: React.FC<TagRouterProps> = ({
               width: 'fit-content',
             }}
             onClick={() => {
-              if (isToolClickable(action.type)) onToolClick(action, messageId, index, 'accept');
+              if (isToolClickable(action.type)) onToolClick(action, messageId, index);
             }}
           >
             <span

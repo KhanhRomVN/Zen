@@ -1,12 +1,26 @@
+/**
+ * ------------------------------------------------------------------
+ * useUIState
+ * ------------------------------------------------------------------
+ * Quản lý toàn bộ state liên quan đến UI của chat: tìm kiếm, tạm dừng
+ * auto-scroll, các modal/dropdown và project context.
+ *
+ * Main features:
+ * - State tìm kiếm (isSearchOpen, searchQuery)
+ * - State tạm dừng auto-scroll
+ * - State modal/dropdown (project structure, changes, project context)
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useState, useRef } from "react";
 
-/**
- * Hook to manage all UI-related state (modals, dropdowns, search)
- */
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useUIState = () => {
-  const renderCountRef = useRef(0);
-  renderCountRef.current += 1;
+  // ── Refs ──
 
+  // ── State ──
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [autoScrollPaused, setAutoScrollPaused] = useState(false);

@@ -1,32 +1,21 @@
+/**
+ * ------------------------------------------------------------------
+ * Tool Logic
+ * ------------------------------------------------------------------
+ * Kiểu ToolLogic và các hàm tra logic dùng chung của từng tool.
+ *
+ * Main features:
+ * - ToolLogic      : Interface logic của một tool
+ * - ToolFileChange : Thống kê thay đổi file của tool
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import { useSyncExternalStore } from "react";
-import { TOOL_DEFS, getToolDef } from "./tool.registry";
+import { getToolDef } from "./tool.registry";
 
-export interface ToolFileChange {
-  additions: number;
-  deletions: number;
-  deleted: boolean;
-}
-
-export type XmlFileChangeMap = Map<
-  string,
-  { additions: number; deletions: number }
->;
-
-export interface ToolLogic {
-  isFileMutation?: boolean;
-  formatAction?: (action: { params: Record<string, any> }) => string;
-  getFileChange?: (params: Record<string, any>) => ToolFileChange | null;
-  getCompletedTooltip?: (ctx: {
-    lineCount?: number;
-    lineRange?: string;
-    fileCount?: number;
-    matchCount?: number;
-    diffStats?: { added: number; removed: number } | null;
-  }) => string;
-  needsSingleLineReview?: (params: Record<string, any>) => boolean;
-  buildSingleLineRejection?: (params: Record<string, any>) => string;
-  scanXmlFileChanges?: (content: string, changes: XmlFileChangeMap) => void;
-}
+import type { ToolLogic, ToolFileChange, XmlFileChangeMap } from "./tool-logic.types";
+export type { ToolLogic, ToolFileChange, XmlFileChangeMap };
 
 const getLogicLoader = (name: string) => getToolDef(name)?.loadLogic;
 
@@ -64,12 +53,6 @@ export const getToolLogic = (name: string): ToolLogic | undefined => {
   return cache.get(name);
 };
 
-export const preloadToolLogic = (): Promise<unknown> =>
-  Promise.all(
-    TOOL_DEFS.filter((def) => def.loadLogic).map((def) => loadToolLogic(def.id)),
-  );
-
-export const getAllToolLogic = (): ToolLogic[] => Array.from(cache.values());
 
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
@@ -80,10 +63,8 @@ const subscribe = (cb: () => void) => {
 
 /** Re-render khi có module logic mới được import động xong — dùng làm dependency cho useMemo. */
 export const useToolLogicVersion = (): number => {
-  void preloadToolLogic();
   return useSyncExternalStore(subscribe, () => version);
 };
 
 export const isFileMutationTool = (name: string): boolean =>
-  !!getToolLogic(name)?.isFileMutation;
-void preloadToolLogic();
+  !!getToolDef(name)?.isFileMutation;

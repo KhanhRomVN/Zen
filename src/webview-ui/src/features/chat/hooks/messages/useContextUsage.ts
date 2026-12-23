@@ -1,18 +1,37 @@
-import { useMemo, useRef } from "react";
-import { Message } from "../../types/message.types";
+/**
+ * ------------------------------------------------------------------
+ * useContextUsage
+ * ------------------------------------------------------------------
+ * Tính lượng token context đã dùng của cuộc hội thoại theo cách tăng
+ * dần, chỉ cộng thêm các message mới khi có thể.
+ *
+ * Main features:
+ * - Cộng dồn prompt/completion/total token từ danh sách message
+ * - Bỏ qua message đã bị huỷ
+ * - Cache kết quả trước đó để tính incremental
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
+import { useMemo, useRef } from "react";
+
+// ── Types ──
+import { Message } from "../../types/chat/message.types";
+
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface ContextUsage {
   prompt: number;
   completion: number;
   total: number;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 /**
  * Hook to calculate context token usage with incremental computation
  */
 export const useContextUsage = (messages: Message[]): ContextUsage => {
-  const renderCountRef = useRef(0);
-  renderCountRef.current += 1;
+  // ── Refs ──
 
   const lastContextUsageLengthRef = useRef(0);
   const lastContextUsageRef = useRef<ContextUsage>({
@@ -21,6 +40,7 @@ export const useContextUsage = (messages: Message[]): ContextUsage => {
     total: 0,
   });
 
+  // ── Derived ──
   const contextUsage = useMemo(() => {
     const canUseIncremental =
       messages.length >= lastContextUsageLengthRef.current;

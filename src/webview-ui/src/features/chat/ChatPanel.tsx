@@ -1,18 +1,38 @@
+/**
+ * ------------------------------------------------------------------
+ * ChatPanel
+ * ------------------------------------------------------------------
+ * Component gốc của feature chat: ghép ChatHeader, ChatBody và
+ * ChatFooter, khởi tạo phiên chat (useChatSession) và state UI
+ * (useUIState) rồi truyền xuống các thành phần con.
+ *
+ * Main features:
+ * - Khởi tạo session chat từ currentChat và initialMessageData
+ * - Render header, body (danh sách message đã parse) và footer
+ * - Điều phối quay về trang chủ kèm summary (handleBackToHome)
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import React, { useCallback } from "react";
+
+// ── UI ──
 import { motion } from "motion/react";
 import { FADE_UP, PANEL_ENTER, TRANSITION_BASE } from "@/shared/motion/motion.presets";
-
-import { useChatSession } from "./hooks/llm/useChatSession";
-
-import { useUIState } from "./hooks/ui/useUIState";
-import type { InitialMessageData } from "./hooks/llm/useChatSession";
-
-import { ChatSession } from "./types/chat.types";
-
 import ChatHeader from "./components/ChatHeader";
 import ChatBody from "./components/chatbody/ChatBody";
 import ChatFooter from "./components/ChatFooter";
 
+// ── Hooks ──
+import { useChatSession } from "./hooks/llm/useChatSession";
+import { useUIState } from "./hooks/ui/useUIState";
+import type { InitialMessageData } from "./hooks/llm/useChatSession";
+
+// ── Types ──
+import { ChatSession } from "./types/chat/chat.types";
+
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface ChatPanelProps {
   currentChat: ChatSession | null;
   onBack: (contentToReturn?: string) => void;
@@ -26,6 +46,7 @@ interface ChatPanelProps {
   workflowAgentId?: string | null;
 }
 
+// ─── Component ──────────────────────────────────────────────────────────
 const ChatPanel: React.FC<ChatPanelProps> = ({
   currentChat,
   onBack,
@@ -34,7 +55,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   onClearInitialData,
   workflowAgentId,
 }) => {
-
+  // ── State ──
   const ui = useUIState();
 
   const session = useChatSession({
@@ -45,8 +66,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     workflowAgentId,
   });
 
+  // ── Derived ──
   const { messages } = session;
 
+
+  // ── Callbacks ──
   const handleBackToHome = useCallback(
     (summary: string) => {
       onBack(summary);
@@ -54,8 +78,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     [onBack],
   );
 
-  const firstRequestMessage = messages.find((m) => m.role === "user");
-
+  // ── Render ──
   return (
     <motion.div
       className="chat-panel"
@@ -87,15 +110,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         isProcessing={session.isProcessing}
         isContinuing={session.isContinuing}
         onSendToolRequest={session.memoizedHandleToolRequest}
-        onSendMessage={session.memoizedWrappedSendMessage}
+        onSendMessage={session.wrappedSendMessage}
         executionState={session.executionState}
         toolOutputs={session.toolOutputs}
-        terminalStatus={session.terminalStatus}
-        firstRequestMessageId={firstRequestMessage?.id}
         onLoadConversation={onLoadConversation}
         conversationId={session.currentConversationId}
         workflowAgentId={workflowAgentId}
-        onToolAction={session.handleToolAction}
+
         onSelectOption={session.handleSelectOption}
         isRestored={session.isRestored}
 
@@ -103,9 +124,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         onRevertConversation={session.handleRevertConversation}
         onAutoScrollPausedChange={ui.setAutoScrollPaused}
         scrollToBottomRef={session.scrollToBottomRef}
-        singleLineReviewActions={session.singleLineReviewActions}
-        onConfirmSingleLineAction={session.confirmSingleLineAction}
-        onRejectSingleLineAction={session.rejectSingleLineAction}
+
         isSearchOpen={ui.isSearchOpen}
         searchQuery={ui.searchQuery}
         onSearchQueryChange={ui.setSearchQuery}
@@ -118,9 +137,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         isLoadingConversation={session.isLoadingConversation}
         canRegenerate={session.canRegenerate}
         toolFormat={session.conversationToolFormat}
-        dangerousCommands={session.dangerousCommands}
-        onProceedDangerousCommand={session.proceedDangerousCommand}
-        onCancelDangerousCommand={session.cancelDangerousCommand}
       />
 
       <motion.div

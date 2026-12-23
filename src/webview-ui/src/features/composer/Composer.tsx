@@ -1,3 +1,4 @@
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
 import * as React from 'react';
 import { Plus, X } from 'lucide-react';
 import { extensionService } from '@/shared/platform/extension.service';
@@ -25,7 +26,7 @@ import { MentionPopup } from './components/MentionPopup';
 import ModelAccountPickerDrawer from './components/ModelAccountPickerDrawer';
 import { ModelAccountBadge } from './components/ModelAccountBadge';
 
-import { ProviderConnectionStore } from '@/features/chat/stores/provider_connection.store';
+
 
 export const ComposerStyles = () => (
   <style>{`
@@ -375,7 +376,7 @@ export const ComposerToolbarLeft = ({
             setSystemPromptMode(mode);
           }}
 
-          toolFormat={conversationToolFormat ?? 'xml'}
+          toolFormat={conversationToolFormat ?? DEFAULT_TOOL_FORMAT}
           onToolFormatToggle={() => {
             onConversationToolFormatToggle?.();
           }}
@@ -387,7 +388,7 @@ export const ComposerToolbarLeft = ({
           formatOnly
           systemPromptMode={systemPromptMode}
           onSelectSystemPromptMode={() => {}}
-          toolFormat={conversationToolFormat ?? 'xml'}
+          toolFormat={conversationToolFormat ?? DEFAULT_TOOL_FORMAT}
           onToolFormatToggle={() => {
             onConversationToolFormatToggle?.();
           }}

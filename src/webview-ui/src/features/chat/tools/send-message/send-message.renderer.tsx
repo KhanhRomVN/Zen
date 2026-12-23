@@ -1,28 +1,41 @@
+/**
+ * ------------------------------------------------------------------
+ * Send Message Renderer
+ * ------------------------------------------------------------------
+ * Render tool send_message: agent nhận, thông tin model và nội dung tin nhắn.
+ *
+ * Main features:
+ * - SendMessageRenderer : Render tool send_message
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// STORES
+// ── Stores ──
 import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
-import {
-  AGENT_TYPE_COLORS,
-  type AgentType,
-} from "@/features/chat/types/agents.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
+import type { AgentType } from "@/features/chat/types/agent/agents.types";
+import { AGENT_TYPE_COLORS } from "@/features/chat/constants/agents.constants";
 
-// UTILS
-import { getNextUserMessage } from "@/features/chat/utils/renderer_utils.util";
-import { getFaviconUrl } from "@/features/chat/utils/chat_header.util";
+// ── Utils ──
+import { getNextUserMessage } from "@/features/chat/utils/renderer.util";
+import { getFaviconUrl } from '@/shared/utils/favicon.util';
+import { ProviderConnectionTypeStore } from '@/features/chat/stores/provider_connection_type.store';
 
-// COMPONENTS
+// ── Components ──
 import ErrorBlock from "../error/ErrorBlock";
 import { humanizeAgentId, useAgentConfigInfo } from "../shared/agent-card";
 import { ToolRow } from "../shared/tool-row";
 import { Reveal } from "../shared/reveal";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer cho tool send_message.
@@ -48,7 +61,7 @@ export const SendMessageRenderer: React.FC<BaseRendererProps> = ({
   const outputEntry = toolOutputs?.[actionId];
   const output = outputEntry?.output || "";
   const isError =
-    !!outputEntry?.isError || !!validationError || output.includes("Error -");
+    !!outputEntry?.isError || !!validationError;
   const nextUserMessage = getNextUserMessage(allMessages || [], messageId);
   const isCompleted =
     !!outputEntry || isActionClicked || isError || !!nextUserMessage;
@@ -70,7 +83,7 @@ export const SendMessageRenderer: React.FC<BaseRendererProps> = ({
       <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
         {info.providerId && (
           <img
-            src={getFaviconUrl(info.providerId)}
+            src={getFaviconUrl(ProviderConnectionTypeStore.getWebsite(info.providerId), 64)}
             alt=""
             draggable={false}
             style={{ width: 12, height: 12, borderRadius: 2, flexShrink: 0 }}
@@ -130,7 +143,7 @@ export const SendMessageRenderer: React.FC<BaseRendererProps> = ({
     >
       <ToolRow
         toolIcon="mail"
-        name={getToolLabel(TOOL_REGISTRY.sendMessage.id)}
+        name={getToolLabel(TOOL_IDS.SEND_MESSAGE)}
         value={valueNode}
         subText={subText}
         tone={tone}

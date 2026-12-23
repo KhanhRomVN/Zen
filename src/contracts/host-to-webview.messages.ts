@@ -5,7 +5,6 @@ import type { WebviewToHostCommand } from "./webview-to-host.messages";
 export const HOST_TO_WEBVIEW_EVENTS = [
   "commandExecuted",
   "terminalOutput",
-  "terminalStatusChanged",
   "updateTheme",
   "conversationReverted",
   "conversationRevertedError",
@@ -13,7 +12,6 @@ export const HOST_TO_WEBVIEW_EVENTS = [
   "workspaceFoldersResponse",
   "revertPreviewResult",
   "closeTerminalResult",
-  "dangerousCommandDetected",
   "validateFuzzyMatchResult",
 ] as const;
 
@@ -40,7 +38,7 @@ export interface HostEventPayloadMap {
     error?: string;
   };
   terminalOutput: { terminalId: string; data: string };
-  terminalStatusChanged: { terminalId: string; status: string };
+
   updateTheme: { theme: number; themeId?: string; themeVersion?: number };
   conversationReverted: { conversationId: string };
   conversationRevertedError: { error: string };
@@ -60,13 +58,6 @@ export interface HostEventPayloadMap {
     terminalId?: string;
     actionId?: string;
     success: boolean;
-  };
-  dangerousCommandDetected: {
-    requestId?: string;
-    actionId?: string;
-    commandText: string;
-    folderPath?: string;
-    reason: string;
   };
   validateFuzzyMatchResult: {
     id?: string;

@@ -1,4 +1,18 @@
 /**
+ * ------------------------------------------------------------------
+ * Closing Tag Finder
+ * ------------------------------------------------------------------
+ * Tìm vị trí của closing tag trong nội dung response, bỏ qua các tag
+ * nằm trong backtick, comment hoặc chuỗi để không nhận nhầm closing
+ * tag bên trong code block.
+ *
+ * Main functions:
+ * - findClosingTagPosition() : Trả về vị trí closing tag, -1 nếu không có
+ * ------------------------------------------------------------------
+ */
+
+// ─── Functions ──────────────────────────────────────────────────────────
+/**
  * Find the position of a closing tag while respecting backtick, comment, and string contexts.
  * This ensures that closing tags inside code blocks, comments, or strings are not mistakenly
  * detected as actual closing tags.

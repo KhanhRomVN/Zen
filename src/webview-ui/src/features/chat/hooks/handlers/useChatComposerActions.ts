@@ -1,9 +1,9 @@
-import React, { useRef, useCallback, useEffect, useState } from "react";
-import { Message } from "../../types/message.types";
-import { ChatSession } from "../../types/chat.types";
-import { extensionService } from "@/shared/platform/extension.service";
-import { saveConversation } from "../../services/conversation.service";
-import { useQueuedMessageStore } from "../../stores/queued_message.store";
+import React, { useRef, useCallback, useEffect, useState } from 'react';
+import { Message } from '../../types/chat/message.types';
+import { ChatSession } from '../../types/chat/chat.types';
+import { extensionService } from '@/shared/platform/extension.service';
+import { saveConversation } from '../../services/conversation.service';
+import { useQueuedMessageStore } from '../../stores/queued_message.store';
 
 interface UseChatComposerActionsProps {
   message: string;
@@ -32,18 +32,13 @@ interface UseChatComposerActionsProps {
   currentConversationId: string | null;
   messages: Message[];
   currentChat: ChatSession | null;
-  stopGeneration: () => void;
+  stopGeneration: () => boolean;
   setIsProcessing: (value: boolean) => void;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   isStoppedRef: React.MutableRefObject<boolean>;
-  /** Đang bận (đợi response / chạy tool / question): handleSend sẽ đưa message vào hàng đợi thay vì gửi */
   isBusy?: boolean;
 }
 
-/**
- * Hook điều phối composer send/stop callbacks trong Chat boundary.
- * Không xử lý host-originated message action events.
- */
 export const useChatComposerActions = ({
   message,
   setMessage,
@@ -73,9 +68,6 @@ export const useChatComposerActions = ({
   isBusyRef.current = isBusy;
   const conversationIdRef = useRef(currentConversationId);
   conversationIdRef.current = currentConversationId;
-  const renderCountRef = useRef(0);
-  const sendCountRef = useRef(0);
-  const stopCountRef = useRef(0);
 
   // 🚀 PERFORMANCE FIX: Use refs to avoid re-creating handleSend on every state change
   const messageRef = useRef(message);
@@ -114,11 +106,9 @@ export const useChatComposerActions = ({
     clearInvalidExternalFiles,
   ]);
 
-  renderCountRef.current += 1;
 
   const handleSend = useCallback(
     (model: any, account: any) => {
-      sendCountRef.current += 1;
 
       // 🚀 PERF: Read from refs instead of closure
       const currentMessage = messageRef.current;
@@ -128,14 +118,16 @@ export const useChatComposerActions = ({
 
       // Check for invalid external files before sending
       if (currentInvalidFiles && currentInvalidFiles.length > 0) {
-        console.error(`[Zen] handleSend | BLOCKED - has invalid files: ${currentInvalidFiles.length}`);
+        console.error(
+          `[Zen] handleSend | BLOCKED - has invalid files: ${currentInvalidFiles.length}`,
+        );
         console.error(`[Zen] handleSend | Invalid files:`, currentInvalidFiles);
-        
+
         const hostApi = extensionService;
-        const message = `Cannot send message due to invalid file(s):\n${currentInvalidFiles.map((f) => `• ${f.name}: ${f.reason}`).join("\n")}\n\nPlease remove these files and try again.`;
+        const message = `Cannot send message due to invalid file(s):\n${currentInvalidFiles.map((f) => `• ${f.name}: ${f.reason}`).join('\n')}\n\nPlease remove these files and try again.`;
         if (hostApi) {
           hostApi.postMessage({
-            command: "showError",
+            command: 'showError',
             message: message,
           });
         } else {
@@ -144,11 +136,7 @@ export const useChatComposerActions = ({
         return;
       }
 
-      if (
-        currentMessage.trim() ||
-        currentFiles.length > 0 ||
-        currentItems.length > 0
-      ) {        
+      if (currentMessage.trim() || currentFiles.length > 0 || currentItems.length > 0) {
         // Filter out images with errors before sending
         const validFiles = currentFiles.filter((file: any) => !file.error);
         const errorFiles = currentFiles.filter((file: any) => file.error);
@@ -165,8 +153,11 @@ export const useChatComposerActions = ({
         if (isBusyRef.current) {
           useQueuedMessageStore
             .getState()
-            .enqueue(conversationIdRef.current ?? "", currentMessage, [...validFiles, ...currentItems]);
-          setMessageRef.current("");
+            .enqueue(conversationIdRef.current ?? '', currentMessage, [
+              ...validFiles,
+              ...currentItems,
+            ]);
+          setMessageRef.current('');
           clearDraftRef.current();
           clearFilesRef.current();
           clearAttachedItemsRef.current();
@@ -174,7 +165,7 @@ export const useChatComposerActions = ({
           undoStackRef.current = [];
           undoIndexRef.current = -1;
           if (textareaRef.current) {
-            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height = 'auto';
           }
           return;
         }
@@ -191,8 +182,8 @@ export const useChatComposerActions = ({
           undefined,
           undefined,
         );
-                
-        setMessageRef.current("");
+
+        setMessageRef.current('');
         clearDraftRef.current();
         clearFilesRef.current();
         clearAttachedItemsRef.current();
@@ -200,13 +191,11 @@ export const useChatComposerActions = ({
         undoStackRef.current = [];
         undoIndexRef.current = -1;
         if (textareaRef.current) {
-          textareaRef.current.style.height = "auto";
+          textareaRef.current.style.height = 'auto';
         }
-        
       } else {
         console.warn(`[Zen] handleSend | BLOCKED - no message, files, or items to send`);
       }
-      
     },
     [
       // 🚀 PERF: ALL deps via refs — handleSend is now PERMANENTLY STABLE
@@ -219,18 +208,16 @@ export const useChatComposerActions = ({
   );
 
   const handleStopGeneration = useCallback(() => {
-    const callStartTime = performance.now();
-    stopCountRef.current += 1;
 
     // P0-04B FINAL FIX: Compute new state outside updater from props.messages
     isStoppedRef.current = true;
-    stopGeneration();
+    const discarded = stopGeneration();
     setIsProcessing(false);
+    if (discarded) return;
 
     // Find last uncancelled assistant message in current messages
     const lastAssistantIdx = [...messages].reduceRight(
-      (found, m, i) =>
-        found === -1 && m.role === "assistant" && !m.isCancelled ? i : found,
+      (found, m, i) => (found === -1 && m.role === 'assistant' && !m.isCancelled ? i : found),
       -1,
     );
 
@@ -260,14 +247,7 @@ export const useChatComposerActions = ({
       currentChat || undefined,
       true,
     );
-  }, [
-    messages,
-    stopGeneration,
-    setIsProcessing,
-    setMessages,
-    currentChat,
-    currentConversationId,
-  ]);
+  }, [messages, stopGeneration, setIsProcessing, setMessages, currentChat, currentConversationId]);
 
   return {
     handleSend,

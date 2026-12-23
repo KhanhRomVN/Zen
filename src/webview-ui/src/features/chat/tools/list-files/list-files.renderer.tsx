@@ -1,29 +1,43 @@
+/**
+ * ------------------------------------------------------------------
+ * List Files Renderer
+ * ------------------------------------------------------------------
+ * Render tool list_files: hiển thị thư mục dạng cây.
+ *
+ * Main features:
+ * - ListFilesRenderer : Render tool list_files
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// SERVICES
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
+// ── Utils ──
 import {
   getNextUserMessage,
   buildTreeFromPaths,
-} from "../../utils/renderer_utils.util";
+} from "../../utils/renderer.util";
 
-// ICONS
+// ── UI ──
 import { getFolderIconPath } from "@/shared/files/file_icon_mapper.util";
 
-// COMPONENTS
+// ── Components ──
 import { TreeBlock } from "@/shared/components/ui/TreeBlock";
 import ErrorBlock from "../error/ErrorBlock";
 import { ToolRow } from "../shared/tool-row";
 import { Reveal } from "../shared/reveal";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export const ListFilesRenderer: React.FC<BaseRendererProps> = ({
   action,
@@ -140,7 +154,7 @@ export const ListFilesRenderer: React.FC<BaseRendererProps> = ({
       <ToolRow
         toolIcon="list"
         fileIcon={getFolderIconPath(rawPath)}
-        name={getToolLabel(TOOL_REGISTRY.listFiles.id)}
+        name={getToolLabel(TOOL_IDS.LIST_FILES)}
         value={displayName}
         branch
         subText={subParts.join(" · ")}

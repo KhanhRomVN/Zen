@@ -1,5 +1,17 @@
+/**
+ * ------------------------------------------------------------------
+ * Multi Choice Question
+ * ------------------------------------------------------------------
+ * Câu hỏi chọn nhiều đáp án trong khối question.
+ *
+ * Main features:
+ * - MultiChoiceQuestion : Component câu hỏi chọn nhiều
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
-import { Question } from "@/features/chat/types/message.types";
+import { Question } from "@/features/chat/types/chat/message.types";
 import "./QuestionBlock.css";
 
 interface MultiChoiceQuestionProps {

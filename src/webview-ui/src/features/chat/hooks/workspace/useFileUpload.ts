@@ -1,10 +1,28 @@
+/**
+ * ------------------------------------------------------------------
+ * useFileUpload
+ * ------------------------------------------------------------------
+ * Cung cấp hàm upload file cục bộ lên backend và trả về danh sách file
+ * tham chiếu để đưa vào request chat.
+ *
+ * Main features:
+ * - uploadFiles() : Upload file chưa có file_id, tái sử dụng file đã upload
+ * - Bỏ qua các item đính kèm (attached, skill, terminal, snippet, external)
+ * - Truyền conversationId để backend gắn file đúng conversation
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useCallback } from "react";
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 /**
  * Hook that provides a function to upload local files to the backend
  * and return their file objects for use in chat requests.
  */
 export const useFileUpload = (apiUrl: string) => {
+  // ── Callbacks ──
   /**
    * Uploads an array of file objects to the backend.
    * Files that already have a `file_id` are passed through as-is.

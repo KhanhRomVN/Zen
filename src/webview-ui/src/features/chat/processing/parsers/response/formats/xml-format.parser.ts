@@ -1,13 +1,13 @@
 import { parseToolAction } from "../../../../utils/tool_parser.util";
 import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
-import { parseMarkdown } from "../../content/markdown.parser";
-import { parseQuestion } from "../../content/question.parser";
-import { parseThinking } from "../../content/thinking.parser";
-import { parseConversationTitle } from "../../content/conversation-title.parser";
+import { parseMarkdown } from "../../../../tools/markdown/markdown.parser";
+import { parseQuestion } from "../../../../tools/question/question.parser";
+import { parseThinking } from "../../../../tools/thinking/thinking.parser";
+import { parseConversationTitle } from "../../../../tools/conversation-title/conversation-title.parser";
 import { findClosingTagPosition } from "../../syntax/closing-tag-finder";
 import { createToolAction } from "../../tool-calls/tool-action.factory";
-import type { ContentBlock } from "../../../../types/renderer.types";
-import type { ParsedResponse, ToolAction } from '../../../../types/response.types';
+import type { ContentBlock } from "../../../../types/tool/renderer.types";
+import type { ParsedResponse, ToolAction } from '../../../../types/chat/response.types';
 
 const DEBUG_PARSER =
   typeof window !== "undefined" &&
@@ -16,10 +16,6 @@ const DEBUG_PARSER =
 export const parseAIResponseXml = (
   content: string,
 ): ParsedResponse => {
-  // Track parsing sequence for debugging
-  const parsingSequence: { index: number; tag: string; subTags?: string[] }[] =
-    [];
-  let sequenceCounter = 0;
 
   const result: ParsedResponse = {
     followupQuestion: null,
@@ -280,31 +276,6 @@ export const parseAIResponseXml = (
       if (isClosed) {
         const innerContent = match[1];
 
-        // Extract sub-tags for debugging
-        const extractSubTags = (content: string): string[] => {
-          const subTagRegex =
-            /<([a-zA-Z_][a-zA-Z0-9_]*?)(?:\s+[^>]*)?>[\s\S]*?<\/\1>/g;
-          const selfClosingRegex =
-            /<([a-zA-Z_][a-zA-Z0-9_]*?)(?:\s+[^>]*)?\/>/g;
-          const subTags = new Set<string>();
-
-          let match;
-          while ((match = subTagRegex.exec(content)) !== null) {
-            subTags.add(match[1]);
-          }
-          while ((match = selfClosingRegex.exec(content)) !== null) {
-            subTags.add(match[1]);
-          }
-
-          return Array.from(subTags);
-        };
-
-        const subTags = extractSubTags(innerContent || "");
-        parsingSequence.push({
-          index: ++sequenceCounter,
-          tag: toolName,
-          ...(subTags.length > 0 ? { subTags } : {}),
-        });
 
         if (toolName === "markdown") {
           const raw = innerContent || "";
@@ -350,167 +321,9 @@ export const parseAIResponseXml = (
           }
         } else if (toolName === "question") {
           // Explicit <question> tag - supports both legacy and new schema
-          const options: string[] = [];
-          let title: string | undefined = undefined;
-          const questions: import("../../../../types/message.types").Question[] = [];
-
-          // Extract title if present (legacy)
-          const titleMatch =
-            /<question_title>([\s\S]*?)<\/question_title>/i.exec(
-              innerContent || "",
-            );
-          if (titleMatch) {
-            title = titleMatch[1].trim();
-          }
-
-          // Try to parse new schema with <q> elements
-          // Support both self-closing (<q ... />) and non-self-closing (<q ...>...</q>) tags
-          // Use a more robust approach: find each <q> tag individually
-          let hasNewSchema = false;
-          const content = innerContent || "";
-
-          // Count total <q> tags found (both self-closing and non-self-closing)
-          const qTagCount = (content.match(/<q\s+id=/gi) || []).length;
-
-          // Find all <q> tags using a more reliable approach
-          // We'll process each tag by finding the opening <q and then finding the matching closing </q> or />
-          let searchIndex = 0;
-          let processedCount = 0;
-
-          while (searchIndex < content.length) {
-            // Find the next <q tag
-            const qStart = content.indexOf("<q ", searchIndex);
-            if (qStart === -1) break;
-
-            // Find the end of the opening tag (> or />)
-            let tagEnd = -1;
-            let isSelfClosing = false;
-            let depth = 0;
-            let i = qStart + 2;
-
-            while (i < content.length) {
-              if (content[i] === "<" && content[i + 1] === "/") {
-                // Closing tag - we're not inside the opening tag anymore
-                break;
-              }
-              if (content[i] === ">" && content[i - 1] === "/") {
-                // Self-closing: />
-                isSelfClosing = true;
-                tagEnd = i;
-                break;
-              }
-              if (content[i] === ">") {
-                tagEnd = i;
-                break;
-              }
-              i++;
-            }
-
-            if (tagEnd === -1) {
-              // No closing > found, move past this tag
-              searchIndex = qStart + 2;
-              continue;
-            }
-
-            // Extract the opening tag attributes
-            const openTag = content.substring(qStart, tagEnd + 1);
-            const idMatch = openTag.match(/id="([^"]+)"/);
-            const typeMatch = openTag.match(/type="([^"]+)"/);
-            // Support both double quotes and single quotes for label attribute
-            // Handle HTML entities and decode them
-            let qLabel = "";
-            const doubleQuoteMatch = openTag.match(/label="([^"]*)"/);
-            const singleQuoteMatch = openTag.match(/label='([^']*)'/);
-            if (doubleQuoteMatch) {
-              qLabel = doubleQuoteMatch[1].trim();
-            } else if (singleQuoteMatch) {
-              qLabel = singleQuoteMatch[1].trim();
-            }
-
-            // Decode HTML entities if present
-            if (qLabel) {
-              const textarea = document.createElement("textarea");
-              textarea.innerHTML = qLabel;
-              qLabel = textarea.value;
-            }
-
-            if (!idMatch || !typeMatch) {
-              searchIndex = tagEnd + 1;
-              continue;
-            }
-
-            hasNewSchema = true;
-            const qId = idMatch[1].trim();
-            const qType =
-              typeMatch[1].trim() as import("../../../../types/message.types").QuestionType;
-            // qLabel is now set above via double/single quote detection
-
-            let qInner = "";
-            let closeTagEnd = tagEnd;
-
-            if (!isSelfClosing) {
-              // Find the matching closing </q>
-              let closeIndex = content.indexOf("</q>", tagEnd + 1);
-              if (closeIndex === -1) {
-                // No closing tag found, treat as self-closing
-                closeTagEnd = tagEnd;
-              } else {
-                // Extract inner content between opening and closing tags
-                qInner = content.substring(tagEnd + 1, closeIndex);
-                closeTagEnd = closeIndex + 4; // length of </q>
-              }
-            } else {
-              closeTagEnd = tagEnd + 1;
-            }
-
-            const qOptions: string[] = [];
-            // Only try to extract options if there is inner content
-            if (qInner.trim()) {
-              const optionRegex = /<option>([\s\S]*?)<\/option>/gi;
-              let optMatch;
-              while ((optMatch = optionRegex.exec(qInner)) !== null) {
-                if (optMatch[1].trim()) {
-                  qOptions.push(optMatch[1].trim());
-                }
-              }
-            }
-
-            // For single/multi, ensure we have at least 2 options
-            // For text/confirm, no options needed - skip validation
-            if (qType === "single" || qType === "multi") {
-              if (qOptions.length < 2) {
-                console.warn(
-                  `[Zen][Question] ⚠️ SKIPPING question "${qId}" - type ${qType} needs at least 2 options, got ${qOptions.length}`,
-                );
-                searchIndex = closeTagEnd;
-                continue;
-              }
-            }
-
-            const question = {
-              id: qId,
-              type: qType,
-              label: qLabel || `Question ${questions.length + 1}`,
-              options: qOptions.length > 0 ? qOptions : undefined,
-            };
-
-            questions.push(question);
-            processedCount++;
-
-            // Move search index past this tag
-            searchIndex = closeTagEnd;
-          }
-
-          // If no new schema found, fall back to legacy parsing
-          if (!hasNewSchema) {
-            const optionRegex = /<option>([\s\S]*?)<\/option>/gi;
-            let optMatch;
-            while ((optMatch = optionRegex.exec(innerContent || "")) !== null) {
-              if (optMatch[1].trim()) {
-                options.push(optMatch[1].trim());
-              }
-            }
-          }
+          const { options, title, questions = [] } = parseQuestion(
+            innerContent || "",
+          );
 
           const openTag = match[0].split(">")[0];
           const optional = /optional=["']true["']/i.test(openTag);
@@ -537,6 +350,12 @@ export const parseAIResponseXml = (
               result.followupOptions = options;
             }
           }
+        } else if (toolName === "file") {
+          result.contentBlocks.push({
+            type: "code",
+            content: rawXml,
+            language: "xml",
+          });
         } else if (toolName === "code") {
           // Handle <code language="xxx">...</code> as a display code block
           const langMatch = /language=["']?(\w+)["']?/i.exec(rawXml);

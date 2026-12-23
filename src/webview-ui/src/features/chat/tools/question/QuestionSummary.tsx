@@ -1,9 +1,21 @@
+/**
+ * ------------------------------------------------------------------
+ * Question Summary
+ * ------------------------------------------------------------------
+ * Bản tóm tắt câu trả lời sau khi người dùng đã trả lời khối question.
+ *
+ * Main features:
+ * - QuestionSummary : Component tóm tắt câu trả lời
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 import {
   Question,
   QuestionAnswer,
   QuestionType,
-} from "@/features/chat/types/message.types";
+} from "@/features/chat/types/chat/message.types";
 import { getFileIconPath, getFolderIconPath } from "@/shared/files/file_icon_mapper.util";
 
 interface QuestionSummaryProps {

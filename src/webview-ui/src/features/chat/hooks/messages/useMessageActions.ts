@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Message } from "../../types/message.types";
+import { Message } from "../../types/chat/message.types";
 
 interface UseMessageActionsProps {
   messages: Message[];
@@ -19,6 +19,14 @@ interface UseMessageActionsProps {
   ) => void | Promise<void>;
   onRevertConversation?: (messageId: string, timestamp: number) => void;
 }
+
+// Gửi lại phải kèm cả snippet và file ngoài, không chỉ uploadedFiles
+const filesOf = (message: Message): any[] => {
+  const uploaded: any[] = message.uploadedFiles ?? [];
+  const ids = new Set(uploaded.map((f) => f.id));
+  const attached: any[] = (message as any).attachedItems ?? [];
+  return [...uploaded, ...attached.filter((f) => !ids.has(f.id))];
+};
 
 export function useMessageActions({
   messages,
@@ -60,7 +68,7 @@ export function useMessageActions({
       if (userMsg.providerFid) {
         onSendMessage(
           contentToSend,
-          userMsg.uploadedFiles,
+          filesOf(userMsg),
           undefined,
           undefined,
           shouldSkipLogic,
@@ -84,7 +92,7 @@ export function useMessageActions({
       setTimeout(() => {
         onSendMessage(
           contentToSend,
-          userMsg.uploadedFiles,
+          filesOf(userMsg),
           undefined,
           undefined,
           shouldSkipLogic,
@@ -119,7 +127,7 @@ export function useMessageActions({
         setTimeout(() => {
           onSendMessage(
             newContent,
-            userMsg.uploadedFiles,
+            filesOf(userMsg),
             undefined,
             undefined,
             shouldSkipLogic,
@@ -146,7 +154,7 @@ export function useMessageActions({
         setTimeout(() => {
           onSendMessage(
             newContent,
-            userMsg.uploadedFiles,
+            filesOf(userMsg),
             undefined,
             undefined,
             shouldSkipLogic,
@@ -170,7 +178,7 @@ export function useMessageActions({
       setTimeout(() => {
         onSendMessage(
           newContent,
-          userMsg.uploadedFiles,
+          filesOf(userMsg),
           undefined,
           undefined,
           shouldSkipLogic,
@@ -228,7 +236,7 @@ export function useMessageActions({
 
           onSendMessage(
             contentToSend,
-            prevUserMsg!.uploadedFiles,
+            filesOf(prevUserMsg!),
             undefined,
             undefined,
             shouldSkipLogic,

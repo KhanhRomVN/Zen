@@ -1,5 +1,22 @@
+/**
+ * ------------------------------------------------------------------
+ * useInitialMessage
+ * ------------------------------------------------------------------
+ * Xử lý tin nhắn khởi tạo khi mở một phiên chat: reset session, áp
+ * model/account ban đầu và tự động gửi tin nhắn đầu tiên một lần.
+ *
+ * Main features:
+ * - Reset session khi sessionId thay đổi
+ * - Áp model/account từ initialMessageData
+ * - Gửi tin nhắn khởi tạo khi API URL đã sẵn sàng, chỉ một lần
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── React ──
 import { useEffect, useRef } from "react";
 
+// ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseInitialMessageOptions {
   initialMessageData:
     | { content: string; files: any[]; model: any; account: any }
@@ -14,6 +31,7 @@ interface UseInitialMessageOptions {
   setCurrentAccount: (account: any) => void;
 }
 
+// ─── Hook ───────────────────────────────────────────────────────────────
 export const useInitialMessage = ({
   initialMessageData,
   sessionId,
@@ -24,8 +42,10 @@ export const useInitialMessage = ({
   setCurrentModel,
   setCurrentAccount,
 }: UseInitialMessageOptions): void => {
+  // ── Refs ──
   const hasProcessedInitial = useRef(false);
 
+  // ── Effects ──
   useEffect(() => {
     hasProcessedInitial.current = false;
     resetSession();

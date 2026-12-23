@@ -1,5 +1,20 @@
+/**
+ * ------------------------------------------------------------------
+ * Tools Index
+ * ------------------------------------------------------------------
+ * Điểm vào của thư mục tools: tra definition, parser, renderer và executor của từng tool.
+ *
+ * Main features:
+ * - getToolDefinition() : Tra definition theo tên tool
+ * - getToolParser()     : Lấy parser của tool
+ * - getToolRenderer()   : Lấy renderer lazy-load của tool
+ * - getToolExecutor()   : Tạo executor của tool
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import { createElement, lazy, Suspense, type ComponentType } from "react";
-import type { ToolExecutor } from "../types/executor.types";
+import type { ToolExecutor } from "../types/tool/executor.types";
 import {
   getToolDef,
   type ExecutorDeps,

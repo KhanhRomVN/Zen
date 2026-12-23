@@ -98,21 +98,5 @@ export const useChatSendMessage = ({
     [sendMessage, currentConversationId, workflowAgentId],
   );
 
-  const memoizedWrappedSendMessage = useCallback(
-    (
-      c: string,
-      f?: any,
-      m?: any,
-      a?: any,
-      skip?: boolean,
-      ids?: string[],
-      hidden?: boolean,
-      extraOptions?: SendExtraOptions,
-    ) => {
-      wrappedSendMessage(c, f, m, a, skip, ids, hidden, extraOptions);
-    },
-    [wrappedSendMessage],
-  );
-
-  return { wrappedSendMessage, memoizedWrappedSendMessage };
+  return { wrappedSendMessage };
 };

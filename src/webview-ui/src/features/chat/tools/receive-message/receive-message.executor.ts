@@ -1,12 +1,28 @@
+/**
+ * ------------------------------------------------------------------
+ * Receive Message Executor
+ * ------------------------------------------------------------------
+ * Executor của tool receive_message. Tool này do workflow gửi tới, agent
+ * không được gọi, nên luôn trả về lỗi hướng dẫn dùng send_message.
+ *
+ * Main features:
+ * - execute() : Trả về thông báo lỗi cố định
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Types ──
 import type {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
+} from "../../types/tool/executor.types";
 
+// ─── Class ──────────────────────────────────────────────────────────────
 export class ReceiveMessageExecutor implements ToolExecutor {
   async execute(
-    _action: any,
+    _action: ExecutableToolAction,
     _context: ExecutorContext,
     _options: ExecutorOptions = {},
   ): Promise<string | null> {

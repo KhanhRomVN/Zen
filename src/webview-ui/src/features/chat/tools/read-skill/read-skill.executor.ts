@@ -1,10 +1,28 @@
+/**
+ * ------------------------------------------------------------------
+ * Read Skill Executor
+ * ------------------------------------------------------------------
+ * Thực thi tool read_skill: lấy chi tiết và nội dung đầy đủ của một
+ * skill theo skill_id và lưu kết quả cho UI.
+ *
+ * Main features:
+ * - execute() : Fetch skill, lưu toolOutputs và trả kết quả cho agent
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Services ──
+import { fetchSkillDetail } from "@/features/marketplace/marketplace.exports";
+
+// ── Types ──
 import {
+  ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
   ToolExecutor,
-} from "../../types/executor.types";
-import { fetchSkillDetail } from "@/features/marketplace/marketplace.exports";
+} from "../../types/tool/executor.types";
 
+// ─── Class ──────────────────────────────────────────────────────────────
 /**
  * Executor cho tool read_skill — fetch chi tiết + nội dung markdown đầy đủ
  * của 1 skill theo skill_id từ mcp.directory (không phụ thuộc skill đã cài local,
@@ -12,7 +30,7 @@ import { fetchSkillDetail } from "@/features/marketplace/marketplace.exports";
  */
 export class ReadSkillExecutor implements ToolExecutor {
   async execute(
-    action: any,
+    action: ExecutableToolAction,
     context: ExecutorContext,
     _options: ExecutorOptions = {},
   ): Promise<string | null> {
@@ -30,7 +48,13 @@ export class ReadSkillExecutor implements ToolExecutor {
     }
 
     try {
-      const detail = await fetchSkillDetail(skillId);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const detail = await Promise.race([
+        fetchSkillDetail(skillId),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`Timed out reading skill "${skillId}"`)), 20000);
+        }),
+      ]).finally(() => clearTimeout(timer));
       const output = [
         `Name: ${detail.name}`,
         `Description: ${detail.description}`,

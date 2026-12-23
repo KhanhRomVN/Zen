@@ -1,12 +1,26 @@
+/**
+ * ------------------------------------------------------------------
+ * Conversation Service
+ * ------------------------------------------------------------------
+ * Lưu và xoá hội thoại, kèm helper tạo key.
+ *
+ * Main functions:
+ * - getConversationKey() : Tạo key định danh hội thoại
+ * - saveConversation()   : Lưu hội thoại
+ * - deleteConversation() : Xoá hội thoại
+ * ------------------------------------------------------------------
+ */
+
+import type { ToolFormat } from '@/shared/types/tool-format';
 import { extensionService } from '@/shared/platform/extension.service';
-import { Message } from '../types/message.types';
+import { Message } from '../types/chat/message.types';
 import { ConversationCache } from './conversation_cache.service';
-import { ChatSession } from '../types/chat.types';
-import { ProviderConnectionStore } from '../stores/provider_connection.store';
+import { ChatSession } from '../types/chat/chat.types';
+import { ProviderConnectionTypeStore } from '../stores/provider_connection_type.store';
 
 const STORAGE_PREFIX = 'zen-chat';
 
-export interface ChatMetadata {
+interface ChatMetadata {
   id: string;
   sessionId: number;
   folderPath: string | null;
@@ -17,18 +31,11 @@ export interface ChatMetadata {
   totalRequests: number;
   totalTokenUsage: number;
   uniqueTaskCount?: number;
-  /** Per-conversation override: bật/tắt SKILL trong system prompt */
   useSkillEnabled?: boolean;
-  /** Per-conversation override: format tool calls — 'xml' (default) hoặc 'json' */
-  toolFormat?: 'xml' | 'json';
+  toolFormat?: ToolFormat;
   workflowAgentId?: string | null;
   connectionType?: string;
 }
-
-export const calculateTokens = (text: string): number => {
-  if (!text) return 0;
-  return Math.ceil(text.length / 4);
-};
 
 export const getConversationKey = (
   sessionId: number,
@@ -55,7 +62,6 @@ export const saveConversation = async (
   title?: string,
   backendConversationId?: string,
   toolOutputs?: Record<string, { output: string; isError: boolean; terminalId?: string }>,
-  singleLineReviewActions?: Record<string, { action: any; actionId: string; messageId: string }>,
   conversationFileStats?: {
     totalFiles: number;
     totalAdditions: number;
@@ -64,7 +70,7 @@ export const saveConversation = async (
   skipSave: boolean = false,
   conversationOverrides?: {
     useSkillEnabled?: boolean;
-    toolFormat?: 'xml' | 'json';
+    toolFormat?: ToolFormat;
     workflowAgentId?: string | null;
   },
 ): Promise<string> => {
@@ -91,10 +97,9 @@ export const saveConversation = async (
     let existingBackendConversationId: string | undefined;
     let existingToolOutputs:
       Record<string, { output: string; isError: boolean; terminalId?: string }> | undefined;
-    let existingSingleLineReviewActions:
-      Record<string, { action: any; actionId: string; messageId: string }> | undefined;
+
     let existingUseSkillEnabled: boolean | undefined;
-    let existingToolFormat: 'xml' | 'json' | undefined;
+    let existingToolFormat: ToolFormat | undefined;
 
     let existingWorkflowAgentId: string | null | undefined;
     let existingConnectionType: string | undefined;
@@ -103,14 +108,20 @@ export const saveConversation = async (
     const cached = ConversationCache.get(convId);
     if (cached) {
       existingToolOutputs = cached.toolOutputs;
-      existingSingleLineReviewActions = cached.singleLineReviewActions;
+
       existingBackendConversationId = cached.backendConversationId;
     }
 
     try {
       const existingData = await storage.get(key, false);
       if (existingData && existingData.value) {
-        const parsed = JSON.parse(existingData.value);
+        let parsed: any;
+        try {
+          parsed = JSON.parse(existingData.value);
+        } catch (parseError) {
+          console.error('[ConversationService] corrupted record, save skipped', key, parseError);
+          return convId;
+        }
 
         existingCreatedAt = parsed.metadata?.createdAt;
         existingLastModified = parsed.metadata?.lastModified;
@@ -130,15 +141,11 @@ export const saveConversation = async (
         ) {
           existingToolOutputs = parsed.toolOutputs;
         }
-        if (
-          !existingSingleLineReviewActions &&
-          parsed.singleLineReviewActions &&
-          Object.keys(parsed.singleLineReviewActions).length > 0
-        ) {
-          existingSingleLineReviewActions = parsed.singleLineReviewActions;
-        }
+
       }
-    } catch (error) {}
+    } catch (error) {
+      console.warn('[ConversationService] cannot read old record, saving with defaults', key, error);
+    }
 
     const messagesToSave = messages.map((m) => ({ ...m }));
 
@@ -147,13 +154,6 @@ export const saveConversation = async (
         ? { ...(existingToolOutputs || {}), ...toolOutputs }
         : existingToolOutputs || undefined;
 
-    const mergedSingleLineReviewActions =
-      singleLineReviewActions && Object.keys(singleLineReviewActions).length > 0
-        ? {
-            ...(existingSingleLineReviewActions || {}),
-            ...singleLineReviewActions,
-          }
-        : existingSingleLineReviewActions || undefined;
 
     const resolvedTitle = title || existingTitle || 'New Conversation';
     const resolvedUseSkillEnabled =
@@ -166,7 +166,6 @@ export const saveConversation = async (
       conversationId: convId,
       backendConversationId: backendConversationId || existingBackendConversationId,
       toolOutputs: mergedToolOutputs,
-      singleLineReviewActions: mergedSingleLineReviewActions,
       conversationFileStats: conversationFileStats || existingFileStats,
       metadata: {
         id: key,
@@ -182,7 +181,7 @@ export const saveConversation = async (
         toolFormat: resolvedToolFormat,
         workflowAgentId: conversationOverrides?.workflowAgentId ?? existingWorkflowAgentId,
         connectionType:
-          ProviderConnectionStore.get(
+          ProviderConnectionTypeStore.get(
             [...messages].reverse().find((m) => m.providerId)?.providerId,
           ) ?? existingConnectionType,
       } as ChatMetadata,
@@ -199,7 +198,6 @@ export const saveConversation = async (
         messages: messagesToSave,
         backendConversationId: backendConversationId || existingBackendConversationId,
         toolOutputs: mergedToolOutputs,
-        singleLineReviewActions: mergedSingleLineReviewActions,
         conversationFileStats: conversationFileStats || existingFileStats,
         metadata: data.metadata,
       });
@@ -211,7 +209,6 @@ export const saveConversation = async (
       conversationId: convId,
       backendConversationId: backendConversationId || existingBackendConversationId,
       toolOutputs: mergedToolOutputs,
-      singleLineReviewActions: mergedSingleLineReviewActions,
       conversationFileStats: conversationFileStats || existingFileStats,
     };
     ConversationCache.set(convId, cacheData);

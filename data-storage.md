@@ -78,7 +78,7 @@ Mỗi project có một folder riêng, hash MD5 từ workspace path (tính bởi
   "toolOutputs": {
     "{messageId}-action-{idx}": { "output": "...", "isError": false }
   },
-  "singleLineReviewActions": {},
+
   "conversationFileStats": {}
 }
 ```

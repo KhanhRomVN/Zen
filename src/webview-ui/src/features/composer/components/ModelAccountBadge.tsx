@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import type { ModelUsage } from "../stores/model-usage.store";
+import { useState } from "react";
 import {
   Search,
   Key,
@@ -18,26 +19,30 @@ import {
   SearchCheck,
   RefreshCw,
   Users,
-} from 'lucide-react';
-import { getFaviconUrl } from '@/shared/utils/favicon.util';
-import { formatRelativeTime } from '../utils/relative_time.util';
-import { useSettings } from '@/context/SettingsContext';
+} from "lucide-react";
+import { getFaviconUrl } from "@/shared/utils/favicon.util";
+import { formatRelativeTime } from "../utils/relative_time.util";
+import { useSettings } from "@/context/SettingsContext";
 import {
   compareAccountsByUsage,
   useChromeSources,
   isInsideChromeSource,
   ChromeSourceTabs,
-} from '@/features/account/account.exports';
-import type { FlatAccount } from '@/features/account/account.exports';
-import { DEFAULT_EFFORT, EFFORT_LEVELS, splitModelAndEffort } from './EffortDropdown';
-import type { EffortLevel } from './EffortDropdown';
-import { ProfileCard } from './ModelAccountPickerDrawer';
+} from "@/features/account/account.exports";
+import type { FlatAccount } from "@/features/account/account.exports";
+import {
+  DEFAULT_EFFORT,
+  EFFORT_LEVELS,
+  splitModelAndEffort,
+} from "./EffortDropdown";
+import type { EffortLevel } from "./EffortDropdown";
+import { ProfileCard } from "./ModelAccountPickerDrawer";
 import type {
   Account,
   AccountTooltipState,
   Provider,
   ProviderModelDrawerProps,
-} from '../types/model-account-picker.types';
+} from "../types/model-account-picker.types";
 
 function DrawerSkeletonLine({
   width,
@@ -57,7 +62,7 @@ function DrawerSkeletonLine({
         width,
         height,
         borderRadius: radius,
-        backgroundColor: 'rgba(128,128,128,0.15)',
+        backgroundColor: "rgba(128,128,128,0.15)",
         ...style,
       }}
     />
@@ -69,13 +74,13 @@ export function ModelListSkeleton() {
   return (
     <div>
       {[0, 1, 2].map((pi) => (
-        <div key={pi} style={{ marginBottom: '16px' }}>
+        <div key={pi} style={{ marginBottom: "16px" }}>
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              marginBottom: '10px',
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              marginBottom: "10px",
             }}
           >
             <DrawerSkeletonLine width={16} height={16} radius={3} />
@@ -85,10 +90,10 @@ export function ModelListSkeleton() {
             <div
               key={mi}
               style={{
-                padding: '8px 12px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
+                padding: "8px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
               }}
             >
               <DrawerSkeletonLine width="45%" height={12} />
@@ -119,16 +124,20 @@ export function AccountListSkeleton() {
         <div
           key={i}
           style={{
-            padding: '8px 12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
+            padding: "8px 12px",
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
           }}
         >
           <DrawerSkeletonLine width={28} height={28} radius={7} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <DrawerSkeletonLine width="60%" height={11} style={{ marginBottom: '6px' }} />
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <DrawerSkeletonLine
+              width="60%"
+              height={11}
+              style={{ marginBottom: "6px" }}
+            />
+            <div style={{ display: "flex", gap: "10px" }}>
               <DrawerSkeletonLine width={52} height={9} />
               <DrawerSkeletonLine width={52} height={9} />
             </div>
@@ -156,12 +165,14 @@ interface ModelTooltipProps {
 }
 
 export const BoolBadge: React.FC<{ value: boolean }> = ({ value }) => (
-  <span style={{ color: value ? '#4ade80' : '#ef4444', fontWeight: 600 }}>{value ? '✓' : '✗'}</span>
+  <span style={{ color: value ? "#4ade80" : "#ef4444", fontWeight: 600 }}>
+    {value ? "✓" : "✗"}
+  </span>
 );
 
 export const formatContextLength = (n: number) => {
   if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   }
   if (n >= 1_000) {
     return `${Math.round(n / 1000)}K`;
@@ -185,7 +196,7 @@ export const ModelTooltip: React.FC<ModelTooltipProps> = ({ model, x, y }) => {
 
   const rows: { label: string; value: React.ReactNode }[] = [
     {
-      label: 'Max Context',
+      label: "Max Context",
       value:
         model.max_context_length != null || model.context_length != null ? (
           `${Number(model.max_context_length ?? model.context_length).toLocaleString()} tokens`
@@ -193,17 +204,29 @@ export const ModelTooltip: React.FC<ModelTooltipProps> = ({ model, x, y }) => {
           <span style={{ opacity: 0.4 }}>—</span>
         ),
     },
-    { label: 'Thinking', value: <BoolBadge value={!!model.is_thinking} /> },
+    { label: "Thinking", value: <BoolBadge value={!!model.is_thinking} /> },
     ...(model.is_search !== undefined
-      ? [{ label: 'Search', value: <BoolBadge value={!!model.is_search} /> }]
+      ? [{ label: "Search", value: <BoolBadge value={!!model.is_search} /> }]
       : []),
 
-    ...(hasImageUpload ? [{ label: 'Image upload', value: <BoolBadge value={true} /> }] : []),
-    ...(hasVideoUpload ? [{ label: 'Video upload', value: <BoolBadge value={true} /> }] : []),
-    ...(hasAudioUpload ? [{ label: 'Audio upload', value: <BoolBadge value={true} /> }] : []),
-    ...(hasImageGenerator ? [{ label: 'Image generator', value: <BoolBadge value={true} /> }] : []),
-    ...(hasVideoGenerator ? [{ label: 'Video generator', value: <BoolBadge value={true} /> }] : []),
-    ...(hasDeepResearch ? [{ label: 'Deep research', value: <BoolBadge value={true} /> }] : []),
+    ...(hasImageUpload
+      ? [{ label: "Image upload", value: <BoolBadge value={true} /> }]
+      : []),
+    ...(hasVideoUpload
+      ? [{ label: "Video upload", value: <BoolBadge value={true} /> }]
+      : []),
+    ...(hasAudioUpload
+      ? [{ label: "Audio upload", value: <BoolBadge value={true} /> }]
+      : []),
+    ...(hasImageGenerator
+      ? [{ label: "Image generator", value: <BoolBadge value={true} /> }]
+      : []),
+    ...(hasVideoGenerator
+      ? [{ label: "Video generator", value: <BoolBadge value={true} /> }]
+      : []),
+    ...(hasDeepResearch
+      ? [{ label: "Deep research", value: <BoolBadge value={true} /> }]
+      : []),
   ];
 
   const TOOLTIP_W = 210;
@@ -224,29 +247,29 @@ export const ModelTooltip: React.FC<ModelTooltipProps> = ({ model, x, y }) => {
   return (
     <div
       style={{
-        position: 'fixed',
+        position: "fixed",
         left,
         top,
         width: TOOLTIP_W,
-        backgroundColor: 'var(--vscode-editorHoverWidget-background, #1e1e1e)',
-        border: '1px solid var(--vscode-editorHoverWidget-border, #454545)',
-        borderRadius: '6px',
-        padding: '8px 10px',
-        fontSize: '11px',
-        color: 'var(--vscode-foreground)',
+        backgroundColor: "var(--vscode-editorHoverWidget-background, #1e1e1e)",
+        border: "1px solid var(--vscode-editorHoverWidget-border, #454545)",
+        borderRadius: "6px",
+        padding: "8px 10px",
+        fontSize: "11px",
+        color: "var(--vscode-foreground)",
         lineHeight: 1.7,
-        pointerEvents: 'none',
+        pointerEvents: "none",
         zIndex: 99999,
-        boxShadow: '0 4px 16px rgba(0,0,0,0.35)',
+        boxShadow: "0 4px 16px rgba(0,0,0,0.35)",
       }}
     >
       <div
         style={{
           fontWeight: 700,
-          marginBottom: '6px',
-          fontSize: '12px',
-          borderBottom: '1px solid rgba(128,128,128,0.2)',
-          paddingBottom: '5px',
+          marginBottom: "6px",
+          fontSize: "12px",
+          borderBottom: "1px solid rgba(128,128,128,0.2)",
+          paddingBottom: "5px",
         }}
       >
         {model.name}
@@ -254,18 +277,18 @@ export const ModelTooltip: React.FC<ModelTooltipProps> = ({ model, x, y }) => {
       {model.description && (
         <div
           style={{
-            marginBottom: '8px',
-            paddingBottom: '6px',
-            borderBottom: '1px solid rgba(128,128,128,0.15)',
-            fontSize: '10.5px',
+            marginBottom: "8px",
+            paddingBottom: "6px",
+            borderBottom: "1px solid rgba(128,128,128,0.15)",
+            fontSize: "10.5px",
             opacity: 0.85,
-            fontStyle: 'italic',
+            fontStyle: "italic",
             lineHeight: 1.4,
-            maxHeight: '60px',
-            overflow: 'hidden',
-            display: '-webkit-box',
+            maxHeight: "60px",
+            overflow: "hidden",
+            display: "-webkit-box",
             WebkitLineClamp: 3,
-            WebkitBoxOrient: 'vertical',
+            WebkitBoxOrient: "vertical",
           }}
         >
           {model.description}
@@ -275,9 +298,9 @@ export const ModelTooltip: React.FC<ModelTooltipProps> = ({ model, x, y }) => {
         <div
           key={r.label}
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: '12px',
+            display: "flex",
+            justifyContent: "space-between",
+            gap: "12px",
           }}
         >
           <span style={{ opacity: 0.55 }}>{r.label}</span>
@@ -310,39 +333,46 @@ export const ModelAccountBadge = ({
       onToggle();
     }}
     style={{
-      position: 'absolute',
-      bottom: '100%',
-      left: '8px',
-      backgroundColor: 'var(--input-bg)',
-      color: 'var(--primary-text)',
-      padding: '5px 10px',
-      fontSize: '11px',
+      position: "absolute",
+      bottom: "100%",
+      left: "8px",
+      backgroundColor: "var(--input-bg)",
+      color: "var(--primary-text)",
+      padding: "5px 10px",
+      fontSize: "11px",
       fontWeight: 600,
       zIndex: 20,
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-      cursor: 'pointer',
-      boxShadow: '0 -2px 6px rgba(0,0,0,0.1)',
-      transition: 'all 0.2s ease',
+      display: "flex",
+      alignItems: "center",
+      gap: "8px",
+      cursor: "pointer",
+      boxShadow: "0 -2px 6px rgba(0,0,0,0.1)",
+      transition: "all 0.2s ease",
       // Normal border: overlap by 1px so badge sits flush on border.
       // Error/warning dashed border: keep full gap so the border stays visible.
-      marginBottom: !isConnected || isTokenLimitExceeded ? '1px' : '-1px',
+      marginBottom: !isConnected || isTokenLimitExceeded ? "1px" : "-1px",
     }}
     onMouseEnter={(e) => {
-      e.currentTarget.style.backgroundColor = 'var(--hover-bg)';
+      e.currentTarget.style.backgroundColor = "var(--hover-bg)";
     }}
     onMouseLeave={(e) => {
-      e.currentTarget.style.backgroundColor = 'var(--input-bg)';
+      e.currentTarget.style.backgroundColor = "var(--input-bg)";
     }}
     title="Click to select Model and Account"
   >
     {displayModel ? (
       <>
         {(() => {
-          const prov = providers.find((p: any) => p.provider_id === displayModel.providerId);
+          const prov = providers.find(
+            (p: any) => p.provider_id === displayModel.providerId,
+          );
           if (!prov?.website) {
-            return <span className="codicon codicon-server-process" style={{ fontSize: '12px' }} />;
+            return (
+              <span
+                className="codicon codicon-server-process"
+                style={{ fontSize: "12px" }}
+              />
+            );
           }
 
           const faviconUrl = getFaviconUrl(prov.website);
@@ -352,14 +382,14 @@ export const ModelAccountBadge = ({
               src={faviconUrl}
               alt=""
               style={{
-                width: '12px',
-                height: '12px',
-                borderRadius: '2px',
-                objectFit: 'contain',
+                width: "12px",
+                height: "12px",
+                borderRadius: "2px",
+                objectFit: "contain",
               }}
               onLoad={() => {}}
               onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
+                (e.target as HTMLImageElement).style.display = "none";
               }}
             />
           );
@@ -367,21 +397,27 @@ export const ModelAccountBadge = ({
         {displayModel.providerId}/
         {(() => {
           // Tách effort suffix khỏi model id để hiển thị riêng
-          const EFFORT_LEVELS_TRIGGER = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+          const EFFORT_LEVELS_TRIGGER = [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+          ] as const;
           type EffortLvl = (typeof EFFORT_LEVELS_TRIGGER)[number];
           const EFFORT_COLOR_TRIGGER: Record<EffortLvl, string> = {
-            low: '#6b7280',
-            medium: '#3b82f6',
-            high: '#10b981',
-            xhigh: '#f59e0b',
-            max: '#ef4444',
+            low: "#6b7280",
+            medium: "#3b82f6",
+            high: "#10b981",
+            xhigh: "#f59e0b",
+            max: "#ef4444",
           };
           const EFFORT_LABEL_TRIGGER: Record<EffortLvl, string> = {
-            low: 'Low',
-            medium: 'Medium',
-            high: 'High',
-            xhigh: 'Extra',
-            max: 'Max',
+            low: "Low",
+            medium: "Medium",
+            high: "High",
+            xhigh: "Extra",
+            max: "Max",
           };
           let baseId = displayModel.id;
           let effort: EffortLvl | null = null;
@@ -396,17 +432,17 @@ export const ModelAccountBadge = ({
           const effortColor = EFFORT_COLOR_TRIGGER[effort];
           return (
             <>
-              {baseId}{' '}
+              {baseId}{" "}
               <span
                 style={{
-                  fontSize: '10px',
+                  fontSize: "10px",
                   fontWeight: 700,
-                  padding: '1px 5px',
-                  borderRadius: '3px',
+                  padding: "1px 5px",
+                  borderRadius: "3px",
                   backgroundColor: `color-mix(in srgb, ${effortColor} 15%, transparent)`,
                   color: effortColor,
-                  letterSpacing: '0.02em',
-                  verticalAlign: 'middle',
+                  letterSpacing: "0.02em",
+                  verticalAlign: "middle",
                 }}
               >
                 {EFFORT_LABEL_TRIGGER[effort]}
@@ -418,8 +454,8 @@ export const ModelAccountBadge = ({
           <span
             style={{
               opacity: 0.8,
-              fontStyle: 'italic',
-              marginLeft: '2px',
+              fontStyle: "italic",
+              marginLeft: "2px",
             }}
           >
             {displayAccount.email}
@@ -429,12 +465,12 @@ export const ModelAccountBadge = ({
         {displayAccount?.period_requests != null && (
           <span
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '2px',
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "2px",
               opacity: 0.75,
-              marginLeft: '4px',
-              color: 'var(--secondary-text)',
+              marginLeft: "4px",
+              color: "var(--secondary-text)",
             }}
           >
             <svg
@@ -456,12 +492,12 @@ export const ModelAccountBadge = ({
         {displayAccount?.period_tokens != null && (
           <span
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '2px',
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "2px",
               opacity: 0.75,
-              marginLeft: '2px',
-              color: 'var(--secondary-text)',
+              marginLeft: "2px",
+              color: "var(--secondary-text)",
             }}
           >
             <svg
@@ -482,8 +518,8 @@ export const ModelAccountBadge = ({
             </svg>
             {(() => {
               const n = Number(displayAccount.period_tokens);
-              if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-              if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
+              if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
+              if (n >= 1_000) return (n / 1_000).toFixed(1) + "k";
               return String(n);
             })()}
           </span>
@@ -494,18 +530,18 @@ export const ModelAccountBadge = ({
             const usageNum = Number(displayAccount.usage);
             const usageColor =
               usageNum >= 90
-                ? 'var(--vscode-editorError-foreground, #ef4444)'
+                ? "var(--vscode-editorError-foreground, #ef4444)"
                 : usageNum >= 70
-                  ? 'var(--vscode-editorWarning-foreground, #f97316)'
-                  : 'var(--secondary-text)';
+                  ? "var(--vscode-editorWarning-foreground, #f97316)"
+                  : "var(--secondary-text)";
             return (
               <span
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '2px',
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "2px",
                   opacity: 0.85,
-                  marginLeft: '4px',
+                  marginLeft: "4px",
                   color: usageColor,
                 }}
               >
@@ -531,7 +567,10 @@ export const ModelAccountBadge = ({
       </>
     ) : (
       <>
-        <span className="codicon codicon-server-process" style={{ fontSize: '12px' }} />
+        <span
+          className="codicon codicon-server-process"
+          style={{ fontSize: "12px" }}
+        />
         Select Model
       </>
     )}
@@ -539,6 +578,7 @@ export const ModelAccountBadge = ({
 );
 
 interface ModelStepProps {
+  usage: ModelUsage;
   searchQuery: string;
   setSearchQuery: (value: string) => void;
   onRefresh?: () => void;
@@ -551,14 +591,373 @@ interface ModelStepProps {
   currentModelId?: string;
   currentEffort?: EffortLevel;
   setSelectedModel: (model: any) => void;
-  setStep: (step: 'model' | 'account') => void;
-  onSelect: ProviderModelDrawerProps['onSelect'];
+  setStep: (step: "model" | "account") => void;
+  onSelect: ProviderModelDrawerProps["onSelect"];
   onClose: () => void;
   onModelMouseEnter: (model: any, e: React.MouseEvent<HTMLDivElement>) => void;
   onModelMouseLeave: () => void;
 }
 
+type PickContext = Pick<
+  ModelStepProps,
+  "currentEffort" | "setSelectedModel" | "setStep" | "onSelect" | "onClose"
+> & { needsAuth: boolean };
+
+const pickModel = (
+  provider: Provider,
+  model: any,
+  {
+    needsAuth,
+    currentEffort,
+    setSelectedModel,
+    setStep,
+    onSelect,
+    onClose,
+  }: PickContext,
+) => {
+  const { base: baseId } = splitModelAndEffort(model.id);
+  const availableEfforts = (provider.models as any[])
+    .map((m: any) => splitModelAndEffort(m.id))
+    .filter((parsed) => parsed.base === baseId && parsed.effort !== null)
+    .map((parsed) => parsed.effort as EffortLevel);
+  // Ưu tiên: effort hiện tại user đang chọn → DEFAULT_EFFORT → effort đầu tiên khả dụng
+  const pickedEffort =
+    currentEffort && availableEfforts.includes(currentEffort)
+      ? currentEffort
+      : availableEfforts.includes(DEFAULT_EFFORT)
+        ? DEFAULT_EFFORT
+        : EFFORT_LEVELS.find((lvl) => availableEfforts.includes(lvl));
+  const finalModelId = pickedEffort ? `${baseId}-${pickedEffort}` : model.id;
+
+  if (needsAuth) {
+    setSelectedModel({
+      ...model,
+      id: finalModelId,
+      provider_id: provider.provider_id,
+    });
+    setStep("account");
+  } else {
+    onSelect({
+      providerId: provider.provider_id,
+      modelId: finalModelId,
+    });
+    onClose();
+  }
+};
+
+type ModelCardProps = PickContext &
+  Pick<ModelStepProps, "onModelMouseEnter" | "onModelMouseLeave"> & {
+    provider: Provider;
+    model: any;
+    isCurrentModel: boolean;
+    showProvider?: boolean;
+  };
+
+const ModelCard: React.FC<ModelCardProps> = ({
+  provider,
+  model,
+  isCurrentModel,
+  showProvider,
+  needsAuth,
+  currentEffort,
+  setSelectedModel,
+  setStep,
+  onSelect,
+  onClose,
+  onModelMouseEnter: handleModelMouseEnter,
+  onModelMouseLeave: handleModelMouseLeave,
+}) => {
+  const successColor =
+    model.success_rate >= 80
+      ? "#4ade80"
+      : model.success_rate >= 50
+        ? "#facc15"
+        : "#f87171";
+  return (
+    <div
+      key={model.id}
+      onClick={() => {
+        pickModel(provider, model, {
+          needsAuth,
+          currentEffort,
+          setSelectedModel,
+          setStep,
+          onSelect,
+          onClose,
+        });
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.backgroundColor = "var(--hover-bg)";
+        handleModelMouseEnter(model, e);
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.backgroundColor = "transparent";
+        handleModelMouseLeave();
+      }}
+      style={{
+        padding: "8px 12px",
+        cursor: "pointer",
+        borderRadius: "6px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "4px",
+      }}
+    >
+      {/* Dòng 1: model.name + badges + capabilities */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "6px",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{
+            fontSize: "13px",
+            fontWeight: 600,
+            color: "var(--primary-text)",
+          }}
+        >
+          {splitModelAndEffort(model.id).base === model.id
+            ? model.name
+            : (() => {
+                const effortSuffixes = [
+                  "Low",
+                  "Medium",
+                  "High",
+                  "Extra",
+                  "Max",
+                ];
+                let baseName = model.name;
+                for (const s of effortSuffixes) {
+                  if (baseName.endsWith(` ${s}`)) {
+                    baseName = baseName.slice(0, -(s.length + 1));
+                    break;
+                  }
+                }
+                return baseName;
+              })()}
+        </span>
+        {showProvider && (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "4px",
+              fontSize: "10px",
+              padding: "1px 6px",
+              borderRadius: "4px",
+              backgroundColor: "var(--input-bg)",
+              color: "var(--secondary-text)",
+            }}
+          >
+            {getFaviconUrl(provider.website) !== "/favicon-fallback.png" &&
+              getFaviconUrl(provider.website) && (
+                <img
+                  src={getFaviconUrl(provider.website)!}
+                  alt=""
+                  width={11}
+                  height={11}
+                />
+              )}
+            {provider.provider_name || provider.provider_id}
+          </span>
+        )}
+        {isCurrentModel && (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              fontSize: "9px",
+              fontWeight: 600,
+              padding: "1px 6px",
+              borderRadius: "4px",
+              backgroundColor: "rgba(34, 197, 94, 0.16)",
+              color: "#22c55e",
+              textTransform: "uppercase",
+              letterSpacing: "0.02em",
+            }}
+          >
+            In use
+          </span>
+        )}
+        {model.is_thinking && (
+          <Brain size={12} style={{ color: "#a78bfa" }} />
+        )}
+        {model.is_search && (
+          <Search
+            size={12}
+            style={{
+              color: "var(--secondary-text)",
+            }}
+          />
+        )}
+        {model.max_context_length != null && (
+          <span
+            style={{
+              fontSize: "10.5px",
+              color: "var(--secondary-text)",
+              opacity: 0.7,
+            }}
+          >
+            {formatContextLength(model.max_context_length)}
+          </span>
+        )}
+        {model.is_video_upload && (
+          <Video size={12} style={{ color: "#8b5cf6" }} />
+        )}
+        {model.is_audio_upload && (
+          <Volume2 size={12} style={{ color: "#f59e0b" }} />
+        )}
+        {model.is_image_upload && (
+          <Image size={12} style={{ color: "#10b981" }} />
+        )}
+        {model.is_image_generator && (
+          <ImagePlus size={12} style={{ color: "#ec4899" }} />
+        )}
+        {model.is_video_generator && (
+          <Film size={12} style={{ color: "#a855f7" }} />
+        )}
+        {model.is_deep_research && (
+          <SearchCheck size={12} style={{ color: "#06b6d4" }} />
+        )}
+        {model.success_rate != null && (
+          <span
+            style={{
+              marginLeft: "auto",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "4px",
+              fontSize: "11px",
+              color: successColor,
+              flexShrink: 0,
+            }}
+          >
+            <Circle size={10} fill={successColor} color={successColor} />
+            {model.success_rate.toFixed(1)}%
+          </span>
+        )}
+      </div>
+
+      {/* Dòng 2: description */}
+      {model.description && (
+        <div
+          style={{
+            fontSize: "11px",
+            color: "var(--secondary-text)",
+            opacity: 0.7,
+            lineHeight: 1.4,
+            display: "-webkit-box",
+            WebkitLineClamp: 1,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {model.description}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const MOST_USED_ID = "__most_used__";
+const MOST_USED_LIMIT = 5;
+
+const MostUsedSection: React.FC<
+  Omit<
+    ModelCardProps,
+    "provider" | "model" | "isCurrentModel" | "needsAuth" | "showProvider"
+  > &
+    Pick<
+      ModelStepProps,
+      | "filteredProviders"
+      | "providerNeedsAuth"
+      | "collapsedProviders"
+      | "toggleProvider"
+      | "currentProviderId"
+      | "currentModelId"
+      | "usage"
+    >
+> = ({
+  usage,
+  filteredProviders,
+  providerNeedsAuth,
+  collapsedProviders,
+  toggleProvider,
+  currentProviderId,
+  currentModelId,
+  ...cardProps
+}) => {
+  const entries = new Map<
+    string,
+    { provider: Provider; model: any; count: number }
+  >();
+  filteredProviders.forEach((provider) =>
+    provider.models.forEach((model: any) => {
+      const base = splitModelAndEffort(model.id).base;
+      const key = `${provider.provider_id}/${base}`;
+      if (entries.has(key)) return;
+      const count = [
+        base,
+        ...EFFORT_LEVELS.map((level) => `${base}-${level}`),
+      ].reduce(
+        (sum, id) => sum + (usage[`${provider.provider_id}/${id}`] ?? 0),
+        0,
+      );
+      if (count > 0) entries.set(key, { provider, model, count });
+    }),
+  );
+  const top = [...entries.entries()]
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, MOST_USED_LIMIT);
+  if (top.length === 0) return null;
+
+  const isCollapsed = collapsedProviders.has(MOST_USED_ID);
+
+  return (
+    <div style={{ marginBottom: "16px" }}>
+      <div
+        onClick={() => toggleProvider(MOST_USED_ID)}
+        style={{
+          fontSize: "14px",
+          fontWeight: 700,
+          color: "var(--primary-text)",
+          marginBottom: "8px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          cursor: "pointer",
+          userSelect: "none",
+        }}
+      >
+        Most Used
+        {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+      </div>
+      {!isCollapsed &&
+        top.map(([key, { provider, model }]) => (
+          <ModelCard
+            {...cardProps}
+            key={key}
+            provider={provider}
+            model={model}
+            showProvider
+            needsAuth={providerNeedsAuth(provider)}
+            isCurrentModel={
+              provider.provider_id === currentProviderId &&
+              !!currentModelId &&
+              splitModelAndEffort(currentModelId).base ===
+                splitModelAndEffort(model.id).base
+            }
+          />
+        ))}
+    </div>
+  );
+};
+
 export const ModelStep: React.FC<ModelStepProps> = ({
+  usage,
   searchQuery,
   setSearchQuery,
   onRefresh,
@@ -579,59 +978,60 @@ export const ModelStep: React.FC<ModelStepProps> = ({
 }) => (
   <div
     style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100%',
-      overflow: 'hidden',
+      display: "flex",
+      flexDirection: "column",
+      height: "100%",
+      overflow: "hidden",
     }}
   >
     {/* Search */}
     <div
       style={{
-        position: 'relative',
-        padding: '12px 12px 0 12px',
+        position: "relative",
+        padding: "12px 12px 0 12px",
         flexShrink: 0,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
       }}
     >
-      <div style={{ position: 'relative', flex: 1 }}>
+      <div style={{ position: "relative", flex: 1 }}>
         <div
           style={{
-            position: 'absolute',
-            left: '10px',
+            position: "absolute",
+            left: "10px",
             top: 0,
-            height: '34px',
-            display: 'flex',
-            alignItems: 'center',
-            pointerEvents: 'none',
+            height: "34px",
+            display: "flex",
+            alignItems: "center",
+            pointerEvents: "none",
           }}
         >
           <Search
             size={14}
             style={{
-              color: 'var(--vscode-input-placeholderForeground, var(--secondary-text))',
+              color:
+                "var(--vscode-input-placeholderForeground, var(--secondary-text))",
             }}
           />
         </div>
         <input
           autoFocus
           type="text"
-          placeholder="Search models..."
+          placeholder="Search models or email..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{
-            width: '100%',
-            padding: '8px 12px 8px 32px',
-            fontSize: '13px',
-            backgroundColor: 'var(--input-bg)',
-            border: 'none',
-            borderRadius: '8px',
-            color: 'var(--primary-text)',
-            outline: 'none',
-            boxSizing: 'border-box',
-            height: '34px',
+            width: "100%",
+            padding: "8px 12px 8px 32px",
+            fontSize: "13px",
+            backgroundColor: "var(--input-bg)",
+            border: "none",
+            borderRadius: "8px",
+            color: "var(--primary-text)",
+            outline: "none",
+            boxSizing: "border-box",
+            height: "34px",
           }}
         />
       </div>
@@ -642,446 +1042,291 @@ export const ModelStep: React.FC<ModelStepProps> = ({
           title="Refresh models"
           style={{
             flexShrink: 0,
-            width: '34px',
-            height: '34px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--input-bg)',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: isLoadingProviders ? 'not-allowed' : 'pointer',
-            color: 'var(--secondary-text)',
-            transition: 'all 0.2s ease',
+            width: "34px",
+            height: "34px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "var(--input-bg)",
+            border: "none",
+            borderRadius: "8px",
+            cursor: isLoadingProviders ? "not-allowed" : "pointer",
+            color: "var(--secondary-text)",
+            transition: "all 0.2s ease",
             opacity: isLoadingProviders ? 0.5 : 1,
           }}
           onMouseEnter={(e) => {
             if (!isLoadingProviders) {
-              e.currentTarget.style.backgroundColor = 'var(--hover-bg)';
-              e.currentTarget.style.color = 'var(--primary-text)';
+              e.currentTarget.style.backgroundColor = "var(--hover-bg)";
+              e.currentTarget.style.color = "var(--primary-text)";
             }
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--input-bg)';
-            e.currentTarget.style.color = 'var(--secondary-text)';
+            e.currentTarget.style.backgroundColor = "var(--input-bg)";
+            e.currentTarget.style.color = "var(--secondary-text)";
           }}
         >
           <RefreshCw
             size={14}
             style={{
-              animation: isLoadingProviders ? 'spin 1s linear infinite' : 'none',
+              animation: isLoadingProviders
+                ? "spin 1s linear infinite"
+                : "none",
             }}
           />
         </button>
       )}
     </div>
 
-    <div className="custom-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '12px' }}>
+    <div
+      className="custom-scrollbar"
+      style={{ flex: 1, overflowY: "auto", padding: "12px" }}
+    >
       {isLoadingProviders ? (
         <ModelListSkeleton />
       ) : (
-        filteredProviders.map((provider) => {
-          const hasModels = provider.models.length > 0;
-          const needsAuth = providerNeedsAuth(provider);
-          const isCollapsed = collapsedProviders.has(provider.provider_id);
+        <>
+          <MostUsedSection
+            usage={usage}
+            filteredProviders={filteredProviders}
+            providerNeedsAuth={providerNeedsAuth}
+            collapsedProviders={collapsedProviders}
+            toggleProvider={toggleProvider}
+            currentProviderId={currentProviderId}
+            currentModelId={currentModelId}
+            currentEffort={currentEffort}
+            setSelectedModel={setSelectedModel}
+            setStep={setStep}
+            onSelect={onSelect}
+            onClose={onClose}
+            onModelMouseEnter={handleModelMouseEnter}
+            onModelMouseLeave={handleModelMouseLeave}
+          />
+          {filteredProviders.map((provider) => {
+            const hasModels = provider.models.length > 0;
+            const needsAuth = providerNeedsAuth(provider);
+            const isCollapsed = collapsedProviders.has(provider.provider_id);
 
-          return (
-            <div key={provider.provider_id} style={{ marginBottom: '16px' }}>
-              {/* Provider header */}
-              <div
-                onClick={() => toggleProvider(provider.provider_id)}
-                style={{
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  color: 'var(--primary-text)',
-                  paddingBottom: '5px',
-                  marginBottom: '8px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-              >
-                {(() => {
-                  const favUrl = getFaviconUrl(provider.website);
-                  if (!favUrl || favUrl === '/favicon-fallback.png') return null;
+            return (
+              <div key={provider.provider_id} style={{ marginBottom: "16px" }}>
+                {/* Provider header */}
+                <div
+                  onClick={() => toggleProvider(provider.provider_id)}
+                  style={{
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    color: "var(--primary-text)",
+                    paddingBottom: "5px",
+                    marginBottom: "8px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  {(() => {
+                    const favUrl = getFaviconUrl(provider.website);
+                    if (!favUrl || favUrl === "/favicon-fallback.png")
+                      return null;
 
-                  return (
-                    <div
-                      style={{
-                        width: '16px',
-                        height: '16px',
-                        borderRadius: '3px',
-                        backgroundColor: 'rgba(128,128,128,0.1)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        overflow: 'hidden',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <img
-                        src={favUrl}
-                        alt=""
-                        loading="eager"
-                        decoding="async"
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'contain',
-                        }}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.opacity = '0';
-                        }}
-                      />
-                    </div>
-                  );
-                })()}
-                {provider.provider_name || provider.provider_id}
-                {/* Models error badge */}
-                {provider.models_error &&
-                  (() => {
-                    const isNoAccountError =
-                      provider.models_error.startsWith('No accounts configured');
                     return (
-                      <span
-                        title={provider.models_error}
+                      <div
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          fontSize: '10px',
-                          fontWeight: 500,
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                          backgroundColor: isNoAccountError
-                            ? 'rgba(234, 179, 8, 0.1)'
-                            : 'rgba(239, 68, 68, 0.1)',
-                          color: isNoAccountError ? '#eab308' : '#ef4444',
-                          maxWidth: '200px',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          width: "16px",
+                          height: "16px",
+                          borderRadius: "3px",
+                          backgroundColor: "rgba(128,128,128,0.1)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          overflow: "hidden",
+                          flexShrink: 0,
                         }}
                       >
-                        <span style={{ fontSize: '9px', flexShrink: 0 }}>
-                          {isNoAccountError ? '⚠' : '✕'}
-                        </span>
-                        {isNoAccountError ? 'No accounts' : 'Error fetching models'}
-                      </span>
+                        <img
+                          src={favUrl}
+                          alt=""
+                          loading="eager"
+                          decoding="async"
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "contain",
+                          }}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.opacity = "0";
+                          }}
+                        />
+                      </div>
                     );
                   })()}
-                {/* No models badge */}
-                {!hasModels && !provider.models_error && (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                      fontSize: '10px',
-                      fontWeight: 500,
-                      padding: '1px 6px',
-                      borderRadius: '4px',
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                      color: '#ef4444',
-                    }}
-                  >
-                    <span style={{ fontSize: '9px' }}>✕</span>
-                    No models
-                  </span>
-                )}
-                {/* Collapse toggle for providers with auth */}
-                {needsAuth && (
-                  <span
-                    style={{
-                      marginLeft: 'auto',
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-                  </span>
-                )}
-              </div>
-
-              {!isCollapsed && (
-                <>
-                  {/* Error message khi getModels() thất bại */}
+                  {provider.provider_name || provider.provider_id}
+                  {/* Models error badge */}
                   {provider.models_error &&
                     (() => {
-                      const isNoAccountError =
-                        provider.models_error.startsWith('No accounts configured');
+                      const isNoAccountError = provider.models_error.startsWith(
+                        "No accounts configured",
+                      );
                       return (
-                        <div
+                        <span
+                          title={provider.models_error}
                           style={{
-                            padding: '8px 12px',
-                            borderRadius: '6px',
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "3px",
+                            fontSize: "10px",
+                            fontWeight: 500,
+                            padding: "1px 6px",
+                            borderRadius: "4px",
                             backgroundColor: isNoAccountError
-                              ? 'rgba(234, 179, 8, 0.07)'
-                              : 'rgba(239, 68, 68, 0.07)',
-                            border: isNoAccountError
-                              ? '1px solid rgba(234, 179, 8, 0.2)'
-                              : '1px solid rgba(239, 68, 68, 0.2)',
-                            fontSize: '11px',
-                            color: isNoAccountError ? '#eab308' : '#ef4444',
-                            lineHeight: 1.5,
-                            wordBreak: 'break-word',
+                              ? "rgba(234, 179, 8, 0.1)"
+                              : "rgba(239, 68, 68, 0.1)",
+                            color: isNoAccountError ? "#eab308" : "#ef4444",
+                            maxWidth: "200px",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
                           }}
                         >
-                          <span style={{ opacity: 0.85 }}>{provider.models_error}</span>
-                        </div>
+                          <span style={{ fontSize: "9px", flexShrink: 0 }}>
+                            {isNoAccountError ? "⚠" : "✕"}
+                          </span>
+                          {isNoAccountError
+                            ? "No accounts"
+                            : "Error fetching models"}
+                        </span>
                       );
                     })()}
-                  {/* Model rows */}
-                  {hasModels &&
-                    (() => {
-                      // Dedup: gom các entry cùng base model (khác effort) thành 1 row.
-                      const seen = new Set<string>();
-                      const dedupedModels = provider.models.filter((m: any) => {
-                        const { base } = splitModelAndEffort(m.id);
-                        if (seen.has(base)) return false;
-                        seen.add(base);
-                        return true;
-                      });
-                      const isCurrentProvider = provider.provider_id === currentProviderId;
-                      const currentBase = currentModelId
-                        ? splitModelAndEffort(currentModelId).base
-                        : null;
-                      const isCurrentModelRow = (m: any) =>
-                        isCurrentProvider &&
-                        currentBase !== null &&
-                        splitModelAndEffort(m.id).base === currentBase;
-                      return [...dedupedModels]
-                        .sort(
-                          (a: any, b: any) =>
-                            Number(isCurrentModelRow(b)) - Number(isCurrentModelRow(a)),
-                        )
-                        .map((model: any) => {
-                          const isCurrentModel = isCurrentModelRow(model);
-                          const successColor =
-                            model.success_rate >= 80
-                              ? '#4ade80'
-                              : model.success_rate >= 50
-                                ? '#facc15'
-                                : '#f87171';
-                          return (
-                            <div
-                              key={model.id}
-                              onClick={() => {
-                                const { base: baseId } = splitModelAndEffort(model.id);
-                                const availableEfforts = (provider.models as any[])
-                                  .map((m: any) => splitModelAndEffort(m.id))
-                                  .filter(
-                                    (parsed) => parsed.base === baseId && parsed.effort !== null,
-                                  )
-                                  .map((parsed) => parsed.effort as EffortLevel);
-                                // Ưu tiên: effort hiện tại user đang chọn → DEFAULT_EFFORT → effort đầu tiên khả dụng
-                                const pickedEffort =
-                                  currentEffort && availableEfforts.includes(currentEffort)
-                                    ? currentEffort
-                                    : availableEfforts.includes(DEFAULT_EFFORT)
-                                      ? DEFAULT_EFFORT
-                                      : EFFORT_LEVELS.find((lvl) => availableEfforts.includes(lvl));
-                                const finalModelId = pickedEffort
-                                  ? `${baseId}-${pickedEffort}`
-                                  : model.id;
+                  {/* No models badge */}
+                  {!hasModels && !provider.models_error && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "3px",
+                        fontSize: "10px",
+                        fontWeight: 500,
+                        padding: "1px 6px",
+                        borderRadius: "4px",
+                        backgroundColor: "rgba(239, 68, 68, 0.1)",
+                        color: "#ef4444",
+                      }}
+                    >
+                      <span style={{ fontSize: "9px" }}>✕</span>
+                      No models
+                    </span>
+                  )}
+                  {/* Collapse toggle for providers with auth */}
+                  {needsAuth && (
+                    <span
+                      style={{
+                        marginLeft: "auto",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      {isCollapsed ? (
+                        <ChevronRight size={15} />
+                      ) : (
+                        <ChevronDown size={15} />
+                      )}
+                    </span>
+                  )}
+                </div>
 
-                                if (needsAuth) {
-                                  setSelectedModel({
-                                    ...model,
-                                    id: finalModelId,
-                                    provider_id: provider.provider_id,
-                                  });
-                                  setStep('account');
-                                } else {
-                                  onSelect({
-                                    providerId: provider.provider_id,
-                                    modelId: finalModelId,
-                                  });
-                                  onClose();
-                                }
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.backgroundColor = 'var(--hover-bg)';
-                                handleModelMouseEnter(model, e);
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.backgroundColor = 'transparent';
-                                handleModelMouseLeave();
-                              }}
-                              style={{
-                                padding: '8px 12px',
-                                cursor: 'pointer',
-                                borderRadius: '6px',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '4px',
-                              }}
-                            >
-                              {/* Dòng 1: model.name + badges + capabilities */}
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '6px',
-                                  flexWrap: 'wrap',
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    fontSize: '13px',
-                                    fontWeight: 600,
-                                    color: 'var(--primary-text)',
-                                  }}
-                                >
-                                  {splitModelAndEffort(model.id).base === model.id
-                                    ? model.name
-                                    : (() => {
-                                        const effortSuffixes = [
-                                          'Low',
-                                          'Medium',
-                                          'High',
-                                          'Extra',
-                                          'Max',
-                                        ];
-                                        let baseName = model.name;
-                                        for (const s of effortSuffixes) {
-                                          if (baseName.endsWith(` ${s}`)) {
-                                            baseName = baseName.slice(0, -(s.length + 1));
-                                            break;
-                                          }
-                                        }
-                                        return baseName;
-                                      })()}
-                                </span>
-                                {isCurrentModel && (
-                                  <span
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      fontSize: '9px',
-                                      fontWeight: 600,
-                                      padding: '1px 6px',
-                                      borderRadius: '4px',
-                                      backgroundColor: 'rgba(34, 197, 94, 0.16)',
-                                      color: '#22c55e',
-                                      textTransform: 'uppercase',
-                                      letterSpacing: '0.02em',
-                                    }}
-                                  >
-                                    In use
-                                  </span>
-                                )}
-                                {model.is_thinking && (
-                                  <span
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '4px',
-                                      fontSize: '10px',
-                                      fontWeight: 500,
-                                      padding: '1px 6px',
-                                      borderRadius: '4px',
-                                      backgroundColor: 'rgba(167,139,250,0.12)',
-                                      color: '#a78bfa',
-                                    }}
-                                  >
-                                    <Brain size={11} />
-                                    Thinking
-                                  </span>
-                                )}
-                                {model.is_search && (
-                                  <Search
-                                    size={12}
-                                    style={{
-                                      color: 'var(--secondary-text)',
-                                    }}
-                                  />
-                                )}
-                                {model.max_context_length != null && (
-                                  <span
-                                    style={{
-                                      fontSize: '10.5px',
-                                      color: 'var(--secondary-text)',
-                                      opacity: 0.7,
-                                    }}
-                                  >
-                                    {formatContextLength(model.max_context_length)}
-                                  </span>
-                                )}
-                                {model.is_video_upload && (
-                                  <Video size={12} style={{ color: '#8b5cf6' }} />
-                                )}
-                                {model.is_audio_upload && (
-                                  <Volume2 size={12} style={{ color: '#f59e0b' }} />
-                                )}
-                                {model.is_image_upload && (
-                                  <Image size={12} style={{ color: '#10b981' }} />
-                                )}
-                                {model.is_image_generator && (
-                                  <ImagePlus size={12} style={{ color: '#ec4899' }} />
-                                )}
-                                {model.is_video_generator && (
-                                  <Film size={12} style={{ color: '#a855f7' }} />
-                                )}
-                                {model.is_deep_research && (
-                                  <SearchCheck size={12} style={{ color: '#06b6d4' }} />
-                                )}
-                                {model.success_rate != null && (
-                                  <span
-                                    style={{
-                                      marginLeft: 'auto',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '4px',
-                                      fontSize: '11px',
-                                      color: successColor,
-                                      flexShrink: 0,
-                                    }}
-                                  >
-                                    <Circle size={10} fill={successColor} color={successColor} />
-                                    {model.success_rate.toFixed(1)}%
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Dòng 2: description */}
-                              {model.description && (
-                                <div
-                                  style={{
-                                    fontSize: '11px',
-                                    color: 'var(--secondary-text)',
-                                    opacity: 0.7,
-                                    lineHeight: 1.4,
-                                    display: '-webkit-box',
-                                    WebkitLineClamp: 1,
-                                    WebkitBoxOrient: 'vertical',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                  }}
-                                >
-                                  {model.description}
-                                </div>
-                              )}
-                            </div>
+                {!isCollapsed && (
+                  <>
+                    {/* Error message khi getModels() thất bại */}
+                    {provider.models_error &&
+                      (() => {
+                        const isNoAccountError =
+                          provider.models_error.startsWith(
+                            "No accounts configured",
                           );
-                        });
-                    })()}
-                </>
-              )}
-            </div>
-          );
-        })
+                        return (
+                          <div
+                            style={{
+                              padding: "8px 12px",
+                              borderRadius: "6px",
+                              backgroundColor: isNoAccountError
+                                ? "rgba(234, 179, 8, 0.07)"
+                                : "rgba(239, 68, 68, 0.07)",
+                              border: isNoAccountError
+                                ? "1px solid rgba(234, 179, 8, 0.2)"
+                                : "1px solid rgba(239, 68, 68, 0.2)",
+                              fontSize: "11px",
+                              color: isNoAccountError ? "#eab308" : "#ef4444",
+                              lineHeight: 1.5,
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            <span style={{ opacity: 0.85 }}>
+                              {provider.models_error}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    {/* Model rows */}
+                    {hasModels &&
+                      (() => {
+                        // Dedup: gom các entry cùng base model (khác effort) thành 1 row.
+                        const seen = new Set<string>();
+                        const dedupedModels = provider.models.filter(
+                          (m: any) => {
+                            const { base } = splitModelAndEffort(m.id);
+                            if (seen.has(base)) return false;
+                            seen.add(base);
+                            return true;
+                          },
+                        );
+                        const isCurrentProvider =
+                          provider.provider_id === currentProviderId;
+                        const currentBase = currentModelId
+                          ? splitModelAndEffort(currentModelId).base
+                          : null;
+                        const isCurrentModelRow = (m: any) =>
+                          isCurrentProvider &&
+                          currentBase !== null &&
+                          splitModelAndEffort(m.id).base === currentBase;
+                        return [...dedupedModels]
+                          .sort(
+                            (a: any, b: any) =>
+                              Number(isCurrentModelRow(b)) -
+                              Number(isCurrentModelRow(a)),
+                          )
+                          .map((model: any) => (
+                            <ModelCard
+                              key={model.id}
+                              provider={provider}
+                              model={model}
+                              isCurrentModel={isCurrentModelRow(model)}
+                              needsAuth={needsAuth}
+                              currentEffort={currentEffort}
+                              setSelectedModel={setSelectedModel}
+                              setStep={setStep}
+                              onSelect={onSelect}
+                              onClose={onClose}
+                              onModelMouseEnter={handleModelMouseEnter}
+                              onModelMouseLeave={handleModelMouseLeave}
+                            />
+                          ));
+                      })()}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </>
       )}
 
       {!isLoadingProviders && filteredProviders.length === 0 && (
         <div
           style={{
-            textAlign: 'center',
-            color: 'var(--secondary-text)',
-            padding: '20px',
-            fontSize: '12px',
+            textAlign: "center",
+            color: "var(--secondary-text)",
+            padding: "20px",
+            fontSize: "12px",
           }}
         >
           No models found
@@ -1095,20 +1340,24 @@ interface AccountStepProps {
   accountSearchQuery: string;
   setAccountSearchQuery: (value: string) => void;
   sourceTabs?: React.ReactNode;
+  effortBar?: React.ReactNode;
   isMcp?: boolean;
   isLoadingAccounts: boolean;
   providerAccounts: Account[];
   providers: Provider[];
   currentAccountId?: string;
   selectedModel: any;
-  onSelect: ProviderModelDrawerProps['onSelect'];
+  onSelect: ProviderModelDrawerProps["onSelect"];
   onClose: () => void;
-  setTooltipAccount: React.Dispatch<React.SetStateAction<AccountTooltipState | null>>;
+  setTooltipAccount: React.Dispatch<
+    React.SetStateAction<AccountTooltipState | null>
+  >;
 }
 
 // ASSUMED: provider "mcp" (và "browser", loại đang dùng trong code) hiển thị tabbar source Chrome.
 const isTabbedProvider = (provider: any) =>
-  provider?.connection_type === 'mcp' || provider?.connection_type === 'browser';
+  provider?.connection_type === "mcp" ||
+  provider?.connection_type === "browser";
 
 export const AccountStep: React.FC<AccountStepProps> = (props) => {
   const { chromiumProfileDir } = useSettings();
@@ -1120,24 +1369,29 @@ export const AccountStep: React.FC<AccountStepProps> = (props) => {
   );
   const tabbed = isTabbedProvider(provider) && sources.length > 1;
   const activePath =
-    pickedPath ?? sources.find((s) => s.path === chromiumProfileDir)?.path ?? sources[0]?.path;
+    pickedPath ??
+    sources.find((s) => s.path === chromiumProfileDir)?.path ??
+    sources[0]?.path;
 
-  if ((provider as any)?.connection_type === 'mcp') {
+  if ((provider as any)?.connection_type === "mcp") {
     return (
       <ProfileCard
         sourcePath={activePath}
         sourceLabel={sources.find((s) => s.path === activePath)?.label}
         isBuiltinSource={sources.find((s) => s.path === activePath)?.builtin}
         sourceTabs={
-          sources.length > 1 ? (
-            <div style={{ paddingTop: 8 }}>
-              <ChromeSourceTabs
-                sources={sources}
-                activePath={activePath}
-                onChange={setPickedPath}
-              />
-            </div>
-          ) : undefined
+          <>
+            {props.effortBar}
+            {sources.length > 1 && (
+              <div style={{ paddingTop: 8 }}>
+                <ChromeSourceTabs
+                  sources={sources}
+                  activePath={activePath}
+                  onChange={setPickedPath}
+                />
+              </div>
+            )}
+          </>
         }
         selectedModel={props.selectedModel}
         onSelect={props.onSelect}
@@ -1150,25 +1404,27 @@ export const AccountStep: React.FC<AccountStepProps> = (props) => {
   const accounts =
     tabbed && activePath
       ? props.providerAccounts.filter(
-          (a) => !a.user_data_dir || isInsideChromeSource(a.user_data_dir, activePath),
+          (a) =>
+            !a.user_data_dir ||
+            isInsideChromeSource(a.user_data_dir, activePath),
         )
       : props.providerAccounts;
 
   return (
     <div
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        overflow: 'hidden',
-        backgroundColor: 'var(--tertiary-bg)',
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        overflow: "hidden",
+        backgroundColor: "var(--tertiary-bg)",
       }}
     >
       <div style={{ flex: 1, minHeight: 0 }}>
         <AccountStepBody
           {...props}
           providerAccounts={accounts}
-          isMcp={(provider as any)?.connection_type === 'mcp'}
+          isMcp={(provider as any)?.connection_type === "mcp"}
           sourceTabs={
             tabbed ? (
               <div style={{ paddingTop: 8 }}>
@@ -1190,6 +1446,7 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
   accountSearchQuery,
   setAccountSearchQuery,
   sourceTabs,
+  effortBar,
   isMcp,
   isLoadingAccounts,
   providerAccounts,
@@ -1202,35 +1459,36 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
 }) => (
   <div
     style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100%',
-      overflow: 'hidden',
-      backgroundColor: 'var(--tertiary-bg)',
+      display: "flex",
+      flexDirection: "column",
+      height: "100%",
+      overflow: "hidden",
+      backgroundColor: "var(--tertiary-bg)",
     }}
   >
     <div
       style={{
-        position: 'relative',
-        padding: '12px 12px 0 12px',
+        position: "relative",
+        padding: "12px 12px 0 12px",
         flexShrink: 0,
       }}
     >
       <div
         style={{
-          position: 'absolute',
-          left: '22px',
-          top: '12px',
-          height: '34px',
-          display: 'flex',
-          alignItems: 'center',
-          pointerEvents: 'none',
+          position: "absolute",
+          left: "22px",
+          top: "12px",
+          height: "34px",
+          display: "flex",
+          alignItems: "center",
+          pointerEvents: "none",
         }}
       >
         <Search
           size={14}
           style={{
-            color: 'var(--vscode-input-placeholderForeground, var(--secondary-text))',
+            color:
+              "var(--vscode-input-placeholderForeground, var(--secondary-text))",
           }}
         />
       </div>
@@ -1241,38 +1499,44 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
         value={accountSearchQuery}
         onChange={(e) => setAccountSearchQuery(e.target.value)}
         style={{
-          width: '100%',
-          padding: '8px 12px 8px 32px',
-          fontSize: '13px',
-          backgroundColor: 'var(--input-bg)',
-          border: 'none',
-          borderRadius: '8px',
-          color: 'var(--primary-text)',
-          outline: 'none',
-          boxSizing: 'border-box',
-          height: '34px',
+          width: "100%",
+          padding: "8px 12px 8px 32px",
+          fontSize: "13px",
+          backgroundColor: "var(--input-bg)",
+          border: "none",
+          borderRadius: "8px",
+          color: "var(--primary-text)",
+          outline: "none",
+          boxSizing: "border-box",
+          height: "34px",
         }}
       />
     </div>
 
+    {effortBar}
     {sourceTabs}
 
-    <div className="custom-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '12px' }}>
+    <div
+      className="custom-scrollbar"
+      style={{ flex: 1, overflowY: "auto", padding: "12px" }}
+    >
       {isLoadingAccounts ? (
         <AccountListSkeleton />
       ) : providerAccounts.length > 0 ? (
         (() => {
           const filtered = providerAccounts.filter((acc) =>
-            (acc.email || '').toLowerCase().includes(accountSearchQuery.toLowerCase()),
+            (acc.email || "")
+              .toLowerCase()
+              .includes(accountSearchQuery.toLowerCase()),
           );
           if (filtered.length === 0) {
             return (
               <div
                 style={{
-                  textAlign: 'center',
-                  color: 'var(--secondary-text)',
-                  padding: '20px',
-                  fontSize: '12px',
+                  textAlign: "center",
+                  color: "var(--secondary-text)",
+                  padding: "20px",
+                  fontSize: "12px",
                 }}
               >
                 No accounts match your search.
@@ -1282,7 +1546,8 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
           return [...filtered]
             .sort(
               (a, b) =>
-                Number(b.id === currentAccountId) - Number(a.id === currentAccountId) ||
+                Number(b.id === currentAccountId) -
+                  Number(a.id === currentAccountId) ||
                 compareAccountsByUsage(a, b),
             )
             .map((acc) => {
@@ -1295,8 +1560,8 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
               const flatAcc: FlatAccount = {
                 id: acc.id,
                 provider_id: acc.provider_id,
-                email: acc.email ?? '',
-                credential: '',
+                email: acc.email ?? "",
+                credential: "",
                 usage: acc.usage ?? undefined,
                 reset_usage_at: acc.reset_usage_at ?? undefined,
                 period_requests: acc.period_requests ?? undefined,
@@ -1320,16 +1585,16 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                     onClose();
                   }}
                   style={{
-                    padding: '8px 12px',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    transition: 'background-color 0.2s',
+                    padding: "8px 12px",
+                    cursor: "pointer",
+                    borderRadius: "8px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    transition: "background-color 0.2s",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--hover-bg)';
+                    e.currentTarget.style.backgroundColor = "var(--hover-bg)";
                     setTooltipAccount({
                       account: flatAcc,
                       providerConfig: accProviderConfig,
@@ -1338,44 +1603,44 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                     });
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
+                    e.currentTarget.style.backgroundColor = "transparent";
                     setTooltipAccount(null);
                   }}
                 >
                   <div
                     style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '7px',
-                      backgroundColor: 'rgba(128,128,128,0.1)',
-                      color: 'var(--secondary-text)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '13px',
+                      width: "28px",
+                      height: "28px",
+                      borderRadius: "7px",
+                      backgroundColor: "rgba(128,128,128,0.1)",
+                      color: "var(--secondary-text)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "13px",
                       fontWeight: 600,
                       flexShrink: 0,
                     }}
                   >
-                    {(acc.email?.[0] || acc.name?.[0] || '?').toUpperCase()}
+                    {(acc.email?.[0] || acc.name?.[0] || "?").toUpperCase()}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <span
                       style={{
-                        fontSize: '13px',
+                        fontSize: "13px",
                         fontWeight: 500,
-                        color: 'var(--primary-text)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
+                        color: "var(--primary-text)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
                         minWidth: 0,
                       }}
                     >
                       <span
                         style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {acc.email || acc.name || acc.id}
@@ -1383,22 +1648,24 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                       {acc.auth_method &&
                         (() => {
                           const method = acc.auth_method;
-                          const baseUri = (window as any).__zenImagesUri as string | undefined;
-                          const knownIcons = ['google', 'github', 'x'];
-                          const hasIcon = knownIcons.includes(method) && baseUri;
+                          const baseUri = (window as any).__zenImagesUri as
+                            string | undefined;
+                          const knownIcons = ["google", "github", "x"];
+                          const hasIcon =
+                            knownIcons.includes(method) && baseUri;
                           return (
                             <span
                               style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                fontSize: '11px',
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
+                                fontSize: "11px",
                                 fontWeight: 600,
-                                padding: '2px 7px',
-                                borderRadius: '4px',
-                                backgroundColor: 'rgba(128,128,128,0.1)',
-                                color: 'var(--secondary-text)',
-                                letterSpacing: '0.02em',
+                                padding: "2px 7px",
+                                borderRadius: "4px",
+                                backgroundColor: "rgba(128,128,128,0.1)",
+                                color: "var(--secondary-text)",
+                                letterSpacing: "0.02em",
                                 flexShrink: 0,
                               }}
                             >
@@ -1407,9 +1674,9 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                                   src={`${baseUri}/auth_icons/${method}.svg`}
                                   alt={method}
                                   style={{
-                                    width: '12px',
-                                    height: '12px',
-                                    objectFit: 'contain',
+                                    width: "12px",
+                                    height: "12px",
+                                    objectFit: "contain",
                                   }}
                                 />
                               ) : (
@@ -1422,17 +1689,17 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                       {isCurrentAccount && (
                         <span
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            fontSize: '9px',
+                            display: "inline-flex",
+                            alignItems: "center",
+                            fontSize: "9px",
                             fontWeight: 600,
-                            padding: '1px 6px',
-                            borderRadius: '4px',
-                            backgroundColor: 'rgba(34, 197, 94, 0.16)',
-                            color: '#22c55e',
+                            padding: "1px 6px",
+                            borderRadius: "4px",
+                            backgroundColor: "rgba(34, 197, 94, 0.16)",
+                            color: "#22c55e",
                             flexShrink: 0,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.02em',
+                            textTransform: "uppercase",
+                            letterSpacing: "0.02em",
                           }}
                         >
                           In use
@@ -1440,56 +1707,56 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                       )}
                       {(acc.used_by_projects?.length ?? 0) > 0 && (
                         <span
-                          title={`Also in use by ${acc.used_by_projects!.length} other VSCode window(s): ${acc.used_by_projects!.join(', ')}`}
+                          title={`Also in use by ${acc.used_by_projects!.length} other VSCode window(s): ${acc.used_by_projects!.join(", ")}`}
                           style={{
-                            fontSize: '10px',
+                            fontSize: "10px",
                             fontWeight: 500,
-                            color: '#eab308',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
+                            color: "#eab308",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
                             minWidth: 0,
                             flexShrink: 1,
                           }}
                         >
-                          {acc.used_by_projects!.join(', ')}
+                          {acc.used_by_projects!.join(", ")}
                         </span>
                       )}
                     </span>
                     <div
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        marginTop: '2px',
-                        overflow: 'hidden',
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        marginTop: "2px",
+                        overflow: "hidden",
                         minWidth: 0,
                       }}
                     >
                       <span
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          fontSize: '10px',
-                          color: 'var(--secondary-text)',
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          fontSize: "10px",
+                          color: "var(--secondary-text)",
                           flexShrink: 0,
                         }}
                       >
-                        <Activity size={11} style={{ color: '#22c55e' }} />
+                        <Activity size={11} style={{ color: "#22c55e" }} />
                         {(acc.period_requests ?? 0).toLocaleString()} msg
                       </span>
                       <span
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          fontSize: '10px',
-                          color: 'var(--secondary-text)',
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          fontSize: "10px",
+                          color: "var(--secondary-text)",
                           flexShrink: 0,
                         }}
                       >
-                        <Coins size={11} style={{ color: '#f97316' }} />
+                        <Coins size={11} style={{ color: "#f97316" }} />
                         {formatTokens(acc.period_tokens ?? 0)} tokens
                       </span>
                       {/* Usage % — ghi trực tiếp bởi backend */}
@@ -1498,10 +1765,10 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                           const usageNum = Number(acc.usage);
                           const usageColor =
                             usageNum >= 90
-                              ? 'var(--vscode-editorError-foreground, #ef4444)'
+                              ? "var(--vscode-editorError-foreground, #ef4444)"
                               : usageNum >= 70
-                                ? 'var(--vscode-editorWarning-foreground, #f97316)'
-                                : 'var(--vscode-charts-purple, #a855f7)';
+                                ? "var(--vscode-editorWarning-foreground, #f97316)"
+                                : "var(--vscode-charts-purple, #a855f7)";
                           return (
                             <span
                               title={
@@ -1510,20 +1777,23 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                                   : undefined
                               }
                               style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '3px',
-                                fontSize: '10px',
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "3px",
+                                fontSize: "10px",
                                 color:
                                   usageNum >= 90
-                                    ? 'var(--vscode-editorError-foreground, #ef4444)'
+                                    ? "var(--vscode-editorError-foreground, #ef4444)"
                                     : usageNum >= 70
-                                      ? 'var(--vscode-editorWarning-foreground, #f97316)'
-                                      : 'var(--secondary-text)',
+                                      ? "var(--vscode-editorWarning-foreground, #f97316)"
+                                      : "var(--secondary-text)",
                                 flexShrink: 0,
                               }}
                             >
-                              <BarChart3 size={10} style={{ color: usageColor }} />
+                              <BarChart3
+                                size={10}
+                                style={{ color: usageColor }}
+                              />
                               {usageNum.toFixed(1)}%
                             </span>
                           );
@@ -1536,10 +1806,12 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                           if (isNaN(resetDate.getTime())) return null;
                           const diffMs = resetDate.getTime() - Date.now();
                           if (diffMs <= 0) return null;
-                          const diffHours = Math.ceil(diffMs / (1000 * 60 * 60));
+                          const diffHours = Math.ceil(
+                            diffMs / (1000 * 60 * 60),
+                          );
                           const label =
                             diffHours < 1
-                              ? 'Resets <1h'
+                              ? "Resets <1h"
                               : diffHours < 24
                                 ? `Resets ${diffHours}h`
                                 : `Resets ${Math.ceil(diffHours / 24)}d`;
@@ -1547,11 +1819,11 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                             <span
                               title={`Usage resets at: ${resetDate.toLocaleString()}`}
                               style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '3px',
-                                fontSize: '10px',
-                                color: '#f97316',
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "3px",
+                                fontSize: "10px",
+                                color: "#f97316",
                                 flexShrink: 0,
                               }}
                             >
@@ -1561,18 +1833,20 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                           );
                         })()}
                       {(() => {
-                        const rel = formatRelativeTime(acc.last_used_at ?? null);
+                        const rel = formatRelativeTime(
+                          acc.last_used_at ?? null,
+                        );
                         if (!rel) return null;
                         return (
                           <span
                             style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              fontSize: '10px',
-                              color: 'var(--secondary-text)',
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              fontSize: "10px",
+                              color: "var(--secondary-text)",
                               flexShrink: 1,
-                              overflow: 'hidden',
+                              overflow: "hidden",
                               minWidth: 0,
                             }}
                           >
@@ -1580,14 +1854,14 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
                               size={11}
                               style={{
                                 flexShrink: 0,
-                                color: '#3b82f6',
+                                color: "#3b82f6",
                               }}
                             />
                             <span
                               style={{
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
                               }}
                             >
                               {rel}
@@ -1604,21 +1878,21 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
       ) : (
         <div
           style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '100%',
-            gap: '12px',
-            textAlign: 'center',
-            color: 'var(--secondary-text)',
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "100%",
+            gap: "12px",
+            textAlign: "center",
+            color: "var(--secondary-text)",
           }}
         >
           <Users size={40} style={{ opacity: 0.3 }} />
-          <p style={{ fontSize: '13px', fontWeight: 500, margin: 0 }}>
+          <p style={{ fontSize: "13px", fontWeight: 500, margin: 0 }}>
             {isMcp
-              ? 'No profile available for this provider.'
-              : 'No accounts available for this provider.'}
+              ? "No profile available for this provider."
+              : "No accounts available for this provider."}
           </p>
         </div>
       )}

@@ -17,40 +17,43 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ─
-import React, { useRef, useEffect, useMemo, useState } from 'react';
+import { AgentMessageCard } from "./AgentMessageCard";
+import React, { useRef, useEffect, useMemo, useState } from "react";
 
 // ── Services & Contexts ──
 
-import { useSensitiveReadStore } from '../../stores/sensitive_read.store';
-import { useSettings } from '@/context/SettingsContext';
-import MessageBar from './aimessagebox/MessageBar';
+import { useSensitiveFileStore } from "../../stores/sensitive_file.store";
+import { useSettings } from "@/context/SettingsContext";
+import MessageBar from "./aimessagebox/MessageBar";
 
 // ── Hooks ──
-import { useCollapseSections } from '../../hooks/ui/useCollapseSections';
-import { useToolActions } from '../../hooks/tools/useToolActions';
-import { useScrollBehavior } from '../../hooks/ui/useScrollBehavior';
-import { useMessageActions } from '../../hooks/messages/useMessageActions';
+import { useCollapseSections } from "../../hooks/ui/useCollapseSections";
+import { useToolActions } from "../../hooks/tools/useToolActions";
+import { useSlowTools } from "../../hooks/tools/useSlowTools";
+import { useScrollBehavior } from "../../hooks/ui/useScrollBehavior";
+import { useMessageActions } from "../../hooks/messages/useMessageActions";
 
 // ── Components
-import SearchBar from './SearchBar';
-import MessageBoxWithErrorBoundary from './MessageBox';
-import ToolSection from './ToolSection';
-import { ToolRow } from '../../tools/shared/tool-row';
-import { isCollapsibleTool } from '../../tools/tool.registry';
-import { MarkdownRenderer } from '../../tools/markdown';
-import { getToolRenderer } from '../../tools';
-import { parseAgentMessage } from '../../hooks/workflow/useWorkflowInbox';
+import SearchBar from "./SearchBar";
+import MessageBoxWithErrorBoundary from "./MessageBox";
+import ToolSection from "./ToolSection";
+import { ToolRow } from "../../tools/shared/tool-row";
 
-import WaitingIndicator from './WaitingIndicator';
-import OtherAgentsActivity from './OtherAgentsActivity';
-import QueuedMessages from './QueuedMessages';
-import RetryConfirmDrawer from '../revert/RetryConfirmDrawer';
+import { MarkdownRenderer } from "../../tools/markdown";
+import { getToolRenderer } from "../../tools";
+import { parseAgentMessage } from "../../hooks/workflow/useWorkflowInbox";
+
+import WaitingIndicator from "./WaitingIndicator";
+import OtherAgentsActivity from "./OtherAgentsActivity";
+import QueuedMessages from "./QueuedMessages";
+import RetryConfirmDrawer from "../RetryConfirmDrawer";
+import DeleteAgentRequestDrawer from "../DeleteAgentRequestDrawer";
 // ── Types ─
-import { ExtendedChatBodyProps } from '../../types/chat-body.types';
-import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
-import { parseQuestionAnswerTag } from '@/features/chat/utils/question-answer.util';
+import { ChatBodyProps } from "../../types/chat/chat-body.types";
+import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
+import { parseQuestionAnswerTag } from "@/features/chat/tools/question/question-answer.util";
 
-export type { ExtendedChatBodyProps };
+export type { ChatBodyProps };
 // ─── Component ─────────────────────────────────────────────────────────
 const ChatBodySkeleton: React.FC = () => {
   // ── Render ──
@@ -59,16 +62,16 @@ const ChatBodySkeleton: React.FC = () => {
       className="chat-body-skeleton-scroll"
       style={{
         flex: 1,
-        overflowY: 'hidden',
-        overflowX: 'hidden',
-        padding: 'var(--spacing-lg)',
-        paddingLeft: '12px',
-        backgroundColor: 'var(--secondary-bg)',
-        paddingBottom: '200px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--spacing-md)',
-        fontSize: '14px',
+        overflowY: "hidden",
+        overflowX: "hidden",
+        padding: "var(--spacing-lg)",
+        paddingLeft: "12px",
+        backgroundColor: "var(--secondary-bg)",
+        paddingBottom: "200px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--spacing-md)",
+        fontSize: "14px",
       }}
     >
       {/* User Message Skeleton */}
@@ -77,19 +80,21 @@ const ChatBodySkeleton: React.FC = () => {
           {/* User Message */}
           <div
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              animation: 'skeleton-pulse 1.5s ease-in-out infinite',
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+              animation: "skeleton-pulse 1.5s ease-in-out infinite",
               animationDelay: `${i * 0.1}s`,
             }}
           >
             <div
               style={{
-                height: '60px',
-                backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                borderRadius: '8px',
-                border: '1px solid var(--vscode-widget-border, rgba(128,128,128,0.2))',
+                height: "60px",
+                backgroundColor:
+                  "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                borderRadius: "8px",
+                border:
+                  "1px solid var(--vscode-widget-border, rgba(128,128,128,0.2))",
               }}
             />
           </div>
@@ -97,35 +102,37 @@ const ChatBodySkeleton: React.FC = () => {
           {/* Assistant Message */}
           <div
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              animation: 'skeleton-pulse 1.5s ease-in-out infinite',
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+              animation: "skeleton-pulse 1.5s ease-in-out infinite",
               animationDelay: `${i * 0.1 + 0.15}s`,
             }}
           >
             {/* Message Header */}
             <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
               }}
             >
               <div
                 style={{
-                  width: '80px',
-                  height: '16px',
-                  backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                  borderRadius: '4px',
+                  width: "80px",
+                  height: "16px",
+                  backgroundColor:
+                    "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                  borderRadius: "4px",
                 }}
               />
               <div
                 style={{
-                  width: '120px',
-                  height: '16px',
-                  backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                  borderRadius: '4px',
+                  width: "120px",
+                  height: "16px",
+                  backgroundColor:
+                    "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                  borderRadius: "4px",
                 }}
               />
             </div>
@@ -133,45 +140,51 @@ const ChatBodySkeleton: React.FC = () => {
             {/* Message Content Lines */}
             <div
               style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                padding: '12px',
-                backgroundColor: 'var(--vscode-editor-background, rgba(0,0,0,0.2))',
-                borderRadius: '8px',
-                border: '1px solid var(--vscode-widget-border, rgba(128,128,128,0.15))',
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+                padding: "12px",
+                backgroundColor:
+                  "var(--vscode-editor-background, rgba(0,0,0,0.2))",
+                borderRadius: "8px",
+                border:
+                  "1px solid var(--vscode-widget-border, rgba(128,128,128,0.15))",
               }}
             >
               <div
                 style={{
-                  width: '100%',
-                  height: '14px',
-                  backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                  borderRadius: '4px',
+                  width: "100%",
+                  height: "14px",
+                  backgroundColor:
+                    "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                  borderRadius: "4px",
                 }}
               />
               <div
                 style={{
-                  width: '95%',
-                  height: '14px',
-                  backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                  borderRadius: '4px',
+                  width: "95%",
+                  height: "14px",
+                  backgroundColor:
+                    "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                  borderRadius: "4px",
                 }}
               />
               <div
                 style={{
-                  width: '85%',
-                  height: '14px',
-                  backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                  borderRadius: '4px',
+                  width: "85%",
+                  height: "14px",
+                  backgroundColor:
+                    "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                  borderRadius: "4px",
                 }}
               />
               <div
                 style={{
-                  width: '90%',
-                  height: '14px',
-                  backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                  borderRadius: '4px',
+                  width: "90%",
+                  height: "14px",
+                  backgroundColor:
+                    "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                  borderRadius: "4px",
                 }}
               />
             </div>
@@ -180,44 +193,49 @@ const ChatBodySkeleton: React.FC = () => {
             {i === 2 && (
               <div
                 style={{
-                  display: 'flex',
-                  gap: '8px',
-                  padding: '12px',
-                  backgroundColor: 'var(--vscode-editor-background, rgba(0,0,0,0.2))',
-                  borderRadius: '8px',
-                  border: '1px solid var(--vscode-widget-border, rgba(128,128,128,0.15))',
+                  display: "flex",
+                  gap: "8px",
+                  padding: "12px",
+                  backgroundColor:
+                    "var(--vscode-editor-background, rgba(0,0,0,0.2))",
+                  borderRadius: "8px",
+                  border:
+                    "1px solid var(--vscode-widget-border, rgba(128,128,128,0.15))",
                 }}
               >
                 <div
                   style={{
-                    width: '24px',
-                    height: '24px',
-                    backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                    borderRadius: '4px',
+                    width: "24px",
+                    height: "24px",
+                    backgroundColor:
+                      "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                    borderRadius: "4px",
                   }}
                 />
                 <div
                   style={{
                     flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "6px",
                   }}
                 >
                   <div
                     style={{
-                      width: '150px',
-                      height: '14px',
-                      backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                      borderRadius: '4px',
+                      width: "150px",
+                      height: "14px",
+                      backgroundColor:
+                        "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                      borderRadius: "4px",
                     }}
                   />
                   <div
                     style={{
-                      width: '80%',
-                      height: '12px',
-                      backgroundColor: 'var(--vscode-input-background, rgba(255,255,255,0.05))',
-                      borderRadius: '4px',
+                      width: "80%",
+                      height: "12px",
+                      backgroundColor:
+                        "var(--vscode-input-background, rgba(255,255,255,0.05))",
+                      borderRadius: "4px",
                     }}
                   />
                 </div>
@@ -241,60 +259,43 @@ const ChatBodySkeleton: React.FC = () => {
   );
 };
 
-// ASSUMED: chỉ các tool đọc/tra cứu ít thông tin được gộp vào section collapse; mọi tool khác luôn hiện toolUI
-
-const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
+const ChatBodyInternal: React.FC<ChatBodyProps> = ({
   messages,
   isProcessing,
   onSendToolRequest,
   onSendMessage,
   executionState,
   toolOutputs,
-  terminalStatus,
-  firstRequestMessageId,
-  onLoadConversation,
   activeTerminalIds,
   attachedTerminalIds,
   conversationId,
-  onToolAction,
   onSelectOption,
   isRestored = false,
-  isContinuing = false,
-
-  hasInitialMessage = false,
   onRevertConversation,
-  onRegenerateRequest,
   onAutoScrollPausedChange,
   scrollToBottomRef,
-  singleLineReviewActions,
-  onConfirmSingleLineAction,
-  onRejectSingleLineAction,
   isSearchOpen = false,
-  searchQuery = '',
+  searchQuery = "",
   onSearchQueryChange,
   onCloseSearch,
-
   onBackToHome,
   isLoadingConversation = false,
   canRegenerate = true,
-  toolFormat = 'xml',
-  dangerousCommands,
-  onProceedDangerousCommand,
-  onCancelDangerousCommand,
   workflowAgentId,
-}: ExtendedChatBodyProps) => {
-  const hasStreamingContent = !!messages[messages.length - 1]?.hasReceivedContent;
+}: ChatBodyProps) => {
+  const hasStreamingContent =
+    !!messages[messages.length - 1]?.hasReceivedContent;
   const { showMetadataBar } = useSettings();
-  const sensitivePending = useSensitiveReadStore((state) => state.pending);
+  const sensitivePending = useSensitiveFileStore((state) => state.pending);
   const hasSensitive = (messageId: string) =>
-    Object.keys(sensitivePending).some((k) => k.startsWith(`${messageId}-action-`));
+    Object.keys(sensitivePending).some((k) =>
+      k.startsWith(`${messageId}-action-`),
+    );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   // Refs to manage waiting timer without causing unnecessary re-renders of the whole list
   const requestStartTimeRef = useRef<number | null>(null);
-  const hasProcessedRef = useRef(false);
-  if (isProcessing) hasProcessedRef.current = true;
   const prevIsProcessingRef = useRef<boolean>(false);
 
   // Detect rising edge of isProcessing to capture start time synchronously during render
@@ -308,14 +309,25 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
   const parsedMessages = messages;
 
   const { collapsedSections, toggleCollapse } = useCollapseSections();
-  const { clickedActions, handleToolClick, failedActions, rejectedActions } = useToolActions({
+  const {
+    dispatchedActionIds,
+    handleToolClick,
+    failedActions,
+    rejectedActions,
+  } = useToolActions({
     onSendToolRequest,
-    onToolAction,
     parsedMessages,
     isProcessing,
     isRestored,
     conversationId: conversationId ?? null, // P0-06: Pass conversationId for reset tracking
   });
+  const slowToolIndexes = useSlowTools(
+    parsedMessages,
+    toolOutputs,
+    failedActions,
+    rejectedActions,
+    isRestored,
+  );
   const { autoScrollPaused, scrollToBottom } = useScrollBehavior(
     messagesEndRef,
     bodyRef,
@@ -349,15 +361,16 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
     () =>
       messages.filter(
         (msg) =>
-          (!msg.uiHidden || (msg.role === 'user' && !!parseAgentMessage(msg.content))) &&
+          (!msg.uiHidden ||
+            (msg.role === "user" && !!parseAgentMessage(msg.content))) &&
           !msg.isCancelled,
       ),
-    [messages, firstRequestMessageId],
+    [messages],
   );
 
   const lastAssistantIndex = useMemo(() => {
     for (let i = visibleMessages.length - 1; i >= 0; i--) {
-      if (visibleMessages[i].role === 'assistant') return i;
+      if (visibleMessages[i].role === "assistant") return i;
     }
     return -1;
   }, [visibleMessages]);
@@ -368,17 +381,18 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
       className="chat-body-scroll"
       style={{
         flex: 1,
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        padding: 'var(--spacing-lg)',
-        paddingLeft: '24px',
-        backgroundColor: 'var(--secondary-bg)',
-        paddingBottom: visibleMessages.length > 0 ? '200px' : 'var(--spacing-lg)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--spacing-md)',
-        fontSize: '14px',
-        position: 'relative',
+        overflowY: "auto",
+        overflowX: "hidden",
+        padding: "var(--spacing-lg)",
+        paddingLeft: "24px",
+        backgroundColor: "var(--secondary-bg)",
+        paddingBottom:
+          visibleMessages.length > 0 ? "200px" : "var(--spacing-lg)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--spacing-md)",
+        fontSize: "14px",
+        position: "relative",
       }}
     >
       {isLoadingConversation ? (
@@ -387,12 +401,12 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
         <div
           className="chat-body-inner"
           style={{
-            display: 'flex',
-            flexDirection: 'column',
+            display: "flex",
+            flexDirection: "column",
             gap: 0,
-            width: '100%',
+            width: "100%",
             maxWidth: 900,
-            margin: '0 auto',
+            margin: "0 auto",
           }}
         >
           {isSearchOpen && (
@@ -409,11 +423,44 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
             let globalResponseCount = 0;
             const messageToResponseNumber = new Map<string, number>();
             messages.forEach((msg) => {
-              if (msg.role === 'assistant') {
+              if (msg.role === "assistant") {
                 globalResponseCount++;
                 messageToResponseNumber.set(msg.id, globalResponseCount);
               }
             });
+
+            type ChatMessage = (typeof messages)[number];
+            const messageById = new Map<string, ChatMessage>();
+            const previousUserById = new Map<string, ChatMessage>();
+            const previousAssistantById = new Map<string, ChatMessage>();
+            const nextUserById = new Map<string, ChatMessage>();
+            const nextAnswersById = new Map<
+              string,
+              NonNullable<ReturnType<typeof parseQuestionAnswerTag>>
+            >();
+            let lastUser: ChatMessage | undefined;
+            let lastAssistant: ChatMessage | undefined;
+            messages.forEach((m) => {
+              messageById.set(m.id, m);
+              if (lastUser) previousUserById.set(m.id, lastUser);
+              if (lastAssistant) previousAssistantById.set(m.id, lastAssistant);
+              if (m.role === "user") lastUser = m;
+              if (m.role === "assistant") lastAssistant = m;
+            });
+            let nextUser: ChatMessage | undefined;
+            let nextAnswers:
+              | NonNullable<ReturnType<typeof parseQuestionAnswerTag>>
+              | undefined;
+            for (let k = messages.length - 1; k >= 0; k--) {
+              const m = messages[k];
+              if (nextUser) nextUserById.set(m.id, nextUser);
+              if (nextAnswers) nextAnswersById.set(m.id, nextAnswers);
+              if (m.role === "user") {
+                nextUser = m;
+                const tag = parseQuestionAnswerTag(m.content);
+                if (tag) nextAnswers = tag;
+              }
+            }
 
             const renderOne = (
               message: (typeof visibleMessages)[number],
@@ -422,72 +469,82 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               actionFilter?: (actionIndex: number) => boolean,
               hideMessageBar = false,
             ): React.ReactNode => {
-              const parsedMessage = parsedMessages.find((pm) => pm.id === message.id);
+              const parsedMessage = messageById.get(message.id);
               if (!parsedMessage?.parsed) return null;
               // Response đang chờ: không render gì (kể cả MessageBar), chỉ có WaitingIndicator
               if (
+                !actionFilter &&
                 isProcessing &&
-                message.role === 'assistant' &&
+                message.role === "assistant" &&
                 index === visibleMessages.length - 1
               )
                 return null;
 
               const currentResponseNumber =
-                message.role === 'assistant'
+                message.role === "assistant"
                   ? messageToResponseNumber.get(message.id) || null
                   : null;
 
-              const msgIdx = messages.findIndex((m) => m.id === message.id);
-              const nextUserMessage = messages.slice(msgIdx + 1).find((m) => m.role === 'user');
-              const previousAssistantMessage = messages
-                .slice(0, msgIdx)
-                .reverse()
-                .find((m) => m.role === 'assistant');
+              const nextUserMessage = nextUserById.get(message.id);
+              const previousAssistantMessage = previousAssistantById.get(
+                message.id,
+              );
 
               const nextVisibleMessage = visibleMessages[index + 1];
-              const hasNextAssistantMessage = nextVisibleMessage?.role === 'assistant';
+              const hasNextAssistantMessage =
+                nextVisibleMessage?.role === "assistant";
 
               return (
                 <MessageBoxWithErrorBoundary
                   key={message.id}
                   message={{
                     ...message,
-                    questionAnswers: getAnswers(message) ?? message.questionAnswers,
+                    questionAnswers:
+                      getAnswers(message) ?? message.questionAnswers,
                   }}
                   parsedContent={
                     inSection
                       ? {
                           ...parsedMessage.parsed,
-                          contentBlocks: parsedMessage.parsed.contentBlocks.filter(
-                            (b: any) =>
-                              (b.type === 'tool' &&
-                                (!actionFilter || actionFilter(b.actionIndex))) ||
-                              // ASSUMED: actionFilter(Infinity) = bộ lọc phần đuôi (idx >= doneCount) nên giữ lại question chưa trả lời
-                              (b.type === 'question' && (!actionFilter || actionFilter(Infinity))),
-                          ),
+                          contentBlocks:
+                            parsedMessage.parsed.contentBlocks.filter(
+                              (b: any) =>
+                                (b.type === "tool" &&
+                                  (!actionFilter ||
+                                    actionFilter(b.actionIndex))) ||
+                                // ASSUMED: actionFilter(Infinity) = bộ lọc phần đuôi (idx >= doneCount) nên giữ lại question chưa trả lời
+                                (b.type === "question" &&
+                                  (!actionFilter || actionFilter(Infinity))),
+                            ),
                         }
                       : parsedMessage.parsed
                   }
                   nextUserMessage={nextUserMessage}
                   responseNumber={currentResponseNumber}
-                  isGenerating={isProcessing && index === visibleMessages.length - 1}
-                  isCollapsed={
-                    message.role === 'user' ? collapsedSections.has(`prompt-${message.id}`) : false
+                  isGenerating={
+                    isProcessing && index === visibleMessages.length - 1
                   }
-                  onToggleCollapse={() => toggleCollapse(`prompt-${message.id}`)}
-                  clickedActions={clickedActions}
+                  isCollapsed={
+                    message.role === "user"
+                      ? collapsedSections.has(`prompt-${message.id}`)
+                      : false
+                  }
+                  onToggleCollapse={() =>
+                    toggleCollapse(`prompt-${message.id}`)
+                  }
+                  dispatchedActionIds={dispatchedActionIds}
                   failedActions={failedActions}
                   rejectedActions={rejectedActions}
                   onToolClick={handleToolClick}
                   executionState={executionState}
                   isLastMessage={
-                    message.role === 'assistant' &&
-                    (index === visibleMessages.length - 1 || index === lastAssistantIndex) &&
+                    message.role === "assistant" &&
+                    (index === visibleMessages.length - 1 ||
+                      index === lastAssistantIndex) &&
                     !hasNextAssistantMessage
                   }
                   hasNextAssistantMessage={hasNextAssistantMessage}
                   toolOutputs={toolOutputs}
-                  terminalStatus={terminalStatus}
                   allMessages={messages}
                   activeTerminalIds={activeTerminalIds}
                   attachedTerminalIds={attachedTerminalIds}
@@ -499,17 +556,10 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   onRevertConversation={onRevertConversation}
                   onRegenerateRequest={handleRegenerateRequest}
                   {...({ onEditRequest: handleEditRequest } as any)}
-                  singleLineReviewActions={singleLineReviewActions}
-                  onConfirmSingleLineAction={onConfirmSingleLineAction}
-                  onRejectSingleLineAction={onRejectSingleLineAction}
-
                   onBackToHome={onBackToHome}
                   onRetryRequest={handleRetryRequest}
                   canRegenerate={canRegenerate}
                   hideMessageBar={hideMessageBar}
-                  dangerousCommands={dangerousCommands}
-                  onProceedDangerousCommand={onProceedDangerousCommand}
-                  onCancelDangerousCommand={onCancelDangerousCommand}
                 />
               );
             };
@@ -520,31 +570,36 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
             const getAnswers = (
               m: (typeof visibleMessages)[number],
             ): Record<string, any> | undefined => {
-              if (m.role !== 'assistant') return undefined;
-              if (m.questionAnswers && Object.keys(m.questionAnswers).length > 0)
+              if (m.role !== "assistant") return undefined;
+              if (
+                m.questionAnswers &&
+                Object.keys(m.questionAnswers).length > 0
+              )
                 return m.questionAnswers;
-              const at = messages.findIndex((x) => x.id === m.id);
-              const answerMsg = messages
-                .slice(at + 1)
-                .find((x) => x.role === 'user' && parseQuestionAnswerTag(x.content));
-              return answerMsg
-                ? (parseQuestionAnswerTag(answerMsg.content) ?? undefined)
-                : undefined;
+              return nextAnswersById.get(m.id);
             };
-            const isAnsweredQuestion = (m: (typeof visibleMessages)[number]): boolean => {
-              if (m.role !== 'assistant') return false;
+            const isAnsweredQuestion = (
+              m: (typeof visibleMessages)[number],
+            ): boolean => {
+              if (m.role !== "assistant") return false;
               const blocks: any[] =
-                parsedMessages.find((pm) => pm.id === m.id)?.parsed?.contentBlocks ?? [];
-              const questions = blocks.filter((b) => b.type === 'question');
+                messageById.get(m.id)?.parsed?.contentBlocks ?? [];
+              const questions = blocks.filter((b) => b.type === "question");
               return (
                 questions.length > 0 &&
                 blocks.every((b) =>
-                  ['question', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                  [
+                    "question",
+                    "markdown",
+                    TOOL_REGISTRY.conversationTitle.id,
+                  ].includes(b.type),
                 ) &&
                 questions.every(
                   (b) =>
                     b.questions?.length > 0 &&
-                    b.questions.every((q: any) => getAnswers(m)?.[q.id] !== undefined),
+                    b.questions.every(
+                      (q: any) => getAnswers(m)?.[q.id] !== undefined,
+                    ),
                 )
               );
             };
@@ -557,24 +612,14 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   <MessageBar
                     responseNumber={messageToResponseNumber.get(m.id)!}
                     message={m}
-                    previousUserMessage={
-                      messages
-                        .slice(
-                          0,
-                          messages.findIndex((x) => x.id === m.id),
-                        )
-                        .reverse()
-                        .find((x) => x.role === 'user') ?? null
-                    }
+                    previousUserMessage={previousUserById.get(m.id) ?? null}
                     onRetryRequest={() => handleRetryRequest(m.id)}
                     onRevertConversation={onRevertConversation}
                     conversationId={conversationId}
                     canRegenerate={canRegenerate}
                   />
                 )}
-                <ToolRow toolIcon="question" name="Question" tone="success">
-                  <div className="tr-flat">{renderOne(m, index, false, undefined, true)}</div>
-                </ToolRow>
+                {renderOne(m, index, false, undefined, true)}
               </div>
             );
             // ASSUMED: mọi message tool đã chạy xong đều thành section collapse; message cuối đang chạy hoặc còn chờ duyệt không gộp
@@ -582,182 +627,128 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               message: (typeof visibleMessages)[number],
               index: number,
             ): boolean => {
-              if (message.role !== 'assistant') return false;
+              if (message.role !== "assistant") return false;
               if (isAnsweredQuestion(message)) return true;
-              if (isProcessing && index === visibleMessages.length - 1 && !hasSensitive(message.id))
+              if (
+                isProcessing &&
+                index === visibleMessages.length - 1 &&
+                !hasSensitive(message.id)
+              )
                 return false;
-              const parsed = parsedMessages.find((pm) => pm.id === message.id)?.parsed;
+              const parsed = messageById.get(message.id)?.parsed;
               if (!parsed) return false;
-              if (message.thinking?.trim()) {
-                return false;
-              }
+
               if (!parsed.actions || parsed.actions.length === 0) return false;
               const blocks: any[] = parsed.contentBlocks ?? [];
               // ASSUMED: message vừa có tool vừa có question chỉ gộp vào section khi mọi question đã được trả lời
               const mixedAnswers = getAnswers(message);
               const hasOpenQuestion = blocks.some(
                 (b) =>
-                  b.type === 'question' &&
+                  b.type === "question" &&
                   b.questions?.length > 0 &&
-                  !b.questions.every((q: any) => mixedAnswers?.[q.id] !== undefined),
+                  !b.questions.every(
+                    (q: any) => mixedAnswers?.[q.id] !== undefined,
+                  ),
               );
               if (
                 blocks.some(
                   (b) =>
-                    !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type) &&
+                    ![
+                      "tool",
+                      "markdown",
+                      TOOL_REGISTRY.conversationTitle.id,
+                    ].includes(b.type) &&
                     !(
-                      b.type === 'question' &&
+                      b.type === "question" &&
                       b.questions?.length > 0 &&
-                      (hasOpenQuestion || b.questions.every((q: any) => mixedAnswers?.[q.id] !== undefined))
+                      (hasOpenQuestion ||
+                        b.questions.every(
+                          (q: any) => mixedAnswers?.[q.id] !== undefined,
+                        ))
                     ),
                 )
               )
                 return false;
-              const firstTool = blocks.findIndex((b) => b.type === 'tool');
-              const lastTool = blocks.map((b) => b.type).lastIndexOf('tool');
-              if (blocks.slice(firstTool + 1, lastTool).some((b) => b.type === 'markdown'))
-                return false;
-              if (parsed.actions.some((a: any) => !isCollapsibleTool(a.type))) {
-                leadingDoneByMessage.set(message.id, 0);
-                return false;
-              }
-              const isLastInConversation = messages[messages.length - 1]?.id === message.id;
-              const actionStates = parsed.actions.map((action: any, idx: number) => {
-                const actionId = `${message.id}-action-${idx}`;
-                const hasOutput = !!toolOutputs?.[actionId];
-                const clicked = clickedActions.has(actionId);
-                return {
-                  type: action.type,
-                  isError: !!action.isError,
-                  hasOutput,
-                  clicked,
-                  // run_command ở response cuối không gộp để còn thấy output, nút kết thúc và cảnh báo
-                  // thao tác file còn chờ duyệt phải hiện để user bấm xác nhận
-                  done:
-                    !singleLineReviewActions?.[actionId] &&
-                    (!isLastInConversation ||
-                      hasSensitive(message.id) ||
-                      (action.type !== TOOL_REGISTRY.runCommand.id && (hasOutput || clicked))),
-                };
-              });
-              const groupable = actionStates.every((s: any) => !s.isError && s.done);
-              let leadingDone = 0;
-              while (
-                leadingDone < actionStates.length &&
-                !actionStates[leadingDone].isError &&
-                actionStates[leadingDone].done
+              const firstTool = blocks.findIndex((b) => b.type === "tool");
+              const lastTool = blocks.map((b) => b.type).lastIndexOf("tool");
+              if (
+                blocks
+                  .slice(firstTool + 1, lastTool)
+                  .some((b) => b.type === "markdown")
               )
-                leadingDone++;
-              leadingDoneByMessage.set(message.id, isLastInConversation ? leadingDone : 0);
-              return groupable && !hasOpenQuestion;
+                return false;
+              // Tool luôn ẩn kể cả khi chưa dispatch, tránh hiện toolUI một frame rồi mới thu lại
+              leadingDoneByMessage.set(message.id, parsed.actions.length);
+              return !hasOpenQuestion;
             };
 
             const getTrailingMarkdown = (messageId: string): string => {
               const blocks: any[] =
-                parsedMessages.find((pm) => pm.id === messageId)?.parsed?.contentBlocks ?? [];
-              const lastTool = blocks.map((b) => b.type).lastIndexOf('tool');
+                messageById.get(messageId)?.parsed?.contentBlocks ?? [];
+              const lastTool = blocks.map((b) => b.type).lastIndexOf("tool");
               return blocks
                 .slice(lastTool + 1)
-                .filter((b) => b.type === 'markdown')
+                .filter((b) => b.type === "markdown" && b.content?.trim())
                 .map((b) => b.content)
-                .join('\n\n');
+                .join("\n\n");
             };
 
             const hasLeadingMarkdown = (messageId: string): boolean => {
               const blocks: any[] =
-                parsedMessages.find((pm) => pm.id === messageId)?.parsed?.contentBlocks ?? [];
-              const firstTool = blocks.findIndex((b) => b.type === 'tool');
-              return blocks.slice(0, Math.max(firstTool, 0)).some((b) => b.type === 'markdown');
+                messageById.get(messageId)?.parsed?.contentBlocks ?? [];
+              const firstTool = blocks.findIndex((b) => b.type === "tool");
+              return blocks
+                .slice(0, Math.max(firstTool, 0))
+                .some((b) => b.type === "markdown" && b.content?.trim());
             };
 
             const isIncoming = (m: (typeof visibleMessages)[number]): boolean =>
-              m.role === 'user' && !!parseAgentMessage(m.content);
-            const ReceiveMessageRenderer = getToolRenderer(TOOL_REGISTRY.receiveMessage.id);
-            const renderIncoming = (m: (typeof visibleMessages)[number]): React.ReactNode => {
+              m.role === "user" && !!parseAgentMessage(m.content);
+            const renderIncoming = (
+              m: (typeof visibleMessages)[number],
+            ): React.ReactNode => {
               const incoming = parseAgentMessage(m.content);
               if (!incoming) return null;
               return (
                 <div key={m.id}>
-                  <ReceiveMessageRenderer
-                    action={{
-                      type: TOOL_REGISTRY.receiveMessage.id,
-                      params: { from: incoming.from, body: incoming.body, dim: m.isCancelled },
-                      rawXml: '',
-                    }}
-                    actionIndex={0}
+                  <AgentMessageCard
+                    from={incoming.from}
+                    body={incoming.body}
+                    dim={m.isCancelled}
                     messageId={m.id}
-                    isActionClicked={true}
-                    fileStatsMap={{}}
-                    onToolClick={() => {}}
                   />
                 </div>
               );
             };
 
-            const explainGroup = (m: (typeof visibleMessages)[number], idx: number): string => {
-              if (m.role !== 'assistant') return isIncoming(m) ? 'incoming' : 'user';
-              const p = parsedMessages.find((pm) => pm.id === m.id)?.parsed;
-              if (!p) return 'no-parsed';
-              if (m.thinking?.trim()) return 'thinking';
-              if (!p.actions || p.actions.length === 0) return 'no-actions';
-              const badBlock = (p.contentBlocks ?? []).find(
-                (b: any) =>
-                  !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
-              );
-              if (badBlock) return `block-${badBlock.type}`;
-              if (p.actions.some((a: any) => a.isError)) return 'error-action';
-              return isGroupable(m, idx) ? 'ok' : 'other';
-            };
-            const dbgStart = Math.max(0, visibleMessages.length - 40);
-            const dbgSig = visibleMessages
-              .slice(dbgStart)
-              .map(
-                (m, k) =>
-                  `${messageToResponseNumber.get(m.id) ?? '-'}:${explainGroup(m, dbgStart + k)}:L${hasLeadingMarkdown(m.id) ? 1 : 0}T${getTrailingMarkdown(m.id) ? 1 : 0}`,
-              )
-              .join('|');
-            if ((window as any).__zenGroupSig !== dbgSig) {
-              (window as any).__zenGroupSig = dbgSig;
-              const dbgQuestions = visibleMessages.slice(dbgStart).flatMap((m, k) => {
-                const p = parsedMessages.find((pm) => pm.id === m.id)?.parsed;
-                if (!p?.contentBlocks?.some((b: any) => b.type === 'question')) return [];
-                return [
-                  `${messageToResponseNumber.get(m.id) ?? '-'} reason=${explainGroup(m, dbgStart + k)} blocks=${p.contentBlocks.map((b: any) => b.type)} actions=${p.actions?.map((a: any) => a.type)} answered=${Object.keys(m.questionAnswers ?? {}).length} next=${visibleMessages[dbgStart + k + 1]?.role ?? 'end'}`,
-                ];
-              });
-            }
-
             const splitByMarkdown = (
               m: (typeof visibleMessages)[number],
               index: number,
             ): React.ReactNode[] | null => {
-              if (m.role !== 'assistant' || m.thinking?.trim()) return null;
-              if (isProcessing && index === visibleMessages.length - 1) return null;
-              const parsed = parsedMessages.find((pm) => pm.id === m.id)?.parsed;
+              if (m.role !== "assistant") return null;
+              if (isProcessing && index === visibleMessages.length - 1)
+                return null;
+              const parsed = messageById.get(m.id)?.parsed;
               if (!parsed?.actions?.length) return null;
               const blocks: any[] = parsed.contentBlocks ?? [];
               if (
                 blocks.some(
-                  (b) => !['tool', 'markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                  (b) =>
+                    ![
+                      "tool",
+                      "markdown",
+                      TOOL_REGISTRY.conversationTitle.id,
+                    ].includes(b.type),
                 )
               )
                 return null;
-              const isLast = messages[messages.length - 1]?.id === m.id;
-              const settled = parsed.actions.every((action: any, idx: number) => {
-                const actionId = `${m.id}-action-${idx}`;
-                if (!isCollapsibleTool(action.type) || action.isError) return false;
-                if (singleLineReviewActions?.[actionId]) return false;
-                if (!isLast || hasSensitive(m.id)) return true;
-                if (action.type === TOOL_REGISTRY.runCommand.id) return false;
-                return !!toolOutputs?.[actionId] || clickedActions.has(actionId);
-              });
-              if (!settled) return null;
 
               const segments: { text: string[]; tools: any[] }[] = [];
               let text: string[] = [];
               blocks.forEach((b) => {
-                if (b.type === 'markdown' && b.content.trim()) text.push(b.content);
-                if (b.type !== 'tool') return;
+                if (b.type === "markdown" && b.content.trim())
+                  text.push(b.content);
+                if (b.type !== "tool") return;
                 if (text.length || !segments.length) {
                   segments.push({ text, tools: [] });
                   text = [];
@@ -766,29 +757,28 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               });
               if (segments.length < 2) return null;
 
-              const prevUser =
-                messages
-                  .slice(
-                    0,
-                    messages.findIndex((x) => x.id === m.id),
-                  )
-                  .reverse()
-                  .find((x) => x.role === 'user') ?? null;
+              const prevUser = previousUserById.get(m.id) ?? null;
               const number = messageToResponseNumber.get(m.id)!;
               return segments.map((segment, k) => {
-                const indexes = new Set(segment.tools.map((b) => b.actionIndex));
+                const indexes = new Set(
+                  segment.tools.map((b) => b.actionIndex),
+                );
                 return (
                   <ToolSection
                     key={`tool-section-${m.id}-${k}`}
-                    collapseOnMount={hasProcessedRef.current}
                     barProps={
                       k === 0
                         ? {
                             range: {
                               label: `[${number}]`,
                               reqTokens:
-                                prevUser?.token_usage ?? prevUser?.usage?.prompt_tokens ?? 0,
-                              resTokens: m.usage?.completion_tokens ?? m.token_usage ?? 0,
+                                prevUser?.token_usage ??
+                                prevUser?.usage?.prompt_tokens ??
+                                0,
+                              resTokens:
+                                m.usage?.completion_tokens ??
+                                m.token_usage ??
+                                0,
                             },
                             responseNumber: number,
                             message: m,
@@ -800,20 +790,28 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                           }
                         : undefined
                     }
-                    toolTypes={segment.tools.map((b) => parsed.actions[b.actionIndex]?.type)}
+                    toolTypes={segment.tools.map(
+                      (b) => parsed.actions[b.actionIndex]?.type,
+                    )}
                     messageIds={k === 0 ? [m.id] : []}
                     lead={
                       segment.text.length ? (
-                        <MarkdownRenderer content={segment.text.join('\n\n')} />
+                        <MarkdownRenderer content={segment.text.join("\n\n")} />
                       ) : null
                     }
                     tail={
                       k === segments.length - 1 && text.length ? (
-                        <MarkdownRenderer content={text.join('\n\n')} />
+                        <MarkdownRenderer content={text.join("\n\n")} />
                       ) : null
                     }
                   >
-                    {renderOne(m, index, true, (idx) => indexes.has(idx), k > 0)}
+                    {renderOne(
+                      m,
+                      index,
+                      true,
+                      (idx) => indexes.has(idx),
+                      k > 0,
+                    )}
                   </ToolSection>
                 );
               });
@@ -825,16 +823,22 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               // Markdown của message đầu section luôn hiển thị, chỉ tool được collapse
               // tin nhắn đến đứng trước response được gộp vào section của response đó
               let start = i;
-              while (start < visibleMessages.length && isIncoming(visibleMessages[start])) start++;
+              while (
+                start < visibleMessages.length &&
+                isIncoming(visibleMessages[start])
+              )
+                start++;
               const firstBlocks: any[] =
-                parsedMessages.find((pm) => pm.id === visibleMessages[start]?.id)?.parsed
+                messageById.get(visibleMessages[start]?.id)?.parsed
                   ?.contentBlocks ?? [];
-              const firstToolAt = firstBlocks.findIndex((b) => b.type === 'tool');
+              const firstToolAt = firstBlocks.findIndex(
+                (b) => b.type === "tool",
+              );
               const leadMarkdown = firstBlocks
                 .slice(0, Math.max(firstToolAt, 0))
-                .filter((b) => b.type === 'markdown')
+                .filter((b) => b.type === "markdown")
                 .map((b) => b.content)
-                .join('\n\n');
+                .join("\n\n");
               let end = start;
               while (
                 end < visibleMessages.length &&
@@ -844,45 +848,56 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               ) {
                 end++;
                 const lastInRun = visibleMessages[end - 1];
-                while (end < visibleMessages.length && isIncoming(visibleMessages[end])) end++;
+                while (
+                  end < visibleMessages.length &&
+                  isIncoming(visibleMessages[end])
+                )
+                  end++;
                 if (getTrailingMarkdown(lastInRun.id)) break;
               }
               if (end > start) {
                 const runFull = visibleMessages.slice(i, end);
-                const run = runFull.filter((m) => m.role === 'assistant');
+                const run = runFull.filter((m) => m.role === "assistant");
                 let tailIdx = end;
                 while (
-                  visibleMessages[tailIdx]?.role === 'user' &&
-                  !visibleMessages[tailIdx].content.includes('## User Message') &&
+                  visibleMessages[tailIdx]?.role === "user" &&
+                  !visibleMessages[tailIdx].content.includes(
+                    "## User Message",
+                  ) &&
                   !isIncoming(visibleMessages[tailIdx])
                 )
                   tailIdx++;
                 const tailCandidate = visibleMessages[tailIdx];
                 const tailParsed =
-                  tailCandidate?.role === 'assistant' &&
+                  tailCandidate?.role === "assistant" &&
                   !(isProcessing && tailIdx === visibleMessages.length - 1) &&
                   !tailCandidate.thinking?.trim()
-                    ? parsedMessages.find((pm) => pm.id === tailCandidate.id)?.parsed
+                    ? messageById.get(tailCandidate.id)?.parsed
                     : undefined;
                 const tailBlocks: any[] = tailParsed?.contentBlocks ?? [];
                 const tailMessage =
                   tailParsed &&
                   !(tailParsed.actions?.length > 0) &&
-                  tailBlocks.some((b) => b.type === 'markdown') &&
+                  tailBlocks.some((b) => b.type === "markdown") &&
                   tailBlocks.every((b) =>
-                    ['markdown', TOOL_REGISTRY.conversationTitle.id].includes(b.type),
+                    ["markdown", TOOL_REGISTRY.conversationTitle.id].includes(
+                      b.type,
+                    ),
                   )
                     ? tailCandidate
                     : null;
                 const tailMarkdown = tailMessage
                   ? tailBlocks
-                      .filter((b) => b.type === 'markdown')
+                      .filter((b) => b.type === "markdown")
                       .map((b) => b.content)
-                      .join('\n\n')
-                  : '';
+                      .join("\n\n")
+                  : "";
                 let afterIdx = tailMessage ? tailIdx + 1 : end;
                 const afterIncoming: typeof visibleMessages = [];
-                while (afterIdx < visibleMessages.length && isIncoming(visibleMessages[afterIdx])) {
+                while (
+                  afterIdx < visibleMessages.length &&
+                  isIncoming(visibleMessages[afterIdx])
+                ) {
                   afterIncoming.push(visibleMessages[afterIdx]);
                   afterIdx++;
                 }
@@ -891,32 +906,31 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 )!;
                 const toolTypes = runFull.flatMap((m) =>
                   isAnsweredQuestion(m)
-                    ? ['question']
-                    : m.role === 'assistant'
+                    ? ["question"]
+                    : m.role === "assistant"
                       ? [
-                          ...(parsedMessages
-                            .find((pm) => pm.id === m.id)
+                          ...(messageById
+                            .get(m.id)
                             ?.parsed?.actions?.map((a: any) => a.type) ?? []),
                           ...((
-                            parsedMessages.find((pm) => pm.id === m.id)?.parsed?.contentBlocks ?? []
-                          ).some((b: any) => b.type === 'question')
-                            ? ['question']
+                            messageById.get(m.id)?.parsed?.contentBlocks ?? []
+                          ).some((b: any) => b.type === "question")
+                            ? ["question"]
                             : []),
                         ]
                       : [TOOL_REGISTRY.receiveMessage.id],
                 );
-                toolTypes.push(...afterIncoming.map(() => TOOL_REGISTRY.receiveMessage.id));
+                toolTypes.push(
+                  ...afterIncoming.map(() => TOOL_REGISTRY.receiveMessage.id),
+                );
                 let reqTokens = 0;
                 let resTokens = 0;
                 [...run, ...(tailMessage ? [tailMessage] : [])].forEach((m) => {
-                  const prevUser = messages
-                    .slice(
-                      0,
-                      messages.findIndex((x) => x.id === m.id),
-                    )
-                    .reverse()
-                    .find((x) => x.role === 'user');
-                  reqTokens += prevUser?.token_usage ?? prevUser?.usage?.prompt_tokens ?? 0;
+                  const prevUser = previousUserById.get(m.id);
+                  reqTokens +=
+                    prevUser?.token_usage ??
+                    prevUser?.usage?.prompt_tokens ??
+                    0;
                   resTokens += m.usage?.completion_tokens ?? m.token_usage ?? 0;
                 });
                 // ASSUMED: Raw/Revert/Retry của section áp dụng cho response cuối đoạn
@@ -925,7 +939,6 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                 nodes.push(
                   <ToolSection
                     key={`tool-section-${run[0].id}`}
-                    collapseOnMount={hasProcessedRef.current}
                     barProps={{
                       range: {
                         label:
@@ -938,13 +951,7 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                       responseNumber: lastNumber,
                       message: last,
                       previousUserMessage:
-                        messages
-                          .slice(
-                            0,
-                            messages.findIndex((m) => m.id === last.id),
-                          )
-                          .reverse()
-                          .find((m) => m.role === 'user') ?? null,
+                        previousUserById.get(last.id) ?? null,
                       onRetryRequest: () => handleRetryRequest(last.id),
                       onRevertConversation,
                       conversationId,
@@ -957,16 +964,20 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                         <MarkdownRenderer
                           content={[getTrailingMarkdown(last.id), tailMarkdown]
                             .filter(Boolean)
-                            .join('\n\n')}
+                            .join("\n\n")}
                         />
                       ) : null
                     }
-                    lead={leadMarkdown ? <MarkdownRenderer content={leadMarkdown} /> : null}
+                    lead={
+                      leadMarkdown ? (
+                        <MarkdownRenderer content={leadMarkdown} />
+                      ) : null
+                    }
                   >
                     {runFull.map((m, k) =>
                       isAnsweredQuestion(m)
                         ? renderQuestionRow(m, i + k)
-                        : m.role === 'assistant'
+                        : m.role === "assistant"
                           ? renderOne(m, i + k, true)
                           : renderIncoming(m),
                     )}
@@ -976,15 +987,11 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                           responseNumber={endNumber}
                           message={tailMessage}
                           previousUserMessage={
-                            messages
-                              .slice(
-                                0,
-                                messages.findIndex((m) => m.id === tailMessage.id),
-                              )
-                              .reverse()
-                              .find((m) => m.role === 'user') ?? null
+                            previousUserById.get(tailMessage.id) ?? null
                           }
-                          onRetryRequest={() => handleRetryRequest(tailMessage.id)}
+                          onRetryRequest={() =>
+                            handleRetryRequest(tailMessage.id)
+                          }
                           onRevertConversation={onRevertConversation}
                           conversationId={conversationId}
                           canRegenerate={canRegenerate}
@@ -995,43 +1002,27 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                   </ToolSection>,
                 );
 
-                const nextAfter = visibleMessages[afterIdx];
-                if (
-                  afterIncoming.length > 0 ||
-                  runFull.length > run.length ||
-                  nextAfter?.role === 'user'
-                ) {
-                  const dbgRow = `run=[${messageToResponseNumber.get(run[0].id)}..${messageToResponseNumber.get(run[run.length - 1].id)}] tail=${tailMessage ? messageToResponseNumber.get(tailMessage.id) : '-'} runIncoming=${runFull.length - run.length} afterIncoming=${afterIncoming.length} next=${nextAfter ? `${nextAfter.role}|UM:${nextAfter.content.includes('## User Message') ? 1 : 0}|AM:${nextAfter.content.includes('<agent-message') ? 1 : 0}|P:${parseAgentMessage(nextAfter.content) ? 1 : 0}` : 'end'}`;
-                  const dbgWin = window as any;
-                  dbgWin.__zenSecRows = dbgWin.__zenSecRows || {};
-                  if (dbgWin.__zenSecRows[run[0].id] !== dbgRow) {
-                    dbgWin.__zenSecRows[run[0].id] = dbgRow;
-                  }
-                }
-
                 i = afterIdx;
               } else {
                 const partialMsg = visibleMessages[i];
                 const partialActions: any[] =
-                  parsedMessages.find((pm) => pm.id === partialMsg.id)?.parsed?.actions ?? [];
+                  messageById.get(partialMsg.id)?.parsed?.actions ?? [];
                 const doneCount = leadingDoneByMessage.get(partialMsg.id) ?? 0;
                 const partialHasQuestion = (
-                  parsedMessages.find((pm) => pm.id === partialMsg.id)?.parsed?.contentBlocks ?? []
-                ).some((b: any) => b.type === 'question');
-                if (doneCount > 0 && (doneCount < partialActions.length || partialHasQuestion)) {
+                  messageById.get(partialMsg.id)?.parsed?.contentBlocks ?? []
+                ).some((b: any) => b.type === "question");
+                if (
+                  doneCount > 0 &&
+                  (doneCount < partialActions.length || partialHasQuestion)
+                ) {
                   const partialPrevUser =
-                    messages
-                      .slice(
-                        0,
-                        messages.findIndex((m) => m.id === partialMsg.id),
-                      )
-                      .reverse()
-                      .find((m) => m.role === 'user') ?? null;
-                  const partialNumber = messageToResponseNumber.get(partialMsg.id)!;
+                    previousUserById.get(partialMsg.id) ?? null;
+                  const partialNumber = messageToResponseNumber.get(
+                    partialMsg.id,
+                  )!;
                   nodes.push(
                     <ToolSection
                       key={`tool-section-${partialMsg.id}`}
-                      collapseOnMount={hasProcessedRef.current}
                       barProps={{
                         range: {
                           label: `[${partialNumber}]`,
@@ -1040,7 +1031,9 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                             partialPrevUser?.usage?.prompt_tokens ??
                             0,
                           resTokens:
-                            partialMsg.usage?.completion_tokens ?? partialMsg.token_usage ?? 0,
+                            partialMsg.usage?.completion_tokens ??
+                            partialMsg.token_usage ??
+                            0,
                         },
                         responseNumber: partialNumber,
                         message: partialMsg,
@@ -1050,10 +1043,22 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                         conversationId,
                         canRegenerate,
                       }}
-                      toolTypes={partialActions.slice(0, doneCount).map((a: any) => a.type)}
+                      toolTypes={partialActions
+                        .slice(0, doneCount)
+                        .map((a: any) => a.type)}
                       messageIds={[partialMsg.id]}
-                      lead={leadMarkdown ? <MarkdownRenderer content={leadMarkdown} /> : null}
-                      tail={renderOne(partialMsg, i, true, (idx) => idx >= doneCount, true)}
+                      lead={
+                        leadMarkdown ? (
+                          <MarkdownRenderer content={leadMarkdown} />
+                        ) : null
+                      }
+                      tail={renderOne(
+                        partialMsg,
+                        i,
+                        true,
+                        (idx) => idx >= doneCount,
+                        true,
+                      )}
                     >
                       {renderOne(partialMsg, i, true, (idx) => idx < doneCount)}
                     </ToolSection>,
@@ -1069,7 +1074,9 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
                     </ToolSection>,
                   );
                 } else {
-                  nodes.push(splitByMarkdown(partialMsg, i) ?? renderOne(partialMsg, i));
+                  nodes.push(
+                    splitByMarkdown(partialMsg, i) ?? renderOne(partialMsg, i),
+                  );
                 }
                 i++;
               }
@@ -1094,8 +1101,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               const b = node.props.barProps;
               let barProps = b ?? a;
               if (a?.range && b?.range) {
-                const first = a.range.label.split(' -> ')[0];
-                const last = b.range.label.split(' -> ').pop()!;
+                const first = a.range.label.split(" -> ")[0];
+                const last = b.range.label.split(" -> ").pop()!;
                 barProps = {
                   ...b,
                   range: {
@@ -1108,25 +1115,40 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
               merged[merged.length - 1] = React.cloneElement(prev, {
                 barProps,
                 toolTypes: [...prev.props.toolTypes, ...node.props.toolTypes],
-                messageIds: [...prev.props.messageIds, ...node.props.messageIds],
+                messageIds: [
+                  ...prev.props.messageIds,
+                  ...node.props.messageIds,
+                ],
                 tail: node.props.tail,
                 children: (
                   <>
                     {prev.props.children}
-                    <React.Fragment key={node.key}>{node.props.children}</React.Fragment>
+                    <React.Fragment key={node.key}>
+                      {node.props.children}
+                    </React.Fragment>
                   </>
                 ),
               });
             });
-            const dbgMergeSig = `${nodes.flat().length}>${merged.length}`;
-            if ((window as any).__zenMergeSig !== dbgMergeSig) {
-              (window as any).__zenMergeSig = dbgMergeSig;
+            const lastVisibleIndex = visibleMessages.length - 1;
+            const lastVisible = visibleMessages[lastVisibleIndex];
+            if (
+              slowToolIndexes.size &&
+              lastVisible?.id === messages[messages.length - 1]?.id
+            ) {
+              merged.push(
+                <div key="slow-tools">
+                  {renderOne(
+                    lastVisible,
+                    lastVisibleIndex,
+                    true,
+                    (idx) => slowToolIndexes.has(idx),
+                    true,
+                  )}
+                </div>,
+              );
             }
             return merged;
-          })()}
-
-          {(() => {
-            return null;
           })()}
 
           {isProcessing && requestStartTimeRef.current && (
@@ -1141,6 +1163,8 @@ const ChatBodyInternal: React.FC<ExtendedChatBodyProps> = ({
           <OtherAgentsActivity currentAgentId={workflowAgentId} />
 
           <div ref={messagesEndRef} />
+
+          <DeleteAgentRequestDrawer />
 
           <RetryConfirmDrawer
             open={pendingRetryId !== null}

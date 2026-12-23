@@ -1,30 +1,44 @@
+/**
+ * ------------------------------------------------------------------
+ * Delete File Renderer
+ * ------------------------------------------------------------------
+ * Render tool delete_file: hiển thị file bị xóa và trạng thái.
+ *
+ * Main features:
+ * - DeleteFileRenderer : Render tool delete_file
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// SERVICES
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// TYPES
+// ── Types ──
 import {
   getDisplayPath,
   collectConvFilePaths,
   getNextUserMessage,
-} from "../../utils/renderer_utils.util";
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+} from "../../utils/renderer.util";
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
-import { getFilename } from "@/features/chat/utils/tool_utils.util";
+// ── Utils ──
+import { getFilename } from "@/features/chat/tools/delete-file/delete-file.util";
 
-// ICONS
+// ── UI ──
 import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 
-// COMPONENTS
+// ── Components ──
 
 import ErrorBlock from "../error/ErrorBlock";
 import { ToolRow } from "../shared/tool-row";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 /**
  * Renderer for delete_file tool type
@@ -95,7 +109,7 @@ export const DeleteFileRenderer: React.FC<BaseRendererProps> = ({
       <ToolRow
         toolIcon="delete"
         fileIcon={getFileIconPath(rawPath)}
-        name={getToolLabel(TOOL_REGISTRY.deleteFile.id)}
+        name={getToolLabel(TOOL_IDS.DELETE_FILE)}
         value={getDisplayPath(rawPath, allPaths) || "..."}
         branch
         subPath={rawPath}

@@ -1,5 +1,5 @@
-import { buildMcpConnectorSection } from "../code/mcp-connector";
-import { buildMcpToolList } from "../code/tools-reference";
+import { buildMcpConnectorSection } from "./mcp-connector";
+import { buildMcpToolList } from "../../tools/tool-docs";
 import type { McpConfig } from "./types";
 
 /** MCP sections for one role, or null when the session does not use MCP. */

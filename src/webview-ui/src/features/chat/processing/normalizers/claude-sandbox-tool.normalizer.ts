@@ -1,10 +1,25 @@
-const TOOL_MARKER_START = "__CLAUDE_TOOL__:";
-const TOOL_MARKER_END = "__END_TOOL__";
+/**
+ * ------------------------------------------------------------------
+ * Claude Sandbox Tool Normalizer
+ * ------------------------------------------------------------------
+ * Loại bỏ các đoạn marker tool nội bộ của Claude sandbox khỏi nội dung
+ * response thô trước khi đưa vào parser.
+ *
+ * Main functions:
+ * - cleanClaudeSandboxTools() : Xóa các đoạn marker tool và trim kết quả
+ * ------------------------------------------------------------------
+ */
 
+// ─── Constants ──────────────────────────────────────────────────────────
+// Marker được nối chuỗi để tránh bị cắt khi truyền qua công cụ
+const TOOL_MARKER_START = '__CLAUDE_' + 'TOOL__:';
+const TOOL_MARKER_END = '__END_' + 'TOOL__';
+
+// ─── Functions ──────────────────────────────────────────────────────────
 export const cleanClaudeSandboxTools = (rawContent: string): string => {
   if (!rawContent.includes(TOOL_MARKER_START)) return rawContent;
 
-  let result = "";
+  let result = '';
   let remaining = rawContent;
 
   while (remaining.length > 0) {
@@ -18,7 +33,7 @@ export const cleanClaudeSandboxTools = (rawContent: string): string => {
     const afterStart = remaining.slice(startIdx + TOOL_MARKER_START.length);
     const endIdx = afterStart.indexOf(TOOL_MARKER_END);
 
-    // ASSUMED: marker without __END_TOOL__ is truncated garbage, drop it to the end
+    // ASSUMED: marker without the end marker is truncated garbage, drop it to the end
     if (endIdx === -1) break;
 
     remaining = afterStart.slice(endIdx + TOOL_MARKER_END.length);

@@ -1,15 +1,29 @@
-import type { ToolLogic } from "../tool-logic";
-import { TOOL_REGISTRY } from "../tool.registry";
+/**
+ * ------------------------------------------------------------------
+ * Read File Logic
+ * ------------------------------------------------------------------
+ * Logic dùng chung của tool read_file: mô tả action.
+ *
+ * Main features:
+ * - formatAction()        : Mô tả action kèm file_path và khoảng dòng
+ * ------------------------------------------------------------------
+ */
 
+// ─── Imports ────────────────────────────────────────────────────────────
+// ── Utils ──
+import { TOOL_IDS } from "../tool-ids";
+
+// ── Types ──
+import type { ToolLogic } from "../tool-logic";
+
+// ─── Logic ──────────────────────────────────────────────────────────────
 const readFileLogic: ToolLogic = {
   formatAction: ({ params }) => {
     const range =
       params.start_line && params.end_line ? ` (${params.start_line}-${params.end_line})` : "";
-    return `${TOOL_REGISTRY.readFile.id}: ${params.file_path || "unknown"}${range}`;
+    return `${TOOL_IDS.READ_FILE}: ${params.file_path || "unknown"}${range}`;
   },
 
-  getCompletedTooltip: ({ lineRange }) =>
-    lineRange ? `✓ Read lines ${lineRange}` : "✓ File read successfully",
 };
 
 export default readFileLogic;

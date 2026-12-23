@@ -1,29 +1,43 @@
+/**
+ * ------------------------------------------------------------------
+ * Find Files Renderer
+ * ------------------------------------------------------------------
+ * Render tool find_files: hiển thị kết quả tìm file dạng cây.
+ *
+ * Main features:
+ * - FindFilesRenderer : Render tool find_files
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
 import React from "react";
 
-// CONSTANTS
+// ── Constants ──
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
-import { TOOL_REGISTRY } from "../tool.registry";
+import { TOOL_IDS } from "../tool-ids";
 
-// SERVICES
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
-// TYPES
-import { BaseRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { BaseRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
+// ── Utils ──
 import {
   getNextUserMessage,
   buildTreeFromPaths,
-} from "../../utils/renderer_utils.util";
+} from "../../utils/renderer.util";
 
-// ICONS
+// ── UI ──
 import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 
-// COMPONENTS
+// ── Components ──
 import { TreeBlock } from "@/shared/components/ui/TreeBlock";
 import ErrorBlock from "../error/ErrorBlock";
 import { ToolRow } from "../shared/tool-row";
 import { Reveal } from "../shared/reveal";
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export const FindFilesRenderer: React.FC<BaseRendererProps> = ({
   action,
@@ -87,7 +101,7 @@ export const FindFilesRenderer: React.FC<BaseRendererProps> = ({
       <ToolRow
         toolIcon="find"
         fileIcon={getFileIconPath(fileName)}
-        name={getToolLabel(TOOL_REGISTRY.findFiles.id)}
+        name={getToolLabel(TOOL_IDS.FIND_FILES)}
         value={fileName}
         branch
         subText={subText}

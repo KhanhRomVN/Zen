@@ -1,71 +1,44 @@
-import { TOOL_REGISTRY } from "../tool.registry";
+/**
+ * ------------------------------------------------------------------
+ * Replace In File Renderer
+ * ------------------------------------------------------------------
+ * Render tool replace_in_file: diff thay đổi và trạng thái.
+ *
+ * Main features:
+ * - ReplaceInFileRenderer : Render tool replace_in_file
+ * ------------------------------------------------------------------
+ */
+
+// ─── Imports ─────────────────────────────────────────────────────────────────
+import { TOOL_IDS } from "../tool-ids";
 import React from "react";
 
-// HOOKS
+// ── Hooks ──
 
-// SERVICES
+// ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
 
-// CONSTANTS
-import {
+// ── Constants ──
 
-  TOOL_ACTION_TYPES,
-} from "@/features/chat/constants/chat.constants";
 import { getToolLabel } from "@/features/chat/tools/tool-tag.registry";
 
-// TYPES
-import { MergedRendererProps } from "@/features/chat/types/renderer.types";
+// ── Types ──
+import { MergedRendererProps } from "@/features/chat/types/tool/renderer.types";
 
-// UTILS
+// ── Utils ──
 import {
-  collectConvFilePaths,
   getNextUserMessage,
-} from "../../utils/renderer_utils.util";
-import { parseDiff, DiffHighlight } from "@/features/chat/utils/diff_utils.util";
+} from "../../utils/renderer.util";
 
-// ICONS
+// ── UI ──
 import { getFileIconPath } from "@/shared/files/file_icon_mapper.util";
 
-// COMPONENTS
+// ── Components ──
 import { ToolRow } from "../shared/tool-row";
+import { parseDiff } from "../../utils/diff.util";
 import ErrorBlock from "../error/ErrorBlock";
-import { CodeBlock } from "@/shared/components/CodeBlock";
 
-// Helper: map file extension to language for CodeBlock header
-const getLanguageFromPath = (filePath: string): string | undefined => {
-  const ext = filePath.split(".").pop()?.toLowerCase();
-  if (!ext) return undefined;
-  const extToLang: Record<string, string> = {
-    ts: "typescript",
-    tsx: "tsx",
-    js: "javascript",
-    jsx: "jsx",
-    py: "python",
-    java: "java",
-    cpp: "cpp",
-    c: "c",
-    go: "go",
-    rs: "rust",
-    rb: "ruby",
-    php: "php",
-    swift: "swift",
-    kt: "kotlin",
-    html: "html",
-    css: "css",
-    scss: "scss",
-    json: "json",
-    yaml: "yaml",
-    yml: "yml",
-    xml: "xml",
-    md: "markdown",
-    sql: "sql",
-    sh: "shell",
-    bash: "shell",
-    ps1: "powershell",
-    dockerfile: "dockerfile",
-  };
-  return extToLang[ext];
-};
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export const ReplaceInFileRenderer: React.FC<MergedRendererProps> = ({
   action,
@@ -73,26 +46,19 @@ export const ReplaceInFileRenderer: React.FC<MergedRendererProps> = ({
   messageId,
   isActionClicked,
   isActiveGroup,
-  isLastMessage,
   isLastItemInList,
   toolOutputs,
   allMessages,
   onToolClick,
   mergedItems,
   conversationId,
-  rejectedActions,
 }) => {
-  const [isCollapsed, setIsCollapsed] = React.useState(true);
 
 
   const actionId = `${messageId}-action-${actionIndex}`;
   const rawPath = action.params.file_path || action.params.path || "";
   const displayName = rawPath ? rawPath.split("/").pop() || rawPath : "";
 
-  const allPaths = React.useMemo(
-    () => collectConvFilePaths(allMessages || []),
-    [allMessages],
-  );
 
   const nextUserMessage = getNextUserMessage(allMessages || [], messageId);
 
@@ -145,7 +111,7 @@ export const ReplaceInFileRenderer: React.FC<MergedRendererProps> = ({
     let totalAdded = 0,
       totalRemoved = 0;
     mergedItems.forEach(({ action: a }) => {
-      if (a.type === TOOL_REGISTRY.replaceInFile.id && a.params.diff) {
+      if (a.type === TOOL_IDS.REPLACE_IN_FILE && a.params.diff) {
         const s = parseDiff(a.params.diff).stats;
         totalAdded += s.added;
         totalRemoved += s.removed;
@@ -181,13 +147,10 @@ export const ReplaceInFileRenderer: React.FC<MergedRendererProps> = ({
   }
 
 
-  const shouldHideContent = false;
 
   // Check if action has validation error
   const hasValidationError = !!action.isError;
 
-  // Check if action has been rejected (to hide error UI after rejection)
-  const isRejected = rejectedActions?.has(actionId);
 
   const openDiff = () => {
     if (!rawPath) return;
@@ -212,7 +175,7 @@ export const ReplaceInFileRenderer: React.FC<MergedRendererProps> = ({
       <ToolRow
         toolIcon="edit"
         fileIcon={getFileIconPath(rawPath)}
-        name={getToolLabel(TOOL_REGISTRY.replaceInFile.id)}
+        name={getToolLabel(TOOL_IDS.REPLACE_IN_FILE)}
         value={displayName}
         branch
         subPath={rawPath}
@@ -240,7 +203,7 @@ export const ReplaceInFileRenderer: React.FC<MergedRendererProps> = ({
 
 
       {/* Show error message when there's an error */}
-      {!isPartial && (hasValidationError || isError) && !isRejected && (
+      {!isPartial && (hasValidationError || isError) && (
         <ErrorBlock
           content={
             hasValidationError && action.errorMessage
