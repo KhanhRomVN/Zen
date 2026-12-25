@@ -28,6 +28,9 @@ export const useModelSelection = (
     const applyCache = (saved: any) => {
       if (cancelled) return;
       if (saved.model && !currentModelRef.current) setCurrentModel(saved.model);
+      if (!saved.accountId && saved.model?.accountProviderId && !currentAccountRef.current) {
+        setCurrentAccount({ provider_id: saved.model.accountProviderId });
+      }
       if (saved.accountId && !currentAccountRef.current) {
         pendingAccountIdRef.current = saved.accountId;
         if (saved.email) {

@@ -411,6 +411,7 @@ const ModelAccountPickerDrawer: React.FC<ProviderModelDrawerProps> = ({
 
   // Helper: kiểm tra provider có yêu cầu auth không
   const providerNeedsAuth = (provider: Provider): boolean => {
+    if ((provider as any).account_selection === 'auto') return false;
     const raw = (provider as any).auth_method ?? (provider as any).auth_methods;
     if (!raw) return false;
     if (Array.isArray(raw))

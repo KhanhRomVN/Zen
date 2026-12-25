@@ -640,6 +640,7 @@ const pickModel = (
     onSelect({
       providerId: provider.provider_id,
       modelId: finalModelId,
+      accountProviderId: provider.provider_id,
     });
     onClose();
   }

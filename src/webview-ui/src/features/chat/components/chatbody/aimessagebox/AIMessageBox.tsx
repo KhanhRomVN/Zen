@@ -1,23 +1,21 @@
-import { isFileMutationTool } from '../../../tools/tool-logic';
-import React from 'react';
+import { isFileMutationTool } from "../../../tools/tool-logic";
+import React from "react";
 
 // CONSTANTS
-import {
-  EXECUTION_STATUS,
-} from '@/features/chat/constants/execution-status.constants';
+import { EXECUTION_STATUS } from "@/features/chat/constants/execution-status.constants";
 
 // TYPES
-import { Message } from '@/features/chat/types/chat/message.types';
-import type { ToolAction } from '@/features/chat/types/chat/response.types';
-import { ParsedResponse } from '@/features/chat/processing/parsers/response/response.parser';
-import { GroupType } from '@/features/chat/types/tool/renderer.types';
+import { Message } from "@/features/chat/types/chat/message.types";
+import type { ToolAction } from "@/features/chat/types/chat/response.types";
+import { ParsedResponse } from "@/features/chat/processing/parsers/response/response.parser";
+import { GroupType } from "@/features/chat/types/tool/renderer.types";
 
 // COMPONENTS
-import TagRouter from './TagRouter';
-import MessageBar from './MessageBar';
+import TagRouter from "./TagRouter";
+import MessageBar from "./MessageBar";
 
 // CONTEXT
-import { useSettings } from '@/context/SettingsContext';
+import { useSettings } from "@/context/SettingsContext";
 
 interface AIMessageBoxProps {
   message: Message;
@@ -25,11 +23,7 @@ interface AIMessageBoxProps {
   dispatchedActionIds: Set<string>;
   failedActions?: Set<string>;
   rejectedActions?: Set<string>;
-  onToolClick: (
-    action: ToolAction,
-    message: Message,
-    index: number,
-  ) => void;
+  onToolClick: (action: ToolAction, message: Message, index: number) => void;
   executionState?: {
     total: number;
     completed: number;
@@ -55,14 +49,11 @@ interface AIMessageBoxProps {
     uiHidden?: boolean,
   ) => void;
   onSelectOption?: (messageId: string, option: string) => void;
-
   onBackToHome?: (summary: string) => void;
   responseNumber?: number | null;
   onRetryRequest?: (messageId: string) => void;
   onRevertConversation?: (messageId: string, timestamp: number) => void;
-  /** Whether the current provider supports regenerate/revert mechanism */
   canRegenerate?: boolean;
-  /** Ẩn MessageBar khi đã có bar của ToolSection đại diện cho response này */
   hideMessageBar?: boolean;
 }
 
@@ -97,7 +88,7 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
 
   // Tắt trong Settings → ẩn MessageBar (kéo theo nút Retry/Revert)
   const { showMetadataBar } = useSettings();
-  const streamingThinking = isGenerating ? message.thinking || '' : '';
+  const streamingThinking = isGenerating ? message.thinking || "" : "";
 
   //   Cache previousUserMessage lookup. Only recompute when the message
   // list length changes or the current message id changes (not on every render
@@ -109,12 +100,15 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
   } | null>(null);
 
   const previousUserMessage = React.useMemo((): Message | null => {
-
     if (!allMessages || !message) return null;
 
     // Use cached result if messages array hasn't changed structurally
     const cache = prevUserMsgCacheRef.current;
-    if (cache && cache.allMessagesLength === allMessages.length && cache.messageId === message.id) {
+    if (
+      cache &&
+      cache.allMessagesLength === allMessages.length &&
+      cache.messageId === message.id
+    ) {
       return cache.result;
     }
 
@@ -122,7 +116,7 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
     let result: Message | null = null;
     if (msgIndex > 0) {
       for (let i = msgIndex - 1; i >= 0; i--) {
-        if (allMessages[i].role === 'user') {
+        if (allMessages[i].role === "user") {
           result = allMessages[i];
           break;
         }
@@ -149,7 +143,6 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
   } | null>(null);
 
   const knownFilePaths = React.useMemo((): Map<string, string> => {
-
     if (!allMessages) return new Map();
 
     // Use cached result if messages array hasn't changed structurally
@@ -171,7 +164,7 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
       const matches = msg.content.matchAll(filePathRegex);
       for (const match of matches) {
         const fullPath = match[1];
-        const basename = fullPath.split('/').pop();
+        const basename = fullPath.split("/").pop();
         if (basename) {
           map.set(basename, fullPath);
         }
@@ -190,34 +183,40 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
 
   return (
     <div
-      className={`assistant-message-container ${message.isError ? 'is-error' : ''} ${
-        hasNextAssistantMessage === false && message.role === 'assistant' ? 'is-last-assistant' : ''
+      className={`assistant-message-container ${message.isError ? "is-error" : ""} ${
+        hasNextAssistantMessage === false && message.role === "assistant"
+          ? "is-last-assistant"
+          : ""
       }`}
       style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0px',
+        display: "flex",
+        flexDirection: "column",
+        gap: "0px",
         marginBottom: 0,
-        paddingLeft: '0px',
-        position: 'relative',
+        paddingLeft: "0px",
+        position: "relative",
         opacity: message.isCancelled ? 0.4 : 1,
-        filter: message.isCancelled ? 'grayscale(1) blur(0.5px)' : 'none',
-        pointerEvents: message.isCancelled ? 'none' : 'auto',
-        transition: 'all 0.3s ease',
-        backgroundColor: 'transparent',
-        borderRadius: 'var(--border-radius)',
-        border: 'none',
-        padding: '0px',
+        filter: message.isCancelled ? "grayscale(1) blur(0.5px)" : "none",
+        pointerEvents: message.isCancelled ? "none" : "auto",
+        transition: "all 0.3s ease",
+        backgroundColor: "transparent",
+        borderRadius: "var(--border-radius)",
+        border: "none",
+        padding: "0px",
       }}
     >
       {(() => {
         const groups: GroupType[] = [];
 
-        if (responseNumber !== null && responseNumber !== undefined && !message.isError) {
+        if (
+          responseNumber !== null &&
+          responseNumber !== undefined &&
+          !message.isError
+        ) {
           groups.push({
-            type: 'response_number',
+            type: "response_number",
             content: `[${responseNumber}]`,
-            key: 'response-number',
+            key: "response-number",
           });
         }
 
@@ -226,9 +225,9 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
 
         if (isGenerating && blocks.length === 0 && streamingThinking) {
           groups.push({
-            type: 'thinking',
+            type: "thinking",
             content: streamingThinking,
-            key: 'thinking-streaming',
+            key: "thinking-streaming",
           });
         }
 
@@ -236,7 +235,7 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
           if (currentToolGroup.length > 0) {
             const firstIndex = currentToolGroup[0].index;
             groups.push({
-              type: 'tools',
+              type: "tools",
               items: [...currentToolGroup],
               key: `tools-${firstIndex}`,
             });
@@ -246,22 +245,22 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
 
         if (message.isError) {
           groups.push({
-            type: 'error',
+            type: "error",
             content: message.content,
-            key: 'error-block',
+            key: "error-block",
           });
         } else if (parsedContent.onlyThinkingDetected) {
           // 🛡️ FALLBACK: Response chỉ có thinking, hiển thị warning
           groups.push({
-            type: 'warning' as any,
-            label: 'WARNING',
+            type: "warning" as any,
+            label: "WARNING",
             message:
-              'Response contains only internal reasoning (thinking blocks) with no visible content or actions. The AI may need to continue or regenerate the response.',
-            key: 'only-thinking-warning',
+              "Response contains only internal reasoning (thinking blocks) with no visible content or actions. The AI may need to continue or regenerate the response.",
+            key: "only-thinking-warning",
           });
         } else if (blocks.length > 0) {
           blocks.forEach((block, idx) => {
-            if (block.type === 'tool') {
+            if (block.type === "tool") {
               const actionIndex = parsedContent.actions.indexOf(block.action);
               const toolAction = {
                 action: block.action,
@@ -277,47 +276,47 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
               }
 
               currentToolGroup.push(toolAction);
-            } else if (block.type === 'error') {
+            } else if (block.type === "error") {
               flushTools();
               groups.push({
-                type: 'error',
+                type: "error",
                 content: block.content,
                 errorCode: block.errorCode,
                 toolName: block.toolName,
                 toolParams: block.toolParams,
                 key: `error-${idx}`,
               });
-            } else if (block.type === 'markdown') {
+            } else if (block.type === "markdown") {
               if (block.content.trim().length > 0) {
                 flushTools();
                 groups.push({
-                  type: 'markdown',
+                  type: "markdown",
                   content: block.content,
                   key: `markdown-${idx}`,
                 });
               }
-            } else if (block.type === 'code') {
+            } else if (block.type === "code") {
               // Handle code blocks
               if (block.content.trim().length > 0) {
                 flushTools();
                 groups.push({
-                  type: 'code',
+                  type: "code",
                   content: block.content,
-                  language: block.language || 'text',
+                  language: block.language || "text",
                   key: `code-${idx}`,
                 });
               }
-            } else if (block.type === 'thinking') {
+            } else if (block.type === "thinking") {
               flushTools();
               groups.push({
-                type: 'thinking',
+                type: "thinking",
                 content: block.content,
                 key: `thinking-${idx}`,
               });
-            } else if (block.type === 'question') {
+            } else if (block.type === "question") {
               flushTools();
               groups.push({
-                type: 'question',
+                type: "question",
                 options: block.options,
                 title: block.title,
                 optional: block.optional,
@@ -331,9 +330,9 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
         } else {
           if (parsedContent.displayText) {
             groups.push({
-              type: 'markdown',
+              type: "markdown",
               content: parsedContent.displayText,
-              key: 'markdown-legacy',
+              key: "markdown-legacy",
             });
           }
           if (parsedContent.actions && parsedContent.actions.length > 0) {
@@ -353,7 +352,8 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
             const isClicked = dispatchedActionIds.has(actionId);
             const hasOutput = toolOutputs && toolOutputs[actionId];
             const hasHistoryOutput =
-              !!nextUserMessage || !!allMessages?.some((m) => m.actionIds?.includes(actionId));
+              !!nextUserMessage ||
+              !!allMessages?.some((m) => m.actionIds?.includes(actionId));
 
             if (!isClicked && !hasOutput && !hasHistoryOutput) {
               firstUnclickedActionIndex = i;
@@ -368,7 +368,7 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
         const groupNodes = renderGroups.map((group, index) => {
           const isLastGroup = index === renderGroups.length - 1;
 
-          if (group.type === 'response_number') {
+          if (group.type === "response_number") {
             if (!showMetadataBar || hideMessageBar) return null;
             return (
               <React.Fragment key={group.key}>
@@ -376,7 +376,11 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
                   responseNumber={responseNumber!}
                   message={message}
                   previousUserMessage={previousUserMessage}
-                  onRetryRequest={onRetryRequest ? () => onRetryRequest(message.id) : undefined}
+                  onRetryRequest={
+                    onRetryRequest
+                      ? () => onRetryRequest(message.id)
+                      : undefined
+                  }
                   onRevertConversation={onRevertConversation}
                   isStreaming={isGenerating}
                   conversationId={conversationId}
@@ -387,7 +391,7 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
           }
 
           // ASSUMED: ThinkingBlock removed, thinking groups are no longer rendered
-          if (group.type === 'thinking') return null;
+          if (group.type === "thinking") return null;
 
           // Pass all other groups to TagRouter (tools, markdown, question, error, warning)
           const content = (
@@ -405,13 +409,11 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
               isRestored={isRestored}
               isLastGroup={isLastGroup}
               toolOutputs={toolOutputs}
-
               nextUserMessage={nextUserMessage}
               allMessages={allMessages}
               conversationId={conversationId}
               allActions={parsedContent.actions}
               isBlockedByPrecedingInteraction={isInteractionBlocked}
-
               onBackToHome={onBackToHome}
               knownFilePaths={knownFilePaths}
               isGenerating={isGenerating}
@@ -422,25 +424,30 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
           );
 
           // Update isInteractionBlocked based on group
-          if (group.type === 'question') {
+          if (group.type === "question") {
             const isAnswered = !!message.selectedOption;
-            if (!isAnswered && isLastMessage && !nextUserMessage) isInteractionBlocked = true;
-          } else if (group.type === 'tools') {
+            if (!isAnswered && isLastMessage && !nextUserMessage)
+              isInteractionBlocked = true;
+          } else if (group.type === "tools") {
             const hasUnclickedOrBusyAction = group.items.some((item) => {
               const actionId = `${message.id}-action-${item.index}`;
               const hasOutput = toolOutputs && toolOutputs[actionId];
               const isClicked = dispatchedActionIds.has(actionId);
               const hasHistoryOutput =
-                !!nextUserMessage || !!allMessages?.some((m) => m.actionIds?.includes(actionId));
+                !!nextUserMessage ||
+                !!allMessages?.some((m) => m.actionIds?.includes(actionId));
               if (!isClicked && !hasOutput && !hasHistoryOutput) {
                 if (isFileMutationTool(item.action.type)) return false;
                 return true;
               }
-              if (item.action.type === 'run_command' && !hasHistoryOutput) {
+              if (item.action.type === "run_command" && !hasHistoryOutput) {
                 const outputData = toolOutputs?.[actionId];
-                const terminalId =
-                  (outputData as any)?.terminalId;
-                if (terminalId && !(outputData as any)?.done && !outputData?.isError)
+                const terminalId = (outputData as any)?.terminalId;
+                if (
+                  terminalId &&
+                  !(outputData as any)?.done &&
+                  !outputData?.isError
+                )
                   return true;
               }
               return false;
@@ -458,70 +465,81 @@ const AIMessageBoxInternal: React.FC<AIMessageBoxProps> = ({
 };
 
 // Memoize AIMessageBox to prevent re-renders during streaming
-const AIMessageBox = React.memo(AIMessageBoxInternal, (prevProps, nextProps) => {
-  // Performance optimization: shallow comparison of props
-  // Only re-render if these critical props change
+const AIMessageBox = React.memo(
+  AIMessageBoxInternal,
+  (prevProps, nextProps) => {
+    // Performance optimization: shallow comparison of props
+    // Only re-render if these critical props change
 
-
-  // Message identity check
-  if (prevProps.message.id !== nextProps.message.id) {
-    return false; // Different message, re-render
-  }
-
-  // CRITICAL: During streaming, only re-render if content actually changed
-  if (prevProps.isGenerating || nextProps.isGenerating) {
-    // Check if message content changed
-    const contentChanged =
-      prevProps.message.content !== nextProps.message.content ||
-      prevProps.message.thinking !== nextProps.message.thinking;
-
-    // Check if streaming state changed (started/stopped)
-    const streamingStateChanged = prevProps.isGenerating !== nextProps.isGenerating;
-
-    // Only re-render if content or streaming state changed
-    const toolStateChanged =
-      prevProps.toolOutputs !== nextProps.toolOutputs ||
-      prevProps.dispatchedActionIds !== nextProps.dispatchedActionIds;
-
-    if (contentChanged || streamingStateChanged || toolStateChanged) {
-      return false; // Re-render needed
+    // Message identity check
+    if (prevProps.message.id !== nextProps.message.id) {
+      return false; // Different message, re-render
     }
-    return true; // Skip re-render
-  }
 
-  // Not streaming, check all critical props
-  const sameContent = prevProps.message.content === nextProps.message.content;
-  const sameParsed = prevProps.parsedContent === nextProps.parsedContent;
-  const sameIsLastMessage = prevProps.isLastMessage === nextProps.isLastMessage;
-  const sameHasNext = prevProps.hasNextAssistantMessage === nextProps.hasNextAssistantMessage;
-  const sameResponseNumber = prevProps.responseNumber === nextProps.responseNumber;
-  const sameSelectedOption = prevProps.message.selectedOption === nextProps.message.selectedOption;
+    // CRITICAL: During streaming, only re-render if content actually changed
+    if (prevProps.isGenerating || nextProps.isGenerating) {
+      // Check if message content changed
+      const contentChanged =
+        prevProps.message.content !== nextProps.message.content ||
+        prevProps.message.thinking !== nextProps.message.thinking;
 
-  // Check if arrays/objects changed by reference (quick check)
-  const sameClickedActions = prevProps.dispatchedActionIds === nextProps.dispatchedActionIds;
-  const sameToolOutputs = prevProps.toolOutputs === nextProps.toolOutputs;
+      // Check if streaming state changed (started/stopped)
+      const streamingStateChanged =
+        prevProps.isGenerating !== nextProps.isGenerating;
 
-  const sameCanRegenerate = prevProps.canRegenerate === nextProps.canRegenerate;
+      // Only re-render if content or streaming state changed
+      const toolStateChanged =
+        prevProps.toolOutputs !== nextProps.toolOutputs ||
+        prevProps.dispatchedActionIds !== nextProps.dispatchedActionIds;
 
+      if (contentChanged || streamingStateChanged || toolStateChanged) {
+        return false; // Re-render needed
+      }
+      return true; // Skip re-render
+    }
 
-  const shouldSkipRender =
-    sameContent &&
-    sameParsed &&
-    sameIsLastMessage &&
-    sameHasNext &&
-    sameResponseNumber &&
-    sameSelectedOption &&
-    sameClickedActions &&
-    sameToolOutputs &&
+    // Not streaming, check all critical props
+    const sameContent = prevProps.message.content === nextProps.message.content;
+    const sameParsed = prevProps.parsedContent === nextProps.parsedContent;
+    const sameIsLastMessage =
+      prevProps.isLastMessage === nextProps.isLastMessage;
+    const sameHasNext =
+      prevProps.hasNextAssistantMessage === nextProps.hasNextAssistantMessage;
+    const sameResponseNumber =
+      prevProps.responseNumber === nextProps.responseNumber;
+    const sameSelectedOption =
+      prevProps.message.selectedOption === nextProps.message.selectedOption;
 
-    sameCanRegenerate &&
-    (["rejectedActions", "failedActions", "isRestored", "nextUserMessage", "hideMessageBar"] as const).every(
-      (key) => (prevProps as any)[key] === (nextProps as any)[key],
-    );
+    // Check if arrays/objects changed by reference (quick check)
+    const sameClickedActions =
+      prevProps.dispatchedActionIds === nextProps.dispatchedActionIds;
+    const sameToolOutputs = prevProps.toolOutputs === nextProps.toolOutputs;
 
+    const sameCanRegenerate =
+      prevProps.canRegenerate === nextProps.canRegenerate;
 
+    const shouldSkipRender =
+      sameContent &&
+      sameParsed &&
+      sameIsLastMessage &&
+      sameHasNext &&
+      sameResponseNumber &&
+      sameSelectedOption &&
+      sameClickedActions &&
+      sameToolOutputs &&
+      sameCanRegenerate &&
+      (
+        [
+          "rejectedActions",
+          "failedActions",
+          "isRestored",
+          "nextUserMessage",
+          "hideMessageBar",
+        ] as const
+      ).every((key) => (prevProps as any)[key] === (nextProps as any)[key]);
 
-  return shouldSkipRender; // true = skip re-render
-});
+    return shouldSkipRender; // true = skip re-render
+  },
+);
 
 export default AIMessageBox;
