@@ -6,7 +6,7 @@
  * lưu theo provider + model, tự ghi peak mới lên backend khi vượt peak.
  *
  * Main features:
- * - formatTokenCount() : Định dạng số token (k, M)
+
  * - Đọc peak đã lưu từ /v1/tokens/conversation-peak
  * - Ghi peak mới khi tổng token hiện tại vượt peak
  * ------------------------------------------------------------------
@@ -19,18 +19,12 @@ import { useEffect, useRef, useState } from "react";
 // ── Hooks ──
 import { useDbFetch } from "../../../../shared/hooks/useDbFetch";
 
-// ── Utils ──
-import { formatCompactCount } from "@/shared/utils/tokenizer.util";
-
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface ConversationTokenPeak {
   currentTotalTokenConv: number;
   maxTotalTokenConv: number;
 }
 
-// ─── Functions ──────────────────────────────────────────────────────────
-export const formatTokenCount = (n: number): string =>
-  formatCompactCount(n, { kSuffix: "k" });
 
 // ─── Hook ───────────────────────────────────────────────────────────────
 /**

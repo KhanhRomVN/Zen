@@ -13,9 +13,11 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Utils ──
-import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
-import { parseThinking } from "../../../../tools/thinking/thinking.parser";
+import { getAllToolTypes } from "../../../../registries/tool_catalog";
+import { getToolDef, TOOL_REGISTRY } from "../../../../registries/tool_catalog";
+import { parseThinking } from "../../../../blocks/thinking/thinking.parser";
 import { createToolAction } from "../../tool-calls/tool-action.factory";
+import { escapeXmlText } from "../../../../utils/html_entities_decoder.util";
 
 // ── Types ──
 import type { ContentBlock } from "../../../../types/tool/renderer.types";
@@ -27,10 +29,11 @@ const paramsToXmlInner = (params: Record<string, any>): string => {
     .map(([key, val]) => {
       if (val === null || val === undefined) return "";
       const text = typeof val === "object" ? JSON.stringify(val) : String(val);
-      return `<${key}>${text}</${key}>`;
+      return `<${key}>${escapeXmlText(text)}</${key}>`;
     })
     .join("");
 };
+
 
 const jsonToolToAction = (
   toolName: string,
@@ -145,16 +148,6 @@ export const parseAIResponseJson = (
       continue;
     }
 
-    // Check for conversation_title pseudo-tool
-    if (parsed?.tool === "conversation_title" && parsed?.params?.title) {
-      result.contentBlocks.push({
-        type: "conversation_title",
-        content: parsed.params.title,
-      });
-      lastIndex = fence.fenceEnd;
-      continue;
-    }
-
     // ── JSON UI objects: { "type": "markdown" | "code" | "question", ... } ──
     if (
       typeof parsed?.type === "string" &&
@@ -176,62 +169,18 @@ export const parseAIResponseJson = (
         }
       }
 
-      if (uiType === "markdown" && typeof parsed.content === "string") {
-        const content = parsed.content.trim();
-        if (content.length > 0) {
-          pushMarkdown(content);
-        }
-        lastIndex = fence.fenceEnd;
-        continue;
-      }
-
+      // Tin nhắn cũ còn UI object "code": đổi thành code fence trong markdown
       if (uiType === "code" && typeof parsed.content === "string") {
-        const codeContent = parsed.content.trim();
-        const language =
-          typeof parsed.language === "string" ? parsed.language : "text";
-        if (codeContent.length > 0) {
-          result.contentBlocks.push({
-            type: "code",
-            content: codeContent,
-            language,
-          });
-        }
+        pushMarkdown(`\`\`\`${parsed.language ?? "text"}\n${parsed.content}\n\`\`\``);
         lastIndex = fence.fenceEnd;
         continue;
       }
 
-      if (uiType === "question" && Array.isArray(parsed.questions)) {
-        const questions: import("../../../../types/chat/message.types").Question[] = [];
-        for (const q of parsed.questions) {
-          if (
-            !q ||
-            typeof q.id !== "string" ||
-            typeof q.type !== "string" ||
-            typeof q.label !== "string"
-          )
-            continue;
-          const qType = q.type as import("../../../../types/chat/message.types").QuestionType;
-          const options: string[] = Array.isArray(q.options)
-            ? q.options.filter((o: any) => typeof o === "string")
-            : [];
-          // Validate: single/multi must have at least 2 options
-          if ((qType === "single" || qType === "multi") && options.length < 2)
-            continue;
-          questions.push({
-            id: q.id,
-            type: qType,
-            label: q.label,
-            options: options.length > 0 ? options : undefined,
-          });
-        }
-        if (questions.length > 0) {
-          const qBlock: ContentBlock = {
-            type: "question",
-            options: [],
-            questions,
-          };
-          result.contentBlocks.push(qBlock);
-          result.question = qBlock;
+      const block = getToolDef(uiType)?.fromJson?.(parsed);
+      if (block !== undefined) {
+        if (block) {
+          result.contentBlocks.push(block);
+          if (block.type === TOOL_REGISTRY.question.id) result.question = block;
         }
         lastIndex = fence.fenceEnd;
         continue;
@@ -252,6 +201,13 @@ export const parseAIResponseJson = (
     ) {
       // Generic JSON — fallback to markdown
       pushFallbackMarkdown(jsonBody);
+      lastIndex = fence.fenceEnd;
+      continue;
+    }
+
+    const toolBlock = getToolDef(parsed.tool)?.fromJson?.(parsed.params);
+    if (toolBlock !== undefined) {
+      if (toolBlock) result.contentBlocks.push(toolBlock);
       lastIndex = fence.fenceEnd;
       continue;
     }

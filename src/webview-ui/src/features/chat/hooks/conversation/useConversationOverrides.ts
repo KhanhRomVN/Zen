@@ -1,6 +1,7 @@
+import { normalizeAgentId } from "../../agents/agent.registry";
 import type { ToolFormat } from '@/shared/types/tool-format';
 import { useEffect, useRef, useState } from "react";
-import { getConversationKey } from "../../services/conversation.service";
+import { getConversationKey } from "../../services/conversation_storage.service";
 import { extensionService } from "@/shared/platform/extension.service";
 import type { ChatSession } from "../../types/chat/chat.types";
 
@@ -82,7 +83,7 @@ export const useConversationOverrides = ({
             setRestoredConversationOverrides({
               useSkillEnabled: meta.useSkillEnabled,
               toolFormat: meta.toolFormat,
-              workflowAgentId: meta.workflowAgentId,
+              workflowAgentId: normalizeAgentId(meta.workflowAgentId),
             });
           } else {
             setRestoredConversationOverrides(undefined);
@@ -108,7 +109,7 @@ export const useConversationOverrides = ({
 
     const requestId = `title-${Date.now()}-${Math.random()}`;
     const onResult = (event: MessageEvent) => {
-      const data = event.data;
+      const data = event.data ?? {};
       if (data?.command !== "conversationResult" || data.requestId !== requestId) return;
       extensionService.removeMessageListener(onResult);
       const title = data.data?.metadata?.title;
@@ -121,7 +122,7 @@ export const useConversationOverrides = ({
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      const data = event.data;
+      const data = event.data ?? {};
       if (data.command === "setConversationTitleResult" && !data.error) {
         if (data.title) setConversationTitle(data.title);
       }

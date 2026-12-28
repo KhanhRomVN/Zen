@@ -1,3 +1,4 @@
+import WorkflowModeDropdown from './components/WorkflowModeDropdown';
 import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
 import * as React from 'react';
 import { Plus, X } from 'lucide-react';
@@ -15,12 +16,7 @@ import ActionDropdown from './components/ActionDropdown';
 import EffortDropdown from './components/EffortDropdown';
 import type { EffortLevel } from './components/EffortDropdown';
 import PromptSettingsDropdown from './components/PromptSettingsDropdown';
-import PromptLengthDropdown, {
-  PromptLengthTriggerIcon,
-  PROMPT_LENGTH_MODE_META,
-} from './components/PromptLengthDropdown';
-import { ThinkingButton, SearchButton, MultiAgentButton } from './components/ToggleButtons';
-import { SimpleTooltip, TooltipRow, TooltipCard } from '@/shared/components/ui/Tooltip';
+import { ThinkingButton, SearchButton } from './components/ToggleButtons';
 import { MentionPopup } from './components/MentionPopup';
 
 import ModelAccountPickerDrawer from './components/ModelAccountPickerDrawer';
@@ -211,8 +207,8 @@ type ToolbarLeftProps = Pick<
   | 'isConversationStarted'
   | 'conversationToolFormat'
   | 'onConversationToolFormatToggle'
-  | 'multiAgentEnabled'
-  | 'onMultiAgentToggle'
+  | 'workflowMode'
+  | 'onWorkflowModeChange'
 > & {
   currentModelConfig: any;
   supportsUpload: boolean;
@@ -245,8 +241,8 @@ export const ComposerToolbarLeft = ({
   isConversationStarted,
   conversationToolFormat,
   onConversationToolFormatToggle,
-  multiAgentEnabled,
-  onMultiAgentToggle,
+  workflowMode,
+  onWorkflowModeChange,
   currentModelConfig,
   supportsUpload,
   supportsImageGenerator,
@@ -266,7 +262,6 @@ export const ComposerToolbarLeft = ({
   setPromptLengthMode,
 }: ToolbarLeftProps) => {
   const [isPlusHovered, setIsPlusHovered] = React.useState(false);
-  const [isPromptLengthHovered, setIsPromptLengthHovered] = React.useState(false);
   return (
     <div
       style={{
@@ -327,7 +322,7 @@ export const ComposerToolbarLeft = ({
             }}
             title={supportsUpload ? 'Attach files' : 'Attach text files only'}
           >
-            <Plus />
+            <Plus size={14} />
           </div>
         }
       />
@@ -354,6 +349,20 @@ export const ComposerToolbarLeft = ({
           flexShrink: 0,
         }}
       />
+      {!isConversationStarted && onWorkflowModeChange && (
+        <WorkflowModeDropdown currentMode={workflowMode ?? 'standard'} onSelect={onWorkflowModeChange} />
+      )}
+      {/* Prompt Length · Style · Format — Home only */}
+      {!isConversationStarted && (
+        <PromptSettingsDropdown
+          promptLengthMode={promptLengthMode}
+          onSelectPromptLength={setPromptLengthMode}
+          systemPromptMode={systemPromptMode}
+          onSelectSystemPromptMode={setSystemPromptMode}
+          toolFormat={conversationToolFormat ?? DEFAULT_TOOL_FORMAT}
+          onToolFormatToggle={() => onConversationToolFormatToggle?.()}
+        />
+      )}
       {!isConversationStarted && effortInfo && effortInfo.options.length > 1 && (
         <EffortDropdown
           effort={effortInfo.effort}
@@ -361,88 +370,6 @@ export const ComposerToolbarLeft = ({
           onChange={handleEffortChange}
         />
       )}
-      {!isConversationStarted && onMultiAgentToggle && (
-        <MultiAgentButton
-          isOn={!!multiAgentEnabled}
-          onClick={onMultiAgentToggle}
-          title="Toggle Multi-agent (Zen acts as Orchestrator)"
-        />
-      )}
-      {/* Prompt Settings (Style · Skill) — Home only, ẩn khi promptLength=none */}
-      {!isConversationStarted && promptLengthMode !== 'none' && (
-        <PromptSettingsDropdown
-          systemPromptMode={systemPromptMode}
-          onSelectSystemPromptMode={(mode) => {
-            setSystemPromptMode(mode);
-          }}
-
-          toolFormat={conversationToolFormat ?? DEFAULT_TOOL_FORMAT}
-          onToolFormatToggle={() => {
-            onConversationToolFormatToggle?.();
-          }}
-        />
-      )}
-
-      {!isConversationStarted && promptLengthMode === 'none' && (
-        <PromptSettingsDropdown
-          formatOnly
-          systemPromptMode={systemPromptMode}
-          onSelectSystemPromptMode={() => {}}
-          toolFormat={conversationToolFormat ?? DEFAULT_TOOL_FORMAT}
-          onToolFormatToggle={() => {
-            onConversationToolFormatToggle?.();
-          }}
-        />
-      )}
-
-      {/* Prompt Length Selector - Home only */}
-      {!isConversationStarted && (
-        <PromptLengthDropdown
-          currentMode={promptLengthMode}
-          onSelect={(mode) => {
-            setPromptLengthMode(mode);
-          }}
-          triggerButton={(() => {
-            const meta =
-              PROMPT_LENGTH_MODE_META.find((m) => m.key === promptLengthMode) ??
-              PROMPT_LENGTH_MODE_META[3];
-            return (
-              <SimpleTooltip
-                content={
-                  <TooltipCard>
-                    <TooltipRow label="Prompt Length" value={meta.label} color={meta.color} />
-                  </TooltipCard>
-                }
-              >
-                <button
-                  onMouseEnter={() => setIsPromptLengthHovered(true)}
-                  onMouseLeave={() => setIsPromptLengthHovered(false)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    height: '24px',
-                    width: '24px',
-                    boxSizing: 'border-box',
-                    borderRadius: '5px',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease-in-out',
-                    border: '1px solid transparent',
-                    background: isPromptLengthHovered ? 'rgba(128, 128, 128, 0.16)' : 'transparent',
-                    color: meta.color,
-                    opacity: 1,
-                    padding: 0,
-                  }}
-                >
-                  <PromptLengthTriggerIcon mode={promptLengthMode} />
-                </button>
-              </SimpleTooltip>
-            );
-          })()}
-        />
-      )}
-
-      {/* Skill toggle đã được chuyển vào ActionDropdown */}
     </div>
   );
 };
@@ -669,8 +596,8 @@ export const ComposerView = ({
   conversationToolFormat,
   onConversationUseSkillToggle,
   onConversationToolFormatToggle,
-  multiAgentEnabled,
-  onMultiAgentToggle,
+  workflowMode,
+  onWorkflowModeChange,
 }: ViewProps) => {
   // Debug log - có thể xóa sau khi fix
   const isMcpModel =
@@ -815,8 +742,8 @@ export const ComposerView = ({
               isConversationStarted={isConversationStarted}
               conversationToolFormat={conversationToolFormat}
               onConversationToolFormatToggle={onConversationToolFormatToggle}
-              multiAgentEnabled={multiAgentEnabled}
-              onMultiAgentToggle={onMultiAgentToggle}
+              workflowMode={workflowMode}
+              onWorkflowModeChange={onWorkflowModeChange}
               currentModelConfig={currentModelConfig}
               supportsUpload={supportsUpload}
               supportsImageGenerator={supportsImageGenerator}

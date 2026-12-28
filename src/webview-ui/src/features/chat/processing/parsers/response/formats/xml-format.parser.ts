@@ -1,22 +1,18 @@
-import { parseToolAction } from "../../../../utils/tool_parser.util";
-import { getAllToolTypes } from "../../../../tools/tool-tag.registry";
-import { parseMarkdown } from "../../../../tools/markdown/markdown.parser";
-import { parseQuestion } from "../../../../tools/question/question.parser";
-import { parseThinking } from "../../../../tools/thinking/thinking.parser";
-import { parseConversationTitle } from "../../../../tools/conversation-title/conversation-title.parser";
+
+import { getAllToolTypes } from "../../../../registries/tool_catalog";
+import { getToolDef, TOOL_REGISTRY } from "../../../../registries/tool_catalog";
+import { parseMarkdown } from "../../../../blocks/markdown/markdown.parser";
+import { parseThinking } from "../../../../blocks/thinking/thinking.parser";
 import { findClosingTagPosition } from "../../syntax/closing-tag-finder";
 import { createToolAction } from "../../tool-calls/tool-action.factory";
 import type { ContentBlock } from "../../../../types/tool/renderer.types";
-import type { ParsedResponse, ToolAction } from '../../../../types/chat/response.types';
+import type {
+  ParsedResponse,
+  ToolAction,
+} from "../../../../types/chat/response.types";
 
-const DEBUG_PARSER =
-  typeof window !== "undefined" &&
-  window.localStorage?.getItem("zen_debug_parser") === "true";
 
-export const parseAIResponseXml = (
-  content: string,
-): ParsedResponse => {
-
+export const parseAIResponseXml = (content: string): ParsedResponse => {
   const result: ParsedResponse = {
     followupQuestion: null,
     followupOptions: null,
@@ -27,24 +23,14 @@ export const parseAIResponseXml = (
     question: null,
   };
 
-
   let remainingContent = content;
 
-  // Hide </no_response> markers
   remainingContent = remainingContent.replace(/<\/no_response\s*>/gi, "");
-
-  // NOTE: <conversation_title> is NOT stripped here — it must remain in content
-  // so the tool-pattern scanner below can create a contentBlock for it.
-  // Display stripping happens later in TagRouter/AIMessageBox.
-
-  // Pre-extract <thinking> blocks BEFORE any tool scanning so that tool tags
-  // inside a thinking block are never mistaken for real tool calls.
   const { remainingContent: contentAfterThinking, thinkingBlocks } =
     parseThinking(remainingContent);
 
   remainingContent = contentAfterThinking;
 
-  // BUT skip if this is likely a streaming intermediate state
   const isLikelyStreaming =
     remainingContent.trim().length === 0 &&
     content.trim().length > 0 &&
@@ -67,12 +53,13 @@ export const parseAIResponseXml = (
 
   // Auto-generated from Tool Registry - includes all tools plus special tags
   const toolPatterns = [
-    ...getAllToolTypes().filter((t) => t !== "thinking"), // Exclude thinking (pre-extracted)
+    ...getAllToolTypes(),
     "file", // Special display tag not in registry
-    "markdown", // Special display tag
-    "code", // Special display tag
-    "question", // Special display tag
-    "conversation_title", // Special display tag
+    TOOL_REGISTRY.markdown.id,
+
+    TOOL_REGISTRY.question.id,
+
+    TOOL_REGISTRY.conversationTitle.id,
   ];
 
   // Fix missing opening bracket for the first tool call due to prefix/prefill stripping.
@@ -173,60 +160,6 @@ export const parseAIResponseXml = (
   };
 
   const pushTextOrCodeBlocks = (baseType: "markdown", content: string) => {
-    // Combined regex matches both fenced code blocks AND <code language="...">...</code> tags
-    // Group 1-2: fenced code block (```lang\n...\n```)
-    // Group 3-4: <code> tag (<code language="lang">...</code>)
-    const regex =
-      /```(\w*)\n?([\s\S]*?)```|<code\s+language=["']?(\w+)["']?>\s*([\s\S]*?)<\/code>/gi;
-    let lastIndex = 0;
-    let match;
-    const segments: any[] = [];
-
-    while ((match = regex.exec(content)) !== null) {
-      const textBefore = content.substring(lastIndex, match.index);
-      if (textBefore.trim().length > 0) {
-        segments.push({ type: baseType, content: textBefore });
-      }
-
-      // Determine which pattern matched
-      const isFencedBlock = match[1] !== undefined && match[2] !== undefined;
-      const language = isFencedBlock ? match[1] || "text" : match[3] || "text";
-      let codeContent = isFencedBlock ? match[2].trimEnd() : match[4].trimEnd();
-
-      // Fenced block specific adjustments
-      if (isFencedBlock) {
-        // If there was no newline after language identifier, the first char might be
-        // part of the language name, not code. Let's check and adjust.
-        // E.g., "```jsfunction" should be language="js", code="function"
-        if (match[0].match(/```\w+[^\n]/)) {
-          // No newline after language - content starts immediately
-          // The regex already captured it correctly, just trim start
-          codeContent = codeContent.trimStart();
-        }
-      }
-
-      // If AI wraps content in ```markdown ... ```, treat it as markdown, not a code block
-      // Also treat bare ``` or ```text with no-newline content as markdown
-      if (
-        language === "markdown" ||
-        (language === "text" && !codeContent.includes("\n"))
-      ) {
-        segments.push({ type: baseType, content: codeContent });
-      } else {
-        segments.push({
-          type: "code",
-          content: codeContent,
-          language: language,
-        });
-      }
-
-      lastIndex = regex.lastIndex;
-    }
-
-    const textAfter = content.substring(lastIndex);
-    if (textAfter.trim().length > 0) {
-      segments.push({ type: baseType, content: textAfter });
-    }
 
     // Filter function to remove tool result text patterns
     const filterToolResultText = (text: string): string => {
@@ -238,23 +171,17 @@ export const parseAIResponseXml = (
       return text.replace(toolResultPattern, "").trim();
     };
 
-    // Always push segments as individual blocks instead of mixed_content
-    for (const segment of segments) {
-      if (segment.content.trim().length > 0) {
-        // Filter out tool result text from markdown blocks
-        const filteredContent =
-          segment.type === baseType
-            ? filterToolResultText(segment.content)
-            : segment.content;
+    // Code fence giữ nguyên trong markdown, chỉ lọc tool result ở phần ngoài fence
+    const filtered = content
+      .replace(/```markdown\n([\s\S]*?)```/g, "$1")
+      .split(/(```[\s\S]*?```)/)
+      .map((part, i) => (i % 2 ? part : filterToolResultText(part)))
+      .filter(Boolean)
+      .join("\n")
+      .trim();
 
-        // Only push if there's content left after filtering
-        if (filteredContent.trim().length > 0) {
-          result.contentBlocks.push({
-            ...segment,
-            content: filteredContent,
-          });
-        }
-      }
+    if (filtered) {
+      result.contentBlocks.push({ type: baseType, content: filtered });
     }
   };
 
@@ -276,8 +203,7 @@ export const parseAIResponseXml = (
       if (isClosed) {
         const innerContent = match[1];
 
-
-        if (toolName === "markdown") {
+        if (toolName === TOOL_REGISTRY.markdown.id) {
           const raw = innerContent || "";
           const questionMatch =
             /<question(?:\s+[^>]*)?>([\s\S]*?)<\/question>/i.exec(raw);
@@ -292,20 +218,11 @@ export const parseAIResponseXml = (
               pushTextOrCodeBlocks("markdown", parseMarkdown(preText));
             }
 
-            const parsedQ = parseQuestion(questionMatch[1]);
-            if (
-              parsedQ.options.length > 0 ||
-              (parsedQ.questions && parsedQ.questions.length > 0)
-            ) {
-              const qBlock: ContentBlock = {
-                type: "question",
-                options: parsedQ.options,
-                title: parsedQ.title,
-                optional: parsedQ.optional,
-                ...(parsedQ.questions && parsedQ.questions.length > 0
-                  ? { questions: parsedQ.questions }
-                  : {}),
-              };
+            const qBlock = TOOL_REGISTRY.question.fromXml(
+              questionMatch[1],
+              questionRaw,
+            );
+            if (qBlock) {
               result.contentBlocks.push(qBlock);
               result.question = qBlock;
             }
@@ -319,63 +236,17 @@ export const parseAIResponseXml = (
               pushTextOrCodeBlocks("markdown", content);
             }
           }
-        } else if (toolName === "question") {
-          // Explicit <question> tag - supports both legacy and new schema
-          const { options, title, questions = [] } = parseQuestion(
-            innerContent || "",
-          );
-
-          const openTag = match[0].split(">")[0];
-          const optional = /optional=["']true["']/i.test(openTag);
-
-          // VALIDATION: Only push question block if it has valid content
-          // Skip empty questions to avoid showing empty outline boxes during streaming
-          const hasValidContent = options.length > 0 || questions.length > 0;
-
-          if (hasValidContent) {
-            // Build the question block
-            const qBlock: ContentBlock = {
-              type: "question",
-              options: options.length > 0 ? options : [],
-              title,
-              optional,
-              ...(questions.length > 0 ? { questions } : {}),
-            };
-
-            result.contentBlocks.push(qBlock);
-            result.question = qBlock;
-
-            // Legacy compatibility
-            if (options.length > 0) {
-              result.followupOptions = options;
-            }
-          }
         } else if (toolName === "file") {
           result.contentBlocks.push({
-            type: "code",
-            content: rawXml,
-            language: "xml",
+            type: "markdown",
+            content: `\`\`\`xml\n${rawXml}\n\`\`\``,
           });
-        } else if (toolName === "code") {
-          // Handle <code language="xxx">...</code> as a display code block
-          const langMatch = /language=["']?(\w+)["']?/i.exec(rawXml);
-          const language = langMatch ? langMatch[1] : "text";
-          const codeContent = (innerContent || "").trim();
-
-          if (codeContent.length > 0) {
-            result.contentBlocks.push({
-              type: "code",
-              content: codeContent,
-              language,
-            });
-          }
-        } else if (toolName === "conversation_title") {
-          const content = parseConversationTitle(innerContent || "");
-          if (content.title && content.title.trim().length > 0) {
-            result.contentBlocks.push({
-              type: "conversation_title",
-              content: content.title,
-            });
+        } else if (getToolDef(toolName)?.fromXml) {
+          const block = getToolDef(toolName)!.fromXml!(innerContent || "", rawXml);
+          if (block) result.contentBlocks.push(block);
+          if (block?.type === TOOL_REGISTRY.question.id) {
+            result.question = block;
+            if (block.options.length > 0) result.followupOptions = block.options;
           }
         } else {
           // It's a tool - delegate to individual tag parsers
@@ -384,13 +255,12 @@ export const parseAIResponseXml = (
 
           action =
             createToolAction(toolName, innerContent || "", rawXml) ??
-            parseToolAction(toolName, innerContent || "", rawXml);
+            ({ type: toolName, params: {}, rawXml } as ToolAction);
 
           result.contentBlocks.push({ type: "tool", action, actionIndex });
           result.actions.push(action); // Populate legacy actions array
 
-          if (DEBUG_PARSER) {
-          }
+
         }
 
         // 3. Advance scanStr
@@ -469,9 +339,7 @@ export const parseAIResponseXml = (
   ) {
     console.warn("[Zen][Parser] No contentBlocks generated!", {
       contentLength: content.length,
-      contentPreview: content.substring(0, 200),
-      remainingAfterThinking: remainingContent.substring(0, 100),
-      fullContent: content,
+
       thinkingBlocksCount: thinkingBlocks.length,
     });
   }

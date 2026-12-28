@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ChevronRight, ChevronDown } from "lucide-react";
 import { getFileIconPath, getFolderIconPath } from "@/shared/files/file_icon_mapper.util";
-import ErrorBlock from "@/features/chat/tools/error/ErrorBlock";
+import ErrorBlock from "@/features/chat/blocks/error/ErrorBlock";
 import "./TreeBlock.css";
 
 interface FileNode {

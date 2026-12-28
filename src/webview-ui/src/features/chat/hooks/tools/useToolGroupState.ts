@@ -1,7 +1,7 @@
 import React from "react";
 import { extensionService } from "@/shared/platform/extension.service";
-import { shouldShowFileStats } from "../../tools/tool-tag.registry";
-import type { ToolAction } from "../../processing/parsers/response/response.parser";
+import { shouldShowFileStats } from "../../registries/tool_catalog";
+import type { ToolAction } from "../../types/chat/response.types";
 
 interface UseToolGroupStateParams {
   toolGroup: { action: ToolAction; index: number }[];
@@ -36,7 +36,7 @@ export const useToolGroupState = ({
         processedActions.current.add(statId);
 
         const handleStats = (event: MessageEvent) => {
-          const msg = event.data;
+          const msg = event.data ?? {};
           if (
             msg.command === "fileStatsResult" &&
             msg.id === statId &&

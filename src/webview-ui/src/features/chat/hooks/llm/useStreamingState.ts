@@ -50,15 +50,12 @@ export const useStreamingState = () => {
   });
 
   const isProcessingRef = useRef(false);
-  const isContinuingRef = useRef(false);
-
   const setIsProcessingSync = useCallback((val: boolean) => {
     isProcessingRef.current = val;
     dispatchStreaming({ type: "SET_PROCESSING", payload: val });
   }, []);
 
   const setIsContinuingSync = useCallback((val: boolean) => {
-    isContinuingRef.current = val;
     dispatchStreaming({ type: "SET_CONTINUING", payload: val });
   }, []);
 
@@ -66,7 +63,6 @@ export const useStreamingState = () => {
     streamingState,
     dispatchStreaming,
     isProcessingRef,
-    isContinuingRef,
     setIsProcessingSync,
     setIsContinuingSync,
   };

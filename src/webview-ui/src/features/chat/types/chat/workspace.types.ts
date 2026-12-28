@@ -10,12 +10,9 @@
  */
 
 // ─── Types ──────────────────────────────────────────────────────────────
-/** A file or folder in the workspace. */
 export interface WorkspaceItem {
   path: string;
   type: "file" | "folder";
   lastModified?: number;
   size?: number;
 }
-
-

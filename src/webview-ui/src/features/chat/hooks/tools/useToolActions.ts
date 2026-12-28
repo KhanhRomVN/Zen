@@ -1,10 +1,11 @@
+import { isInteractionBlock } from "../../registries/tool_catalog";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ToolAction } from "../../processing/parsers/response/response.parser";
+import { ToolAction } from "../../types/chat/response.types";
 import { Message } from "../../types/chat/message.types";
 
 
-import { isToolClickable } from "../../tools/tool-tag.registry";
-import { isQuestionFullyAnswered } from "../../tools/question/question-draft.util";
+import { isToolClickable } from "../../registries/tool_catalog";
+import { isQuestionFullyAnswered } from "../../blocks/question/question-draft";
 import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseToolActionsProps {
@@ -104,7 +105,7 @@ export const useToolActions = ({
   // Listen for message to remove clicked action state
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      const { command, actionId } = event.data;
+      const { command, actionId } = event.data ?? {};
       if (command === "markActionClicked" && actionId) {
         setDispatchedActionIds((prev: Set<string>) => {
           const newSet = new Set(prev);
@@ -286,7 +287,7 @@ export const useToolActions = ({
       const isBlocked =
         actionBlockIdx !== -1 &&
         contentBlocks.slice(0, actionBlockIdx).some((prevBlock: any) => {
-          if (prevBlock.type === "question" && !prevBlock.optional) {
+          if (isInteractionBlock(prevBlock.type) && !prevBlock.optional) {
             return !isQuestionFullyAnswered(selectedOption);
           }
           if (prevBlock.type === "tool") {

@@ -1,1 +1,0 @@
-export const EXECUTOR_COLOR = '#60A5FA';

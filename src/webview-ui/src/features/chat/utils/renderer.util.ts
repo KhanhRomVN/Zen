@@ -1,9 +1,20 @@
-import { Message } from "@/features/chat/types/chat/message.types";
+/**
+ * ------------------------------------------------------------------
+ * Renderer Utils
+ * ------------------------------------------------------------------
+ * Helper cho renderer: đường dẫn hiển thị, cây file và tra cứu message.
+ *
+ * Main functions:
+ * - getDisplayPath()       : Rút gọn đường dẫn mà không trùng
+ * - collectConvFilePaths() : Gom đường dẫn file trong conversation
+ * - buildTreeFromPaths()   : Dựng cây file từ danh sách đường dẫn
+ * - getNextUserMessage()   : Lấy message user kế tiếp
+ * ------------------------------------------------------------------
+ */
+
+import { Message } from "../types/chat/message.types";
 import { FileNode } from "../types/tool/renderer.types";
 
-/**
- * Get display path with smart truncation to avoid conflicts
- */
 export const getDisplayPath = (
   fullPath: string,
   allPaths: string[],
@@ -23,9 +34,6 @@ export const getDisplayPath = (
   return parts.join("/");
 };
 
-/**
- * Collects all file paths referenced by file-type tool actions across all messages.
- */
 export const collectConvFilePaths = (allMessages: Message[]): string[] => {
   const paths: string[] = [];
   const filePathRegex = /<file_path>([\s\S]*?)<\/file_path>/g;
@@ -40,10 +48,6 @@ export const collectConvFilePaths = (allMessages: Message[]): string[] => {
   return paths;
 };
 
-
-/**
- * Build tree structure from flat list of paths
- */
 export const buildTreeFromPaths = (paths: string[]): FileNode[] => {
   const root: FileNode = {
     name: "",

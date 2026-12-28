@@ -1,3 +1,5 @@
+import { isOrchestratorAgent } from "@/features/chat/agents/agent.registry";
+import { ORCHESTRATOR_AGENT } from "@/features/chat/agents/agent.registry";
 import { useEffect, useState } from "react";
 import { extensionService } from "@/shared/platform/extension.service";
 import type { ConversationItem } from "@/features/history/history.exports";
@@ -20,7 +22,8 @@ export const useHomeConversations = () => {
           setConversations(
             msg.history.filter(
               (c: ConversationItem) =>
-                !c.workflowAgentId || c.workflowAgentId === "orchestrator",
+                !c.workflowAgentId ||
+                isOrchestratorAgent(c.workflowAgentId),
             ),
           );
         }

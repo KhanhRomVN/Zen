@@ -1,36 +1,54 @@
+import { getToolDef } from "../../registries/tool_catalog";
+import { DEFAULT_TOOL_FORMAT } from "@/shared/types/tool-format";
+import type { ToolFormat } from "@/shared/types/tool-format";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { Message } from "../../types/chat/message.types";
 
-import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
-import type { ToolFormat } from '@/shared/types/tool-format';
-import { useState, useRef, useCallback, useEffect } from 'react';
-import { Message } from '../../types/chat/message.types';
-
-import { parseAIResponse } from '../../processing/parsers/response/response.parser';
-import { buildUnparsedSegmentsWarning } from '../../processing/validators/response.validator';
-import { isToolClickable } from '../../tools/tool-tag.registry';
-import { isQuestionFullyAnswered } from '../../tools/question/question-draft.util';
+import { parseAIResponse } from "../../processing/parsers/response/response.parser";
+import { buildUnparsedSegmentsWarning } from "../../processing/validators/response.validator";
+import { isToolClickable, getToolTimeout } from "../../registries/tool_catalog";
+import { isQuestionFullyAnswered } from "../../blocks/question/question-draft";
+import { countTokens } from "@/shared/utils/tokenizer.util";
+import { useToolHostEvents } from "./useToolHostEvents";
 import {
-  applyInputTokenLimit,
-  isToolResultError,
-  stripToolResultFormatting,
-} from './tool-result.service';
-import { useToolHostEvents } from './useToolHostEvents';
-import { extensionService, messageDispatcher } from '@/shared/platform/extension.service';
-import {
-  EXECUTION_STATUS,
-
-} from '../../constants/execution-status.constants';
-import { getToolTimeout } from '../../tools/tool-tag.registry';
-import { getToolExecutor } from '../../tools';
-import { ProviderConnectionTypeStore } from '../../stores/provider_connection_type.store';
+  extensionService,
+  messageDispatcher,
+} from "@/shared/platform/extension.service";
+import { EXECUTION_STATUS } from "../../constants/execution-status.constants";
+import { getToolExecutor } from "../../services/tool_loader.service";
+import { markActionStatus } from "../../utils/mark-action.util";
+import { ProviderConnectionTypeStore } from "../../stores/provider_connection_type.store";
 import type {
   ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
-} from '../../types/tool/executor.types';
-import { TOOL_REGISTRY } from '@/features/chat/tools/tool.registry';
-import type { ToolAction } from '../../types/chat/response.types';
+} from "../../types/tool/executor.types";
+
+import type { ToolAction } from "../../types/chat/response.types";
 
 type ToolRequestAction = ToolAction & { actionId?: string; _index?: number };
+
+const isToolResultError = (result: string): boolean =>
+  /^\[.*?\] Result: Error/.test(result) ||
+  /^(?:Output: )?\[.*?\] Tool execution (?:blocked|rejected)/.test(result);
+
+const stripToolResultFormatting = (result: string): string => {
+  let cleanOutput = result;
+  const prefixMatch = result.match(/^\[.*?\] Result:\s*/);
+  if (prefixMatch) cleanOutput = result.substring(prefixMatch[0].length);
+  if (cleanOutput.startsWith("```\n") && cleanOutput.endsWith("\n```"))
+    cleanOutput = cleanOutput.substring(4, cleanOutput.length - 4);
+  else if (cleanOutput.startsWith("```") && cleanOutput.endsWith("```"))
+    cleanOutput = cleanOutput.substring(3, cleanOutput.length - 3);
+  return cleanOutput;
+};
+
+const applyInputTokenLimit = (content: string, max: number | null): string => {
+  if (max === null) return content;
+  const tokens = countTokens(content);
+  if (tokens <= max) return content;
+  return `[System] Your last action exceeded the allowed input token limit. Total allowed: ${max.toLocaleString()} tokens, but your request was ${tokens.toLocaleString()} tokens. The tool result was NOT sent. Retry with a smaller scope (e.g. read_file with start_line/end_line, a narrower grep, fewer files per turn).`;
+};
 
 interface UseToolExecutionProps {
   sendMessage: (
@@ -81,14 +99,12 @@ export const useToolExecution = ({
     >
   >({});
 
-
   const startedActionIdsRef = useRef<Set<string>>(new Set());
 
-
-
-
   const toolOutputsRef = useRef(toolOutputs);
-  const pendingToolResolvers = useRef<Map<string, (result: string | null) => void>>(new Map());
+  const pendingToolResolvers = useRef<
+    Map<string, (result: string | null) => void>
+  >(new Map());
   const commandStartTimes = useRef<Map<string, number>>(new Map());
   const earlyCommandResults = useRef<Map<string, any>>(new Map());
   const handleSendMessageRef = useRef(sendMessage);
@@ -117,8 +133,6 @@ export const useToolExecution = ({
     handleSendMessageRef.current = sendMessage;
   }, [sendMessage]);
 
-  
-
   useEffect(() => {
     toolOutputsRef.current = toolOutputs;
   }, [toolOutputs]);
@@ -140,7 +154,6 @@ export const useToolExecution = ({
         getToolTimeout,
         extensionService,
         messageDispatcher,
-        // Extended fields for run_command and other special executors
         pendingToolResolvers: pendingToolResolvers.current,
         commandStartTimes: commandStartTimes.current,
         earlyCommandResults: earlyCommandResults.current,
@@ -152,7 +165,10 @@ export const useToolExecution = ({
   );
 
   const executeSingleAction = useCallback(
-    async (action: ExecutableToolAction, bypassIgnore: boolean = false): Promise<string | null> => {
+    async (
+      action: ExecutableToolAction,
+      bypassIgnore: boolean = false,
+    ): Promise<string | null> => {
       const context = buildExecutorContext(action.responseNumber);
       const options: ExecutorOptions = { bypassIgnore };
 
@@ -172,6 +188,58 @@ export const useToolExecution = ({
     [buildExecutorContext],
   );
 
+  const flushToolResults = useCallback(
+    (message: Message, buffer: string[]) => {
+      if (buffer.length === 0 || flushedMessageIdsRef.current.has(message.id)) return;
+      if (!handleSendMessageRef.current || isStoppedRef?.current) return;
+
+      const parsed = parseAIResponse(message.content, toolFormat);
+      const allActionIds = parsed.actions.map(
+        (_: any, idx: number) => `${message.id}-action-${idx}`,
+      );
+      if (!allActionIds.every((id: string) => startedActionIdsRef.current.has(id))) return;
+      // startedActionIdsRef cập nhật đồng bộ còn buffer qua setState, nên phải đếm đủ kết quả
+      if (buffer.length < parsed.actions.length) return;
+
+      const selectedOption = messagesRef?.current.find((m) => m.id === message.id)?.selectedOption;
+      if (parsed.question && !isQuestionFullyAnswered(selectedOption)) return;
+
+      flushedMessageIdsRef.current.add(message.id);
+      const hasAnyError = buffer.some(isToolResultError);
+      const hasMalformedToolError = buffer.some((r) =>
+        /Result: Error - (MISSING_PARAMS|INVALID_XML|MALFORMED_TOOL|PARSE_ERROR):/.test(r),
+      );
+
+      let finalContent = buffer.join("\n\n");
+      if (selectedOption) {
+        const questionTitle =
+          parsed.question?.type === "question" ? (parsed.question as any).title : "Question";
+        finalContent = `[question: "${questionTitle || "Question"}"] Answer: ${selectedOption}\n\n${finalContent}`;
+      }
+      const unparsedWarning = buildUnparsedSegmentsWarning(parsed);
+      if (unparsedWarning) finalContent = `${finalContent}\n\n${unparsedWarning}`;
+
+      const result = handleSendMessageRef.current(
+        limitGuard(finalContent),
+        undefined,
+        undefined,
+        undefined,
+        !hasAnyError || hasMalformedToolError,
+        allActionIds,
+        !hasAnyError,
+      );
+      if (result instanceof Promise) result.catch(() => {});
+
+      setAvailableToolResultsBuffer((prev) => {
+        const next = { ...prev };
+        delete next[message.id];
+        availableToolResultsBufferRef.current = next;
+        return next;
+      });
+    },
+    [toolFormat, messagesRef, isStoppedRef],
+  );
+
   const handleToolRequest = useCallback(
     async (
       actionOrActions: ToolRequestAction | ToolRequestAction[],
@@ -179,38 +247,39 @@ export const useToolExecution = ({
       isAutoTrigger: boolean = false,
     ) => {
       const responseNumber =
-        message.role === 'assistant'
+        message.role === "assistant"
           ? (messagesRef?.current?.filter(
-              (m) => m.role === 'assistant' && m.timestamp <= message.timestamp,
+              (m) => m.role === "assistant" && m.timestamp <= message.timestamp,
             ).length ?? undefined)
           : undefined;
 
-
-      const actions = (Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions]).map(
-        (a, idx) => ({
-          ...a,
-          _index: a._index !== undefined ? a._index : idx,
-        }),
-      );
+      const actions = (
+        Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions]
+      ).map((a, idx) => ({
+        ...a,
+        _index: a._index !== undefined ? a._index : idx,
+      }));
 
       if (
         message.mcpToolCalls?.length ||
-        ProviderConnectionTypeStore.get(message.providerId) === 'mcp'
+        ProviderConnectionTypeStore.get(message.providerId) === "mcp"
       ) {
         for (const action of actions) {
-          const actionId = action.actionId || `${message.id}-action-${action._index}`;
+          const actionId =
+            action.actionId || `${message.id}-action-${action._index}`;
           const record: any = message.mcpToolCalls?.[action._index];
-          const isError = !record || record.name !== action.type || !!record.is_error;
+          const isError =
+            !record || record.name !== action.type || !!record.is_error;
           const output =
             record?.name === action.type
-              ? (record.output ?? '')
-              : 'Tool call này không được thực thi qua MCP';
+              ? (record.output ?? "")
+              : "Tool call này không được thực thi qua MCP";
           startedActionIdsRef.current.add(actionId);
-          setToolOutputs((prev) => ({ ...prev, [actionId]: { output, isError } }));
-          window.postMessage(
-            { command: isError ? 'markActionFailed' : 'markActionClicked', actionId },
-            '*',
-          );
+          setToolOutputs((prev) => ({
+            ...prev,
+            [actionId]: { output, isError },
+          }));
+          markActionStatus(actionId, isError);
         }
         setExecutionState({
           total: actions.length,
@@ -230,10 +299,10 @@ export const useToolExecution = ({
 
       for (let index = 0; index < actions.length; index++) {
         const action = actions[index];
-        const actionId = action.actionId || `${message.id}-action-${action._index}`;
+        const actionId =
+          action.actionId || `${message.id}-action-${action._index}`;
 
         const isAlreadyStarted = startedActionIdsRef.current.has(actionId);
-
 
         // FIXED: Only skip if already clicked AND this is an auto-trigger
         // When manually clicked (hasActionId = true), we should NOT skip even if already in clickedActions
@@ -242,8 +311,6 @@ export const useToolExecution = ({
           skippedCount++;
           continue;
         }
-
-
 
         // Add to ref immediately (prevents re-execution of same action)
         startedActionIdsRef.current.add(actionId);
@@ -259,7 +326,7 @@ export const useToolExecution = ({
         }
 
         if (result !== null) {
-          const isDisplayOnly = result === '__DISPLAY_ONLY__';
+          const isDisplayOnly = result === "__DISPLAY_ONLY__";
 
           if (!isDisplayOnly) {
             validResults.push(result);
@@ -269,11 +336,11 @@ export const useToolExecution = ({
             const cleanOutput = stripToolResultFormatting(result);
             const isError = isToolResultError(result);
 
-            if (action.type !== TOOL_REGISTRY.runCommand.id) {
+            if (!getToolDef(action.type)?.streamsOutput) {
               setToolOutputs((prev) => {
                 const existing = prev[actionId];
                 if (
-                  action.type === TOOL_REGISTRY.listFiles.id &&
+                  getToolDef(action.type)?.keepsStructuredOutput &&
                   !isError &&
                   Array.isArray(existing?.output)
                 ) {
@@ -285,30 +352,23 @@ export const useToolExecution = ({
                   [actionId]: {
                     output: cleanOutput,
                     isError,
-                    
 
                     version: (existing as any)?.version,
                     // Preserve originalError if this is a rejection and we already have an error
                     originalError:
-                      existing?.originalError || (existing?.isError ? existing.output : undefined),
+                      existing?.originalError ||
+                      (existing?.isError ? existing.output : undefined),
                   },
                 };
               });
             }
-
 
             setExecutionState((prev) => ({
               ...prev,
               completed: prev.completed + 1,
             }));
 
-            window.postMessage(
-              {
-                command: isError ? 'markActionFailed' : 'markActionClicked',
-                actionId,
-              },
-              '*',
-            );
+            markActionStatus(actionId, isError);
           }
         } else {
           setExecutionState((prev) => ({
@@ -329,7 +389,9 @@ export const useToolExecution = ({
         return;
       }
 
-      setExecutionState((prev) => (prev.status === 'error' ? prev : { ...prev, status: 'done' }));
+      setExecutionState((prev) =>
+        prev.status === "error" ? prev : { ...prev, status: "done" },
+      );
 
       // Merge buffer THỦ CÔNG trước để ref có giá trị ngay lập tức
       // (setAvailableToolResultsBuffer callback chạy bất đồng bộ, không dùng được cho flush)
@@ -341,165 +403,17 @@ export const useToolExecution = ({
       // Đồng bộ state (không cần đọc lại từ đây)
       setAvailableToolResultsBuffer(nextBuf);
 
-      // Flush đồng bộ nếu tất cả actions đã hoàn thành
-      {
-        const buffer = mergedBuffer;
-        const hasBuffer = buffer.length > 0;
-        const alreadyFlushed = flushedMessageIdsRef.current.has(message.id);
-
-        if (!hasBuffer || alreadyFlushed) {
-        } else {
-          const parsed = parseAIResponse(message.content, toolFormat);
-          const allActionIds = parsed.actions.map(
-            (_: any, idx: number) => `${message.id}-action-${idx}`,
-          );
-          const isAllComplete = allActionIds.every((id: string) =>
-            startedActionIdsRef.current.has(id),
-          );
-
-          if (!isAllComplete) {
-          } else if (!handleSendMessageRef.current) {
-          } else if (isStoppedRef?.current) {
-          } else {
-            const currentMessage = messagesRef?.current.find((m) => m.id === message.id);
-            const selectedOption = currentMessage?.selectedOption;
-            const hasQuestion = !!parsed.question;
-            const isQuestionAnswered = hasQuestion ? isQuestionFullyAnswered(selectedOption) : true;
-
-            if (!isQuestionAnswered) {
-            } else {
-              flushedMessageIdsRef.current.add(message.id);
-              const hasAnyError = buffer.some(isToolResultError);
-
-              // 🔧 Check if any error is from malformed tool (MISSING_PARAMS, INVALID_XML, etc.)
-              const hasMalformedToolError = buffer.some((r: string) => {
-                const errorMatch = r.match(
-                  /Result: Error - (MISSING_PARAMS|INVALID_XML|MALFORMED_TOOL|PARSE_ERROR):/,
-                );
-                return !!errorMatch;
-              });
-
-              // Build final content with tool results
-              let finalContent = buffer.join('\n\n');
-
-              if (selectedOption) {
-                const questionTitle =
-                  parsed.question?.type === 'question'
-                    ? (parsed.question as any).title
-                    : 'Question';
-                finalContent = `[question: "${questionTitle || 'Question'}"] Answer: ${selectedOption}\n\n${finalContent}`;
-              }
-
-              const unparsedWarning = buildUnparsedSegmentsWarning(parsed);
-              if (unparsedWarning) {
-                finalContent = `${finalContent}\n\n${unparsedWarning}`;
-              }
-
-              finalContent = limitGuard(finalContent);
-
-              try {
-                const result = handleSendMessageRef.current(
-                  finalContent,
-                  undefined,
-                  undefined,
-                  undefined,
-                  !hasAnyError || hasMalformedToolError, // 🔧 Skip wrapping for ANY error (including malformed)
-                  allActionIds,
-                  !hasAnyError,
-                );
-
-                if (result instanceof Promise) {
-                  result.catch(() => {});
-                }
-              } catch (err) {
-                throw err;
-              }
-
-              // Clear buffer
-              setAvailableToolResultsBuffer((prev) => {
-                const next = { ...prev };
-                delete next[message.id];
-                availableToolResultsBufferRef.current = next;
-                return next;
-              });
-            }
-          }
-        }
-      }
+      flushToolResults(message, mergedBuffer);
     },
-    [executeSingleAction, messagesRef],
+    [executeSingleAction, messagesRef, flushToolResults],
   );
 
-
   useEffect(() => {
-    const bufferKeys = Object.keys(availableToolResultsBuffer);
-    const hasBuffer = bufferKeys.some((key) => availableToolResultsBuffer[key].length > 0);
-
-    if (!hasBuffer) {
-      return;
-    }
-
     Object.entries(availableToolResultsBuffer).forEach(([messageId, buffer]) => {
-      if (buffer.length === 0) return;
-
       const msg = messagesRef?.current.find((m) => m.id === messageId);
-      if (!msg) return;
-
-      const parsed = parseAIResponse(msg.content, toolFormat);
-      const hasQuestion = !!parsed.question;
-      const isQuestionAnswered = hasQuestion ? isQuestionFullyAnswered(msg.selectedOption) : true;
-
-      const allActionIds = parsed.actions.map((_, idx: number) => `${msg.id}-action-${idx}`);
-      const allToolsDone = allActionIds.every((id) => startedActionIdsRef.current.has(id));
-
-      // CRITICAL FIX: Check buffer length matches action count
-      // startedActionIdsRef updates immediately (sync), but buffer updates via setState (async)
-      // This prevents premature flush when actions are clicked but results not yet in buffer
-      const expectedResultCount = parsed.actions.length;
-      const actualResultCount = buffer.length;
-      const hasAllResults = actualResultCount >= expectedResultCount;
-
-      if (
-        allToolsDone &&
-        hasAllResults &&
-        isQuestionAnswered &&
-        !flushedMessageIdsRef.current.has(messageId)
-      ) {
-        if (handleSendMessageRef.current && !isStoppedRef?.current) {
-          flushedMessageIdsRef.current.add(messageId);
-          let finalContent = buffer.join('\n\n');
-          if (msg.selectedOption) {
-            const questionTitle =
-              parsed.question?.type === 'question' ? (parsed.question as any).title : 'Question';
-            finalContent = `[question: "${questionTitle || 'Question'}"] Answer: ${msg.selectedOption}\n\n${finalContent}`;
-          }
-
-          const unparsedWarning = buildUnparsedSegmentsWarning(parsed);
-          if (unparsedWarning) {
-            finalContent = `${finalContent}\n\n${unparsedWarning}`;
-          }
-
-          finalContent = limitGuard(finalContent);
-
-          handleSendMessageRef.current(
-            finalContent,
-            undefined,
-            undefined,
-            undefined,
-            true,
-            allActionIds,
-            true,
-          );
-
-          setAvailableToolResultsBuffer((prev) => {
-            const next = { ...prev };
-            delete next[messageId];
-            return next;
-          });
-        }
-      }
+      if (msg) flushToolResults(msg, buffer);
     });
-  }, [messagesRef?.current, availableToolResultsBuffer]);
+  }, [messagesRef?.current, availableToolResultsBuffer, flushToolResults]);
 
   return {
     executionState,

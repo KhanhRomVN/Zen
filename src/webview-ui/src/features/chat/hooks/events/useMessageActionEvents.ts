@@ -18,7 +18,7 @@
 import { useEffect, useRef } from "react";
 
 // ── Services ──
-import { saveConversation } from "../../services/conversation.service";
+import { saveConversation } from "../../services/conversation_storage.service";
 import { extensionService } from "@/shared/platform/extension.service";
 
 // ── Types ──
@@ -69,7 +69,7 @@ export const useMessageActionEvents = ({
 
     const handleMessage = (event: MessageEvent) => {
       handlerCallCount++;
-      const { command, actionId } = event.data;
+      const { command, actionId } = event.data ?? {};
 
       // P0-04C FIX: Extract side effects from updater
       if (command === "markActionClicked" && actionId) {

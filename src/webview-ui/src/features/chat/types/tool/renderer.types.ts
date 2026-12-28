@@ -17,10 +17,9 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Types ──
-import type { ToolAction } from '../chat/response.types';
-import type { Message, Question } from '../chat/message.types';
-import { ToolOutputs } from "@/features/chat/types/tool/tool_outputs.types";
-
+import type { ToolAction } from "../chat/response.types";
+import type { Message, Question } from "../chat/message.types";
+import { ToolOutputs } from "./tool_outputs.types";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 // ============= GROUP TYPES =============
@@ -35,7 +34,6 @@ export type GroupType =
       key: string;
     }
   | { type: "markdown"; content: string; key: string }
-  | { type: "code"; content: string; language: string; key: string }
   | {
       type: "question";
       options: string[];
@@ -54,14 +52,29 @@ export type GroupType =
       toolParams?: Record<string, any>;
       key: string;
     }
-  | { type: "warning"; label: string; message: string; key: string }
   | { type: "thinking"; content: string; key: string }
-  | { type: "conversation_title"; content: string; key: string }
   | { type: "response_number"; content: string; key: string };
 
-export type { ContentBlock } from '../chat/response.types';
+export type { ContentBlock } from "../chat/response.types";
 
 // ============= RENDERER PROPS =============
+
+export interface ContentRendererProps {
+  group: GroupType;
+  messageId: string;
+  knownFilePaths?: Map<string, string>;
+  isLastMessage?: boolean;
+  isGenerating?: boolean;
+  nextUserMessage?: Message;
+  onSelectOption?: (messageId: string, option: string) => void;
+  onSendMessage?: (
+    content: string,
+    files?: any[],
+    model?: any,
+    account?: any,
+    skipLogic?: boolean,
+  ) => void;
+}
 
 /**
  * Common props shared across all renderer components
@@ -78,30 +91,15 @@ export interface BaseRendererProps {
   toolOutputs?: ToolOutputs;
   allMessages?: Message[];
   fileStatsMap: Record<string, { lines: number; loading: boolean }>;
-  onToolClick: (
-    action: ToolAction,
-    messageId: string,
-    index: number,
-  ) => void;
+  onToolClick: (action: ToolAction, messageId: string, index: number) => void;
   conversationId?: string;
-  /**
-   * Khi true: tool đã được claude thực thi trên sandbox (claude provider),
-   * Zen chỉ hiển thị — dot luôn green, không show Accept/Reject buttons.
-   */
   isDisplayOnly?: boolean;
 }
 
-/**
- * Props for renderers that support merged actions (write, replace)
- */
 export interface MergedRendererProps extends BaseRendererProps {
   mergedItems?: { action: ToolAction; index: number }[];
 }
 
-
-/**
- * File tree node structure
- */
 export interface FileNode {
   name: string;
   type: "file" | "folder";

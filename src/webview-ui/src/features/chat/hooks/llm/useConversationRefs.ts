@@ -30,7 +30,6 @@ export const useConversationRefs = () => {
   const abortControllerRef = useRef<AbortController | null>(null);
   const qwenParentIdRef = useRef<string | undefined>(undefined);
   const userRequestCountRef = useRef<number>(0);
-  const prevDepsRef = useRef<any>({});
 
   return {
     messagesRef,
@@ -41,6 +40,5 @@ export const useConversationRefs = () => {
     abortControllerRef,
     qwenParentIdRef,
     userRequestCountRef,
-    prevDepsRef,
   };
 };

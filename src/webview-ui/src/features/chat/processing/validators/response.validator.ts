@@ -6,7 +6,6 @@
  * đoạn tool-like không parse được để báo lỗi format cho LLM.
  *
  * Main functions:
- * - hasRegisteredTag()            : Kiểm tra response có tag tool hợp lệ
  * - findUnparsedSegments()        : Tìm các đoạn không parse được
  * - buildUnparsedSegmentsWarning(): Dựng thông báo format_error
  * ------------------------------------------------------------------
@@ -14,22 +13,16 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Utils ──
-import { TAG_REGISTRY } from "../../tools/tool-tag.registry";
+import { TOOL_DEFS } from "../../registries/tool_catalog";
 
 // ── Types ──
 import type { ParsedResponse } from "../parsers/response/response.parser";
 
 // ─── Constants ──────────────────────────────────────────────────────────
-const IDS_PATTERN = Object.keys(TAG_REGISTRY)
+const IDS_PATTERN = TOOL_DEFS.map((def) => def.id)
   .filter((id) => id !== "thinking")
   .join("|");
 
-const THINKING_REGEX = /<thinking>[\s\S]*?(?:<\/thinking>|$)/gi;
-
-const REGISTERED_TAG_REGEX = new RegExp(
-  `<(?:${IDS_PATTERN})(?:\\s[^>]*)?/?>|^\\s*(?:${IDS_PATTERN})>|"(?:tool|type)"\\s*:\\s*"(?:${IDS_PATTERN})"`,
-  "im",
-);
 
 // ASSUMED: leftover tool-like syntax inside a markdown block = a tool call that failed to parse
 const LEFTOVER_TAG_REGEX = new RegExp(
@@ -49,20 +42,16 @@ const truncateMiddle = (text: string): string =>
     ? text
     : `${text.slice(0, SEGMENT_HEAD_LENGTH)}\n...\n${text.slice(-SEGMENT_TAIL_LENGTH)}`;
 
-export const hasRegisteredTag = (raw: string): boolean =>
-  REGISTERED_TAG_REGEX.test((raw || "").replace(THINKING_REGEX, ""));
-
 export const findUnparsedSegments = (parsed: ParsedResponse): string[] =>
   parsed.contentBlocks
     .filter((block: any) => {
       if (typeof block.content !== "string") return false;
       if (block.type === "markdown")
         return (
-          LEFTOVER_TAG_REGEX.test(block.content) ||
-          LEFTOVER_JSON_TOOL_REGEX.test(block.content)
+          LEFTOVER_TAG_REGEX.test(
+            block.content.replace(/```[\s\S]*?```/g, ""),
+          ) || LEFTOVER_JSON_TOOL_REGEX.test(block.content)
         );
-      if (block.type === "code")
-        return LEFTOVER_JSON_TOOL_REGEX.test(block.content);
       return false;
     })
     .map((block: any) => truncateMiddle(block.content.trim()));

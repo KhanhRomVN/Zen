@@ -302,6 +302,9 @@ Duyệt **mọi** khai báo (hàm, hằng, type, class, biến, export, file, th
 - `STR-08` Thứ cùng khái niệm không nằm ở hai cây thư mục.
 - `STR-09` Tài liệu, script, test, tài nguyên đúng chỗ theo quy ước.
 - `STR-10` Không có artifact build, file tạm, dữ liệu cá nhân trong mã nguồn.
+- `STR-11` File trong `hooks`, `utils`, `constants`, `stores`, `services`, `types` chỉ tồn tại khi có từ 2 nơi độc lập dùng. Một nơi dùng thì khai báo tại nơi đó.
+- `STR-12` Các thư mục ở `STR-11` chỉ phục vụ logic. Giá trị trình bày (class CSS, màu, animation, kích thước, nhãn, empty UI) nằm trong component, kể cả khi nhiều nơi lặp lại. Màu lấy từ theme token hoặc hook theme sẵn có.
+- `STR-13` `STR-11` và `STR-12` được ưu tiên hơn `STR-03`, `STR-05`, `CLN-06` và `INF-11`. Lặp giá trị giao diện không tính là lỗi trùng lặp.
 
 Trước khi đề xuất chuyển file, trả lời đủ: ai dùng nó, nó thay đổi vì lý do gì, nó biết gì về nghiệp vụ, chuyển đi có tạo vòng phụ thuộc không.
 

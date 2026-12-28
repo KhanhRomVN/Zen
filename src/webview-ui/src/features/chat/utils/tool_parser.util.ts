@@ -5,10 +5,14 @@
  * Parse nội dung tag tool thành ToolAction.
  *
  * Main functions:
- * - parseToolAction()   : Dựng ToolAction từ tên tool và nội dung tag
+
  * - extractParamValue() : Lấy giá trị một param trong nội dung tag
  * ------------------------------------------------------------------
  */
+
+// Bật log parser: localStorage zen_debug_parser = "true"
+export const DEBUG_PARSER =
+  typeof window !== "undefined" && window.localStorage?.getItem("zen_debug_parser") === "true";
 
 import { decodeHtmlEntities } from "./html_entities_decoder.util";
 
@@ -155,23 +159,6 @@ export const extractParamValue = (
   return null;
 };
 
-/**
- * Parse tool actions. Currently a no-op passthrough since all tools
- * have dedicated parsers in their tag folders.
- */
-export const parseToolAction = (
-  toolName: string,
-  _innerContent: string,
-  rawXml: string,
-): any => {
-  const params: Record<string, any> = {};
-
-  return {
-    type: toolName as any,
-    params,
-    rawXml,
-  };
-};
 
 export const detectMissingClosingTag = (
   content: string,
@@ -195,4 +182,34 @@ export const detectMissingClosingTag = (
   }
 
   return null;
+};
+
+const readTag = (raw: string, tag: string): string | undefined => {
+  const m = raw.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
+  return m ? decodeHtmlEntities(m[1].trim()) : undefined;
+};
+
+export const readJsonParams = (
+  raw: string,
+  tool: string,
+): Record<string, any> | null => {
+  const jsonMatch = raw.match(/```json\s*({[\s\S]*?})\s*```/);
+  if (!jsonMatch) return null;
+  try {
+    const parsed = JSON.parse(jsonMatch[1]);
+    return parsed.tool === tool && parsed.params ? parsed.params : null;
+  } catch {
+    return null;
+  }
+};
+
+export const pickParam = (
+  raw: string,
+  jsonParams: Record<string, any> | null,
+  name: string,
+): string | undefined => {
+  const v = jsonParams
+    ? jsonParams[name]
+    : (readTag(raw, name) ?? raw.match(new RegExp(`${name}="([^"]+)"`))?.[1]);
+  return typeof v === "string" ? v.trim() : undefined;
 };

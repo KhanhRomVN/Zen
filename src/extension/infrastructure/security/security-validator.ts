@@ -2,8 +2,8 @@
  * ------------------------------------------------------------------
  * Security Validator
  * ------------------------------------------------------------------
- * Kiểm tra bảo mật tĩnh: chặn truy cập file nhạy cảm (.env, .pem,
- * credentials...) và thư mục hệ thống.
+ * Kiểm tra bảo mật tĩnh: chặn đường dẫn không hợp lệ và ghi vào thư mục
+ * hệ thống.
  *
  * Main functions:
  * - validatePath()    : Kiểm tra đường dẫn file có an toàn không
@@ -22,30 +22,6 @@ export interface SecurityResult {
 
 // ─── Class ──────────────────────────────────────────────────────────────
 export class SecurityValidator {
-  private static readonly SENSITIVE_PATTERNS = [
-    /\.env$/,
-    /\.env\..+$/,
-    /\.env\.local$/,
-    /credentials\.json$/,
-    /credentials\.yaml$/,
-    /\.pem$/,
-    /\.key$/,
-    /id_rsa$/,
-    /id_ed25519$/,
-    /\.ssh\/config$/,
-    /\.netrc$/,
-    /\.pgpass$/,
-    /\.aws\/credentials$/,
-    /\.docker\/config\.json$/,
-    /secrets\.yaml$/,
-    /secrets\.json$/,
-    // FIX P1: bổ sung các pattern nhạy cảm còn thiếu
-    /\.npmrc$/,
-    /\.git-credentials$/,
-    /\.htpasswd$/,
-    /wp-config\.php$/,
-    /settings\.json$/,
-  ];
 
   // FIX P1 Bảo mật: Bổ sung Windows paths
   private static readonly PROTECTED_DIRS = [
@@ -73,8 +49,7 @@ export class SecurityValidator {
   public static validatePath(
     filePath: string,
     isWrite: boolean = false,
-    allowSensitive: boolean = false,
-  ): SecurityResult & { sensitive?: boolean } {
+  ): SecurityResult {
     if (!filePath || filePath.trim().length === 0) {
       return { safe: false, reason: "Empty or invalid path" };
     }
@@ -85,18 +60,6 @@ export class SecurityValidator {
     }
 
     const resolved = path.resolve(filePath);
-    const basename = path.basename(resolved);
-
-    // Check sensitive file patterns
-    for (const pattern of this.SENSITIVE_PATTERNS) {
-      if (!allowSensitive && (pattern.test(resolved) || pattern.test(basename))) {
-        return {
-          safe: false,
-          sensitive: true,
-          reason: `Access to sensitive file blocked for security: ${basename}`,
-        };
-      }
-    }
 
     // Check protected directories for writes
     // FIX P1: Normalize case + dùng path.sep để hoạt động cross-platform (Windows dùng '\')

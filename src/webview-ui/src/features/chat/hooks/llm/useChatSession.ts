@@ -1,42 +1,48 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMcpBrowserSessionWatch } from '../api/useMcpBrowserSessionWatch';
-import { useMcpSessionStatus } from '@/features/composer/hooks/useMcpSessionStatus';
-import { ProviderConnectionTypeStore } from '../../stores/provider_connection_type.store';
-import { setMcpConversationScope, startMcpBridge, stopMcpBridge } from '../../mcp/mcp_bridge';
-import { getMcpProjectId } from '../../mcp/project-id';
-import { useBackendConnection } from '@/context/BackendConnectionContext';
-import { useModelAccount } from '@/shared/hooks/useModelAccount';
-import { useWorkflowStore } from '../../stores/workflow.store';
+import { isInteractionBlock } from "../../registries/tool_catalog";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useMcpBrowserSessionWatch } from "../api/useMcpBrowserSessionWatch";
+import { useMcpSessionStatus } from "@/features/composer/hooks/useMcpSessionStatus";
+import { ProviderConnectionTypeStore } from "../../stores/provider_connection_type.store";
 import {
-  buildErrorReport,
-  buildHandoffReminder,
-  needsHandoffReminder,
-} from '../../utils/handoff.util';
-import { useToolFormatSettings } from '@/shared/hooks/useToolFormatSettings';
-import { useApiConfiguration } from '../api/useApiConfiguration';
-import { useProviderCapabilities } from '../api/useProviderCapabilities';
-import { useAccountUsageRefresh } from '../account/useAccountUsageRefresh';
-import { useConversationCache } from '../cache/useConversationCache';
-import { useConversationOverrides } from '../conversation/useConversationOverrides';
-import { useConversationRestore } from '../conversation/useConversationRestore';
-import { useInitialMessage } from '../conversation/useInitialMessage';
-import { useConversationInsights } from '../messages/useConversationInsights';
-import { useFileStats } from '../messages/useFileStats';
-import { useMessageParsing } from '../messages/useMessageParsing';
-import { useConversationPersistence } from '../persistence/useConversationPersistence';
-import { useToolExecution } from '../tools/useToolExecution';
-import { useChatLLM } from './useChatLLM';
-import { useChatSendMessage } from './useChatSendMessage';
-import type { ConversationOverrides } from '../conversation/useConversationOverrides';
-import type { ChatSession } from '../../types/chat/chat.types';
+  setMcpConversationScope,
+  startMcpBridge,
+  stopMcpBridge,
+} from "../../mcp/mcp-bridge";
+import { getMcpProjectId } from "../../utils/mcp-project-id.util";
+import { useBackendConnection } from "@/context/BackendConnectionContext";
+import { useModelAccount } from "@/shared/hooks/useModelAccount";
+import { useWorkflowStore } from "../../stores/workflow.store";
+import { useToolFormatSettings } from "@/shared/hooks/useToolFormatSettings";
+import { useApiConfiguration } from "../api/useApiConfiguration";
+import { useProviderCapabilities } from "../api/useProviderCapabilities";
+import { useAccountUsageRefresh } from "../account/useAccountUsageRefresh";
+import { useConversationCache } from "../conversation/useConversationCache";
+import { useConversationOverrides } from "../conversation/useConversationOverrides";
+import { useConversationRestore } from "../conversation/useConversationRestore";
+import { useInitialMessage } from "../conversation/useInitialMessage";
+
+import { useConversationFileStats } from "../messages/useConversationFileStats";
+import { useMessageParsing } from "../messages/useMessageParsing";
+import { useConversationPersistence } from "../conversation/useConversationPersistence";
+import { useToolExecution } from "../tools/useToolExecution";
+import { useChatLLM } from "./useChatLLM";
+import { useChatSendMessage } from "../composer/useChatSendMessage";
+import type { ConversationOverrides } from "../conversation/useConversationOverrides";
+import type { ChatSession } from "../../types/chat/chat.types";
 import {
   useAgentActivitySync,
   useAgentConversationSync,
   useAgentStatsSync,
   useAgentTabPresence,
   useOrchestratorConversationSync,
-  useWorkflowInbox,
-} from '../workflow/useWorkflowInbox';
+} from "../workflow/useAgentWorkflowSync";
+import { useWorkflowInbox } from "../workflow/useWorkflowInbox";
+import { ORCHESTRATOR_AGENT } from "../../agents/agent.registry";
+import {
+  needsHandoffReminder,
+  buildHandoffReminder,
+  buildErrorReport,
+} from "../../agents/agent.registry";
 
 export interface InitialMessageData {
   content: string;
@@ -64,26 +70,30 @@ export const useChatSession = ({
   const { apiUrl, isApiUrlReady, providers } = useApiConfiguration();
   const { apiUrl: backendApiUrl } = useBackendConnection();
 
-  const isSubAgent = !!workflowAgentIdProp && workflowAgentIdProp !== 'orchestrator';
+  const isSubAgent =
+    !!workflowAgentIdProp && workflowAgentIdProp !== ORCHESTRATOR_AGENT.id;
   const subAgentConfig = isSubAgent
     ? useWorkflowStore.getState().configs[workflowAgentIdProp as string]
     : undefined;
 
-  const { currentModel, setCurrentModel, currentAccount, setCurrentAccount } = useModelAccount(
-    currentChat?.folderPath,
-    {
-      initialModel: isSubAgent ? subAgentConfig?.model : initialMessageData?.model,
-      initialAccount: isSubAgent ? subAgentConfig?.account : initialMessageData?.account,
+  const { currentModel, setCurrentModel, currentAccount, setCurrentAccount } =
+    useModelAccount(currentChat?.folderPath, {
+      initialModel: isSubAgent
+        ? subAgentConfig?.model
+        : initialMessageData?.model,
+      initialAccount: isSubAgent
+        ? subAgentConfig?.account
+        : initialMessageData?.account,
       disableCache: isSubAgent,
-    },
-  );
+    });
 
   const currentModelRef = useRef<any>(null);
   const currentAccountRef = useRef<any>(null);
   currentModelRef.current = currentModel;
   currentAccountRef.current = currentAccount;
 
-  const isMcpProvider = ProviderConnectionTypeStore.get(currentModel?.providerId) === 'mcp';
+  const isMcpProvider =
+    ProviderConnectionTypeStore.get(currentModel?.providerId) === "mcp";
   const mcpFolderPath = currentChat?.folderPath ?? null;
 
   useEffect(() => {
@@ -103,7 +113,8 @@ export const useChatSession = ({
     apiUrl,
     providerId: currentModel?.providerId,
     email: currentAccount?.email,
-    enabled: isMcpProvider && !!currentAccount?.email && !!currentModel?.providerId,
+    enabled:
+      isMcpProvider && !!currentAccount?.email && !!currentModel?.providerId,
   });
 
   useMcpBrowserSessionWatch({
@@ -117,7 +128,7 @@ export const useChatSession = ({
       !mcpSessionStatus.isClosed &&
       mcpSessionStatus.isVerified,
     onLost: () => {
-      console.warn('[ChatSession] MCP session lost, clearing account');
+      console.warn("[ChatSession] MCP session lost, clearing account");
       setCurrentAccount(null as any);
     },
   });
@@ -130,7 +141,7 @@ export const useChatSession = ({
 
   const isStoppedRef = useRef(false);
   const scrollToBottomRef = useRef<(() => void) | null>(null);
-  const setToolOutputsRef = useRef<any>(null);
+
   const setIsRestoredRef = useRef<(value: boolean) => void>(() => {});
   const revertParentMessageIdRef = useRef<string | null>(null);
   const [revertInput, setRevertInput] = useState<{
@@ -184,6 +195,17 @@ export const useChatSession = ({
     }, 0);
   }, [isSubAgent, conversationToolFormat]);
 
+  // handleToolRequest khai báo sau useChatLLM nên đi qua ref để callback giữ identity
+  const handleToolRequestRef = useRef<
+    ((actions: any, msg: any, isAuto?: boolean) => unknown) | null
+  >(null);
+  const onToolRequest = useCallback(
+    (actions: any, msg: any, isAuto?: boolean) => {
+      handleToolRequestRef.current?.(actions, msg, isAuto);
+    },
+    [],
+  );
+
   const {
     messages,
     setMessages,
@@ -204,19 +226,23 @@ export const useChatSession = ({
     apiUrl,
     selectedTab: currentChat,
     conversationOverrides: {
-      ...(pendingConversationOverridesRef.current ?? restoredConversationOverrides),
+      ...(pendingConversationOverridesRef.current ??
+        restoredConversationOverrides),
       toolFormat: conversationToolFormat,
       workflowAgentId,
     },
-    onToolRequest: (actions, assistantMessage, isAutoTrigger) =>
-      handleToolRequest(actions, assistantMessage, isAutoTrigger),
-    onConversationTitleChange: (title) => {
-      setConversationTitle(title);
-    },
+    onToolRequest,
+    onConversationTitleChange: setConversationTitle,
     onTurnComplete: handleTurnComplete,
     onRequestError: (error: string) => {
       if (!isSubAgent || !workflowAgentId || isStoppedRef.current) return;
-      useWorkflowStore.getState().deliver(workflowAgentId, 'orchestrator', buildErrorReport(error));
+      useWorkflowStore
+        .getState()
+        .deliver(
+          workflowAgentId,
+          ORCHESTRATOR_AGENT.id,
+          buildErrorReport(error),
+        );
     },
   });
 
@@ -226,7 +252,6 @@ export const useChatSession = ({
     isStreaming,
     setCurrentAccount,
   });
-
 
   const { wrappedSendMessage } = useChatSendMessage({
     sendMessage,
@@ -249,29 +274,35 @@ export const useChatSession = ({
     setCurrentAccount,
   });
 
-  const {
-    executionState,
-    toolOutputs,
-    setToolOutputs,
-    handleToolRequest,
-  } = useToolExecution({
-    conversationIdRef: currentConversationIdRef,
-    messagesRef: messagesRef,
-    isStoppedRef: isStoppedRef,
-    toolFormat: conversationToolFormat,
-    getMaxInputTokens,
-    workflowAgentId,
-    sendMessage: (
-      content: string,
-      files: any[] | undefined,
-      model: any,
-      account: any,
-      skipLogic: boolean | undefined,
-      actionIds: string[] | undefined,
-      uiHidden: boolean | undefined,
-    ) => wrappedSendMessage(content, files, model, account, skipLogic, actionIds, uiHidden),
-  });
-  setToolOutputsRef.current = setToolOutputs;
+  const { executionState, toolOutputs, setToolOutputs, handleToolRequest } =
+    useToolExecution({
+      conversationIdRef: currentConversationIdRef,
+      messagesRef: messagesRef,
+      isStoppedRef: isStoppedRef,
+      toolFormat: conversationToolFormat,
+      getMaxInputTokens,
+      workflowAgentId,
+      sendMessage: (
+        content: string,
+        files: any[] | undefined,
+        model: any,
+        account: any,
+        skipLogic: boolean | undefined,
+        actionIds: string[] | undefined,
+        uiHidden: boolean | undefined,
+      ) =>
+        wrappedSendMessage(
+          content,
+          files,
+          model,
+          account,
+          skipLogic,
+          actionIds,
+          uiHidden,
+        ),
+    });
+
+  handleToolRequestRef.current = handleToolRequest;
   handoffCtxRef.current = {
     messages: () => messagesRef.current,
     send: wrappedSendMessage,
@@ -287,26 +318,34 @@ export const useChatSession = ({
   useAgentConversationSync(workflowAgentId, currentConversationId);
   useAgentStatsSync(workflowAgentId, messages);
 
-  const { isLoadingConversation, isRestored, setIsRestored, handleRevertConversation } =
-    useConversationRestore({
-      currentChat,
-      currentConversationId,
-      currentConversationIdRef,
-      messagesRef,
-      setMessages,
-      setIsProcessing,
-      setToolOutputs,
-      setBackendConversationId,
-      setCurrentConversationId,
-      setCurrentModel,
-      setCurrentAccount,
-      onBack,
-      revertParentMessageIdRef,
-      setRevertInput,
-    });
+  const {
+    isLoadingConversation,
+    isRestored,
+    setIsRestored,
+    handleRevertConversation,
+  } = useConversationRestore({
+    currentChat,
+    currentConversationId,
+    currentConversationIdRef,
+    messagesRef,
+    setMessages,
+    setIsProcessing,
+    setToolOutputs,
+    setBackendConversationId,
+    setCurrentConversationId,
+    setCurrentModel,
+    setCurrentAccount,
+    onBack,
+    revertParentMessageIdRef,
+    setRevertInput,
+  });
   setIsRestoredRef.current = setIsRestored;
 
-  const parsedMessages = useMessageParsing(messages, isStreaming, conversationToolFormat);
+  const parsedMessages = useMessageParsing(
+    messages,
+    isStreaming,
+    conversationToolFormat,
+  );
   useAgentActivitySync({
     agentId: workflowAgentId,
     isProcessing,
@@ -326,9 +365,11 @@ export const useChatSession = ({
     isStreaming ||
     isProcessing ||
     (!!currentConversationId && messages.length === 0) ||
-    (activityState !== undefined && activityState !== 'idle') ||
-    (lastParsedMessage?.role === 'assistant' &&
-      !!lastParsedMessage.parsed?.contentBlocks?.some((b: any) => b.type === 'question'));
+    (activityState !== undefined && activityState !== "idle") ||
+    (lastParsedMessage?.role === "assistant" &&
+      !!lastParsedMessage.parsed?.contentBlocks?.some((b: any) =>
+        isInteractionBlock(b.type),
+      ));
 
   useWorkflowInbox({
     agentId: workflowAgentId,
@@ -338,9 +379,8 @@ export const useChatSession = ({
     fallbackAccount: currentAccount,
     blocked: inboxBlocked,
   });
-  useConversationInsights(parsedMessages);
-  const conversationFileStats = useFileStats(messages);
 
+  const conversationFileStats = useConversationFileStats(parsedMessages);
 
   const memoizedHandleToolRequest = useCallback(
     (actions: any, msg: any, isAuto?: boolean) => {

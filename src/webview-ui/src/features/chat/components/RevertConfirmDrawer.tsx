@@ -1,6 +1,6 @@
 import { extensionService } from "@/shared/platform/extension.service";
 import { requestRevertPreview } from "../services/revert_preview.service";
-import { getToolDef } from "@/features/chat/tools/tool.registry";
+import { getToolDef } from "../registries/tool_catalog";
 /**
  * ------------------------------------------------------------------
  * RevertConfirmDrawer

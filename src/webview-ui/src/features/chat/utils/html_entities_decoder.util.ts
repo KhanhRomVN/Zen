@@ -21,4 +21,7 @@ const decodeHtmlEntities = (text: string): string => {
     .replace(/&amp;/g, '&'); // &amp; decode cuối cùng để tránh double unescaping
 };
 
-export { decodeHtmlEntities };
+const escapeXmlText = (text: string): string =>
+  text.replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>');
+
+export { decodeHtmlEntities, escapeXmlText };

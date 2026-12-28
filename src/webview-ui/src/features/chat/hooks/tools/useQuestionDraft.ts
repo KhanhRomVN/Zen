@@ -13,8 +13,8 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import type {
   Question,
   QuestionAnswer,
-} from "@/features/chat/types/chat/message.types";
-import { deriveQuestionDraft } from "@/features/chat/tools/question/question-draft.util";
+} from "../../types/chat/message.types";
+import { deriveQuestionDraft } from "../../blocks/question/question-draft";
 
 interface UseQuestionDraftParams {
   questions: Question[];

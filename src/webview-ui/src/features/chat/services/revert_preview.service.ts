@@ -1,5 +1,5 @@
 import { extensionService } from "@/shared/platform/extension.service";
-import { getFileMutationToolNames } from "../tools/tool.registry";
+import { getFileMutationToolNames } from "../registries/tool_catalog";
 
 // null = host không trả lời kịp, khác với [] (không có file nào bị ảnh hưởng)
 export const requestRevertPreview = (
@@ -14,7 +14,7 @@ export const requestRevertPreview = (
       resolve(files);
     };
     const handler = (event: MessageEvent) => {
-      const data = event.data;
+      const data = event.data ?? {};
       if (data?.command === "revertPreviewResult" && data?.messageId === messageId) {
         finish(Array.isArray(data.files) ? data.files : []);
       }

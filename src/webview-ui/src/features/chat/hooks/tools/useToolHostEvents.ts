@@ -23,10 +23,6 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { extensionService } from "@/shared/platform/extension.service";
 
 // ── Utils ──
-import {
-  userFinishedActions,
-  USER_FINISHED_NOTE,
-} from "../../tools/run-command/user-finished";
 
 import { isMcpActionId } from "../../mcp/mcp-action-id";
 
@@ -71,7 +67,7 @@ export const useToolHostEvents = ({
   // Listen for tool execution events from extension
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      const message = event.data;
+      const message = event.data ?? {};
       if (isMcpActionId(message?.actionId)) return;
 
       if (message.command === "commandExecuted") {
@@ -111,12 +107,9 @@ export const useToolHostEvents = ({
             const cmdText =
               message.commandText || message.commandTextRaw || "command";
             const outputContent = (message.output || "").trim();
-            const finishNote = userFinishedActions.delete(message.actionId)
-              ? USER_FINISHED_NOTE
-              : "";
             const resultMsg = message.error
-              ? `Output: [run_command for '${cmdText}'] Error - ${message.error}${finishNote}\n\`\`\`\n${outputContent}\n\`\`\``
-              : `Output: [run_command for '${cmdText}']${finishNote}\n\`\`\`\n${outputContent}\n\`\`\``;
+              ? `Output: [run_command for '${cmdText}'] Error - ${message.error}\n\`\`\`\n${outputContent}\n\`\`\``
+              : `Output: [run_command for '${cmdText}']\n\`\`\`\n${outputContent}\n\`\`\``;
             resolver(resultMsg);
             pendingToolResolvers.current.delete(message.actionId);
           } else {

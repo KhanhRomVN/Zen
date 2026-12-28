@@ -58,7 +58,7 @@ export const useMessageParsing = (
   const lastMessagesRef = useRef<Message[]>([]); // Track previous messages array for comparison
 
   const parsedMessages = useMemo(() => {
-    const _startTime = performance.now();
+
     const cache = parseCacheRef.current;
     const lastStreaming = lastStreamingParseRef.current;
 
@@ -103,22 +103,8 @@ export const useMessageParsing = (
       });
 
       result = [...reusedMessages, ...newParsed];
-    } else if (messagesOnlyGrew && !existingMessagesUnchanged) {
-      // Messages grew but some existing messages changed (e.g., clickedActions updated)
-      // Re-parse ALL but try to use object cache for unchanged ones
-      result = messages.map((msg: Message, index: number) => {
-        const isLastMessage = index === messages.length - 1;
-        const isAssistantStreaming =
-          isLastMessage && msg.role === "assistant" && isStreaming;
-
-        return parseMessageWithCache(
-          msg,
-          isAssistantStreaming,
-          cache,
-          lastStreaming,
-        );
-      });
     } else {
+      // Re-parse ALL but try to use object cache for unchanged ones
       result = messages.map((msg: Message, index: number) => {
         const isLastMessage = index === messages.length - 1;
         const isAssistantStreaming =

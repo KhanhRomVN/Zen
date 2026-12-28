@@ -1,4 +1,0 @@
-.sr-btn { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: transparent; color: var(--secondary-text); transition: color 0.15s ease, background 0.15s ease; }
-.sr-btn:hover { color: var(--primary-text); background: color-mix(in srgb, var(--primary-text) 8%, transparent); }
-.sr-btn-primary { color: var(--vscode-editorWarning-foreground, #f97316); background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #f97316) 14%, transparent); }
-.sr-btn-primary:hover { color: var(--vscode-editorWarning-foreground, #f97316); background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #f97316) 24%, transparent); }

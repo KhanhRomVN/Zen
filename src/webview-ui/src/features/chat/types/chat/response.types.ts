@@ -1,31 +1,4 @@
 /**
- * ContentBlock for parser - same as GroupType but without 'key' field
- * Used by ResponseParser to build content blocks before key assignment
- */
-export type ContentBlock =
-  | { type: "markdown"; content: string }
-  | { type: "code"; content: string; language: string }
-  | {
-      type: "question";
-      options: string[];
-      title?: string;
-      optional?: boolean;
-      questions?: Question[];
-      selectedOption?: string;
-      questionAnswers?: Record<string, any>;
-    }
-  | { type: "tool"; action: ToolAction; actionIndex?: number }
-  | { type: "thinking"; content: string }
-  | { type: "conversation_title"; content: string }
-  | {
-      type: "error";
-      content: string;
-      errorCode?: string;
-      toolName?: string;
-      toolParams?: Record<string, any>;
-    };
-
-/**
  * ------------------------------------------------------------------
  * Response Types
  * ------------------------------------------------------------------
@@ -40,9 +13,20 @@ export type ContentBlock =
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Types ──
-import type { Question } from '../tool/question.types';
-import type { TagType } from '../tool/tag.types';
+import type { TagType } from "../tool/tag.types";
 
+export interface ContentBlockMap {
+  tool: { type: "tool"; action: ToolAction; actionIndex?: number };
+  error: {
+    type: "error";
+    content: string;
+    errorCode?: string;
+    toolName?: string;
+    toolParams?: Record<string, any>;
+  };
+}
+
+export type ContentBlock = ContentBlockMap[keyof ContentBlockMap];
 // ─── Types ──────────────────────────────────────────────────────────────
 export interface ParsedResponse {
   followupQuestion: string | null;

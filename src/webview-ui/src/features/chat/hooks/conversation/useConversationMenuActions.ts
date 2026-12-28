@@ -18,7 +18,7 @@
 import { useCallback } from "react";
 
 // ── Services ──
-import { extensionService } from "@/shared/platform/extension.service";
+import { deleteConversation } from "../../services/conversation_storage.service";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface UseConversationMenuActionsOptions {
@@ -85,40 +85,10 @@ export const useConversationMenuActions = ({
 
   const handleDeleteConversation = useCallback(() => {
     if (!currentConversationId) return;
-    const hostApi = extensionService;
-    if (!hostApi) {
-      onBack();
-      return;
-    }
 
-    const requestId = `delete-conv-${Date.now()}`;
-    const targetConvId = currentConversationId;
-
-    const handler = (event: MessageEvent) => {
-      const data = event.data;
-      if (
-        data?.command === "deleteConversationResult" &&
-        data?.requestId === requestId
-      ) {
-        extensionService.removeMessageListener(handler);
-        clearTimeout(timeoutId);
-        if (data?.success) {
-          onBack();
-        }
-      }
-    };
-
-    extensionService.addMessageListener(handler);
-    hostApi.postMessage({
-      command: "deleteConversation",
-      conversationId: targetConvId,
-      requestId,
+    void deleteConversation(currentConversationId).then((success) => {
+      if (success) onBack();
     });
-
-    const timeoutId = setTimeout(() => {
-      extensionService.removeMessageListener(handler);
-      onBack();
-    }, 3000);
   }, [currentConversationId, onBack]);
 
   return {

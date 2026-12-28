@@ -1,1 +1,0 @@
-export const RUNNER_COLOR = '#F472B6';

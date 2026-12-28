@@ -1,4 +1,0 @@
-.rv-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms ease, opacity 200ms ease; }
-.rv-wrap.open { grid-template-rows: 1fr; opacity: 1; }
-.rv-inner { min-height: 0; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .rv-wrap { transition: none; } }

@@ -11,15 +11,25 @@
  */
 
 // ─── Functions ──────────────────────────────────────────────────────────
-export const USER_MESSAGE_REGEX = /## User Message\n<user-message>\n([\s\S]*?)\n<\/user-message>/;
+export const USER_MESSAGE_HEADER = "## User Message";
+export const USER_MESSAGE_REGEX = new RegExp(
+  `${USER_MESSAGE_HEADER}\\n<user-message>\\n([\\s\\S]*?)\\n<\\/user-message>`,
+);
+export const USER_MESSAGE_TAG_REGEX = /<user-message>\n?([\s\S]*?)\n?<\/user-message>/;
+
+export const wrapUserMessage = (content: string): string =>
+  `${USER_MESSAGE_HEADER}\n<user-message>\n${content}\n</user-message>`;
+
+export const stripUserMessageTags = (content: string): string =>
+  content
+    .replace(/^<user-message>\n?/, "")
+    .replace(/\n?<\/user-message>[\s\S]*$/, "");
 
 export const parseUserContent = (content: string): string => {
   const match = content.match(USER_MESSAGE_REGEX);
   if (match) return match[1];
 
-  let cleaned = content
-    .replace(/^<user-message>\n?/, "")
-    .replace(/\n?<\/user-message>[\s\S]*$/, "");
+  let cleaned = stripUserMessageTags(content);
 
   if (cleaned.startsWith("```") && cleaned.includes("```", 3)) {
     cleaned = cleaned.split("```")[1]?.trim() || cleaned;

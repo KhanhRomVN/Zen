@@ -58,20 +58,17 @@ export interface ReadFilePayload
   end_line?: number;
   startLine?: number;
   endLine?: number;
-  allowSensitive?: boolean;
 }
 
 export interface WriteFilePayload
   extends PathAliasFields, IgnoreBypassFields, ConversationScopeFields {
   content: string;
-  allowSensitive?: boolean;
 }
 
 export interface ReplaceInFilePayload
   extends PathAliasFields, IgnoreBypassFields, ConversationScopeFields {
   old_str?: string;
   new_str?: string;
-  allowSensitive?: boolean;
   diff?: string;
   messageId?: string;
   messageTimestamp?: number;
@@ -106,7 +103,6 @@ export interface ValidateFuzzyMatchPayload {
 
 export interface DeleteFilePayload {
   file_path: string;
-  allowSensitive?: boolean;
 }
 
 export interface RunCommandPayload {

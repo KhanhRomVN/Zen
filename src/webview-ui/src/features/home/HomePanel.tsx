@@ -1,3 +1,4 @@
+import { isOrchestratorAgent } from "@/features/chat/agents/agent.registry";
 /**
  * ------------------------------------------------------------------
  * HomePanel
@@ -15,7 +16,12 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
-import type { ToolFormat } from '@/shared/types/tool-format';
+import { ORCHESTRATOR_AGENT } from "@/features/chat/agents/agent.registry";
+import {
+  getEntryAgentId,
+  type WorkflowModeId,
+} from "@/features/chat/agents/agent.registry";
+import type { ToolFormat } from "@/shared/types/tool-format";
 import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { listItem, SPRING } from "@/shared/motion/motion.presets";
@@ -166,7 +172,7 @@ interface HomePanelProps {
     conversationOverrides?: {
       useSkillEnabled?: boolean;
       toolFormat?: ToolFormat;
-  workflowAgentId?: string | null;
+      workflowAgentId?: string | null;
     },
   ) => void;
   onLoadConversation: (
@@ -278,7 +284,8 @@ const HomePanel: React.FC<HomePanelProps> = ({
     toolFormat: conversationToolFormat,
     toggleToolFormat: toggleConversationToolFormat,
   } = useToolFormatSettings(currentModel?.providerId, currentModel?.id);
-  const [multiAgentEnabled, setMultiAgentEnabled] = React.useState(false);
+  const [workflowMode, setWorkflowMode] =
+    React.useState<WorkflowModeId>("standard");
 
   // NOTE: Claude/anti-injection detection được xử lý nội bộ trong MessageInput
   // (tự đọc providers config + currentModel). Home panel không cần biết.
@@ -364,7 +371,7 @@ const HomePanel: React.FC<HomePanelProps> = ({
           {
             useSkillEnabled: conversationUseSkillEnabled,
             toolFormat: conversationToolFormat,
-            workflowAgentId: multiAgentEnabled ? "orchestrator" : null,
+            workflowAgentId: getEntryAgentId(workflowMode),
           },
         );
         setMessage("");
@@ -383,7 +390,7 @@ const HomePanel: React.FC<HomePanelProps> = ({
       clearFiles,
       conversationUseSkillEnabled,
       conversationToolFormat,
-      multiAgentEnabled,
+      workflowMode,
     ],
   );
 
@@ -428,7 +435,8 @@ const HomePanel: React.FC<HomePanelProps> = ({
           setConversations(
             msg.history.filter(
               (c: any) =>
-                !c.workflowAgentId || c.workflowAgentId === "orchestrator",
+                !c.workflowAgentId ||
+                isOrchestratorAgent(c.workflowAgentId),
             ),
           );
         }
@@ -640,8 +648,6 @@ const HomePanel: React.FC<HomePanelProps> = ({
                 }
               />
             </div>
-
-
           </div>
         </div>
 
@@ -703,53 +709,53 @@ const HomePanel: React.FC<HomePanelProps> = ({
               currentModel={currentModel}
               currentAccount={currentAccount}
             >
-            <Composer
-              message={message}
-              setMessage={setMessage}
-              isHistoryMode={false}
-              uploadedFiles={uploadedFiles}
-              attachedItems={attachedItems}
-              onSelectSkills={(items) => {
-                attachedItems
-                  .filter((i: any) => i.type === "skill")
-                  .forEach((i: any) => handleRemoveAttachedItemWrapper(i.id));
-                items.forEach((item) => addAttachedItemWithCache(item));
-              }}
-              textareaRef={textareaRef}
-              handleTextareaChange={handleTextareaChange}
-              handleKeyDown={handleKeyDown}
-              handlePaste={handlePaste}
-              handleDragOver={handleDragOver}
-              handleDrop={handleDrop}
-              handleFileSelect={handleFileSelect}
-              onOpenProjectStructure={() => {}}
-              showChangesDropdown={false}
-              setShowChangesDropdown={() => {}}
-              messages={[]}
-              handleSend={handleSend}
-              hasProjectContext={false}
-              onOpenProjectContext={() => {}}
-              folderPath={folderPath || null}
-              isConversationStarted={false}
-              currentModel={currentModel}
-              setCurrentModel={setCurrentModel}
-              currentAccount={currentAccount}
-              setCurrentAccount={setCurrentAccount}
-              isProcessing={false}
-              isStreaming={false}
-              conversationUseSkillEnabled={conversationUseSkillEnabled}
-              conversationToolFormat={conversationToolFormat}
-              onConversationUseSkillToggle={() => {
-                const next = !conversationUseSkillEnabled;
-                setConversationUseSkillEnabled(next);
-                setUseSkillEnabled(next);
-              }}
-              onConversationToolFormatToggle={() => {
-                toggleConversationToolFormat();
-              }}
-              multiAgentEnabled={multiAgentEnabled}
-              onMultiAgentToggle={() => setMultiAgentEnabled((v) => !v)}
-            />
+              <Composer
+                message={message}
+                setMessage={setMessage}
+                isHistoryMode={false}
+                uploadedFiles={uploadedFiles}
+                attachedItems={attachedItems}
+                onSelectSkills={(items) => {
+                  attachedItems
+                    .filter((i: any) => i.type === "skill")
+                    .forEach((i: any) => handleRemoveAttachedItemWrapper(i.id));
+                  items.forEach((item) => addAttachedItemWithCache(item));
+                }}
+                textareaRef={textareaRef}
+                handleTextareaChange={handleTextareaChange}
+                handleKeyDown={handleKeyDown}
+                handlePaste={handlePaste}
+                handleDragOver={handleDragOver}
+                handleDrop={handleDrop}
+                handleFileSelect={handleFileSelect}
+                onOpenProjectStructure={() => {}}
+                showChangesDropdown={false}
+                setShowChangesDropdown={() => {}}
+                messages={[]}
+                handleSend={handleSend}
+                hasProjectContext={false}
+                onOpenProjectContext={() => {}}
+                folderPath={folderPath || null}
+                isConversationStarted={false}
+                currentModel={currentModel}
+                setCurrentModel={setCurrentModel}
+                currentAccount={currentAccount}
+                setCurrentAccount={setCurrentAccount}
+                isProcessing={false}
+                isStreaming={false}
+                conversationUseSkillEnabled={conversationUseSkillEnabled}
+                conversationToolFormat={conversationToolFormat}
+                onConversationUseSkillToggle={() => {
+                  const next = !conversationUseSkillEnabled;
+                  setConversationUseSkillEnabled(next);
+                  setUseSkillEnabled(next);
+                }}
+                onConversationToolFormatToggle={() => {
+                  toggleConversationToolFormat();
+                }}
+                workflowMode={workflowMode}
+                onWorkflowModeChange={setWorkflowMode}
+              />
             </ComposerSection>
           </motion.div>
         </div>

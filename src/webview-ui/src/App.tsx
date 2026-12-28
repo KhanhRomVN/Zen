@@ -1,4 +1,5 @@
-import type { ToolFormat } from '@/shared/types/tool-format';
+import { ORCHESTRATOR_AGENT } from "@/features/chat/agents/agent.registry";
+import type { ToolFormat } from "@/shared/types/tool-format";
 import {
   OPEN_AGENT_PANEL_EVENT,
   FOCUS_AGENT_PANEL_EVENT,
@@ -7,7 +8,7 @@ import {
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
 import { AgentScopeContext } from "@/features/chat/contexts/agent-scope.context";
-import { isPrimaryAgent } from "@/features/chat/constants/agents.constants";
+import { isOrchestratorAgent } from "@/features/chat/agents/agent.registry";
 import ChatPanel from "@/features/chat";
 import HomePanel from "@/features/home";
 import HistoryPanel from "@/features/history";
@@ -85,7 +86,7 @@ const App: React.FC = () => {
       const { agentId, title, done } = (e as CustomEvent).detail ?? {};
       if (
         !agentId ||
-        mainAgentIdRef.current !== "orchestrator" ||
+        mainAgentIdRef.current !== ORCHESTRATOR_AGENT.id ||
         !currentChatRef.current
       ) {
         done?.(false);
@@ -109,11 +110,11 @@ const App: React.FC = () => {
     const onFocus = (e: Event) => {
       const { agentId, title } = (e as CustomEvent).detail ?? {};
       if (!agentId) return;
-      if (agentId === "orchestrator") {
+      if (agentId === ORCHESTRATOR_AGENT.id) {
         setActiveAgentId(null);
         return;
       }
-      if (mainAgentIdRef.current !== "orchestrator") return;
+      if (mainAgentIdRef.current !== ORCHESTRATOR_AGENT.id) return;
       setAgentPanels((prev) =>
         prev.some((p) => p.agentId === agentId)
           ? prev
@@ -185,27 +186,27 @@ const App: React.FC = () => {
             });
           });
           const isMulti =
-            meta?.workflowAgentId === "orchestrator" ||
+            isOrchestratorAgent(meta?.workflowAgentId) ||
             useWorkflowStore
               .getState()
               .agents.some(
                 (a) =>
-                  !isPrimaryAgent(a.id) &&
+                  !isOrchestratorAgent(a.id) &&
                   a.conversationId === conversationId,
               );
           if (!isMulti) return;
-          setMainAgentId("orchestrator");
+          setMainAgentId(ORCHESTRATOR_AGENT.id);
           setAgentPanels(
             useWorkflowStore
               .getState()
               .agents.filter(
                 (a) =>
-                  !isPrimaryAgent(a.id) &&
+                  !isOrchestratorAgent(a.id) &&
                   a.conversationId === conversationId,
               )
               .map((a, i) => ({
                 agentId: a.id,
-                title: a.title,
+                title: a.title ?? a.name,
                 sessionId: Date.now() + i,
                 conversationId: a.chatConversationId ?? undefined,
               })),
@@ -260,7 +261,7 @@ const App: React.FC = () => {
     [resetWorkflow],
   );
 
-  const isMultiAgent = mainAgentId === "orchestrator" && !!currentChat;
+  const isMultiAgent = mainAgentId === ORCHESTRATOR_AGENT.id && !!currentChat;
 
   const handleClearInitialData = useCallback(() => {
     setInitialMessageData(null);

@@ -13,8 +13,12 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Types ──
-import type { ParsedResponse } from './response.types';
-import type { Question, QuestionAnswer, QuestionType } from '../tool/question.types';
+import type { ParsedResponse } from "./response.types";
+import type {
+  Question,
+  QuestionAnswer,
+  QuestionType,
+} from "../tool/question.types";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 export type { Question, QuestionAnswer, QuestionType };
@@ -22,7 +26,7 @@ export type { Question, QuestionAnswer, QuestionType };
 /** Core message type representing a single chat turn. */
 export interface Message {
   id: string;
-  role: 'user' | 'assistant' | 'system';
+  role: "user" | "assistant" | "system";
   content: string;
   timestamp: number;
   token_usage?: number;
@@ -53,20 +57,13 @@ export interface Message {
   }>;
   clickedActions?: string[];
   rejectedActions?: string[];
-  /** DeepSeek parent_message_id for revert support. */
   response_message_id?: string;
-  /** Qwen: fid (UUID) of the user message as sent to the provider. Used for regenerate/edit. */
   providerFid?: string;
-  /** Qwen: parent_message_id that was active when this user message was sent. Used for regenerate/edit. */
   providerParentId?: string;
-  /** Pre-parsed message content (cached for performance) */
   parsed?: ParsedResponse;
-  /** Raw API request body (JSON string) sent to LLM provider. */
   rawRequest?: string;
-  /** Raw API response content accumulated from SSE stream. */
   rawResponse?: string;
   hasReceivedContent?: boolean;
-  /** Uploaded files sent with this message */
   uploadedFiles?: Array<{
     id: string;
     name: string;
@@ -75,15 +72,13 @@ export interface Message {
     content: string;
     file_id?: string;
   }>;
-  /** Attached items (files/folders/snippets) sent with this message */
   attachedItems?: Array<{
     id: string;
     path: string;
-    type: 'file' | 'external' | 'text-snippet';
+    type: "file" | "external" | "text-snippet";
     content?: string;
     lineCount?: number;
   }>;
-  /** Parse debug information for troubleshooting parse errors */
   parseDebugInfo?: {
     totalActions: number;
     successfulActions: number;
@@ -92,7 +87,7 @@ export interface Message {
       index: number;
       type: string;
       params: Record<string, any>;
-      status: 'success' | 'error';
+      status: "success" | "error";
       errorMessage?: string;
       errorCode?: string;
       extractedParams?: Array<{

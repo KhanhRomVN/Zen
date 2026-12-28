@@ -6,7 +6,7 @@ import { Avatar } from '@/shared/components/ui/Avatar';
 import { listChromiumProfiles } from '@/features/account/services/chromium-profile.service';
 import type { ChromiumProfileEntry } from '@/features/account/services/chromium-profile.service';
 import { useSettings } from '@/context/SettingsContext';
-import { startMcpBridge } from '@/features/chat/mcp/mcp_bridge';
+import { startMcpBridge } from '@/features/chat/mcp/mcp-bridge';
 import { Drawer } from '@/shared/components/ui/Drawer';
 import { getClientId } from '../utils/client_id.util';
 import { useDbFetch } from '@/shared/hooks/useDbFetch';

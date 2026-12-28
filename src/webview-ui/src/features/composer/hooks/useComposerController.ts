@@ -1,3 +1,4 @@
+import { getEntryAgentId } from "@/features/chat/agents/agent.registry";
 import * as React from "react";
 
 
@@ -214,7 +215,7 @@ export const useComposerController = (props: ComposerProps) => {
         folderPath,
         currentModel,
         currentModelConfig,
-        workflowAgentId: props.multiAgentEnabled ? "orchestrator" : null,
+        workflowAgentId: getEntryAgentId(props.workflowMode),
       });
 
 

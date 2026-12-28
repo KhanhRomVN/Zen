@@ -1,1 +1,0 @@
-export const REVIEWER_COLOR = '#F59E0B';

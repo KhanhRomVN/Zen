@@ -7,17 +7,16 @@
  *
  * Main functions:
  * - parseAIResponse()       : Parse response theo toolFormat
- * - formatActionForDisplay(): Định dạng một action để hiển thị
  * ------------------------------------------------------------------
  */
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Utils ──
+import { getToolDef } from "../../../registries/tool_catalog";
 import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
 import type { ToolFormat } from '@/shared/types/tool-format';
 import { parseAIResponseJson } from './formats/json-format.parser';
 import { parseAIResponseXml } from './formats/xml-format.parser';
-import { getToolLogic } from '../../../tools/tool-logic';
 
 // ── Types ──
 import type { ParsedResponse, ToolAction } from '../../../types/chat/response.types';
@@ -27,7 +26,7 @@ export type { ParsedResponse, ToolAction } from '../../../types/chat/response.ty
 
 // ─── Functions ──────────────────────────────────────────────────────────
 const truncateAfterCreateAgent = (parsed: ParsedResponse): ParsedResponse => {
-  const cutIdx = parsed.actions.findIndex((a) => a.type === 'create_agent');
+  const cutIdx = parsed.actions.findIndex((a) => getToolDef(a.type)?.endsResponse);
   if (cutIdx === -1) return parsed;
   const blockIdx = parsed.contentBlocks.findIndex(
     (b: any) => b.type === 'tool' && b.actionIndex === cutIdx,
@@ -63,5 +62,3 @@ const parseAIResponseRaw = (
   return parseAIResponseXml(content);
 };
 
-export const formatActionForDisplay = (action: ToolAction): string =>
-  getToolLogic(action.type)?.formatAction?.(action) ?? '';

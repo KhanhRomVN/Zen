@@ -11,6 +11,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Node ──
+import { createHash } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -104,7 +105,9 @@ export class DiffViewHandler {
       const nameWithoutExt = path.basename(basename, ext);
       const tempBasename = `${nameWithoutExt}_TEMP${ext}`;
 
-      const stableId = `replace_${Buffer.from(filePath).toString("base64").replace(/[/+=]/g, "_").toLowerCase()}`;
+      const stableId = `replace_${createHash("sha1")
+        .update(JSON.stringify([filePath, beforeContent, afterContent]))
+        .digest("hex")}`;
       const beforeKey = `${stableId}_before`;
       const afterKey = `${stableId}_after`;
 

@@ -29,7 +29,7 @@ export const areComposerPropsEqual = (
     nextProps.conversationUseSkillEnabled;
   const toolFormatSame =
     prevProps.conversationToolFormat === nextProps.conversationToolFormat &&
-  prevProps.multiAgentEnabled === nextProps.multiAgentEnabled;
+  prevProps.workflowMode === nextProps.workflowMode;
 
   // Only re-render if critical props changed
   const shouldSkip =

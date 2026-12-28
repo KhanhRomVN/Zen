@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { Message } from "../../types/chat/message.types";
+import { USER_MESSAGE_TAG_REGEX } from "../../utils/user-message.util";
 
 interface UseMessageActionsProps {
   messages: Message[];
@@ -28,11 +29,28 @@ const filesOf = (message: Message): any[] => {
   return [...uploaded, ...attached.filter((f) => !ids.has(f.id))];
 };
 
+const parseRawRequest = (rawRequest: string) => {
+  const match = rawRequest.match(USER_MESSAGE_TAG_REGEX);
+  return {
+    contentToSend: match ? match[1] : rawRequest,
+    shouldSkipLogic: !match,
+  };
+};
+
 export function useMessageActions({
   messages,
   onSendMessage,
   onRevertConversation,
 }: UseMessageActionsProps) {
+  // Host revert không có event ack nên chờ 500ms trước khi gửi lại.
+  // TODO: host thêm event 'conversationReverted' để chờ đúng thời điểm.
+  const revertThenSend = useCallback(
+    (messageId: string, timestamp: number, send: () => void) => {
+      onRevertConversation?.(messageId, timestamp);
+      setTimeout(send, 500);
+    },
+    [onRevertConversation],
+  );
 
   /**
    * Regenerate a user message: revert to this message (removes it + everything
@@ -47,20 +65,7 @@ export function useMessageActions({
       if (userMsg.role !== "user") return;
       if (!onSendMessage || !userMsg.rawRequest) return;
 
-      // Extract original content from formatted rawRequest
-      const userContentMatch = userMsg.rawRequest.match(
-        /<user-message>\n?([\s\S]*?)\n?<\/user-message>/,
-      );
-      let contentToSend: string;
-      let shouldSkipLogic: boolean;
-
-      if (userContentMatch) {
-        contentToSend = userContentMatch[1];
-        shouldSkipLogic = false;
-      } else {
-        contentToSend = userMsg.rawRequest;
-        shouldSkipLogic = true;
-      }
+      const { contentToSend, shouldSkipLogic } = parseRawRequest(userMsg.rawRequest);
 
 
       // If we have Qwen provider fid + parentId, use edit flow (no revert needed —
@@ -83,13 +88,8 @@ export function useMessageActions({
         return;
       }
 
-      // P0-11: Fallback for providers without edit support: revert then resend
-      // Host revert is fire-and-forget (no ack event). Use 500ms delay as best-effort sequencing.
-      // TODO: Request host to add 'conversationReverted' event with conversationId so we can wait for it.
-      if (onRevertConversation) {
-        onRevertConversation(messageId, userMsg.timestamp);
-      }
-      setTimeout(() => {
+      // Provider không hỗ trợ edit: revert rồi gửi lại
+      revertThenSend(messageId, userMsg.timestamp, () => {
         onSendMessage(
           contentToSend,
           filesOf(userMsg),
@@ -97,16 +97,16 @@ export function useMessageActions({
           undefined,
           shouldSkipLogic,
         );
-      }, 500);
+      });
     },
-    [messages, onRevertConversation, onSendMessage],
+    [messages, revertThenSend, onSendMessage],
   );
 
   /**
    * Edit a user message with new content (and optionally revert file changes).
    */
   const handleEditRequest = useCallback(
-    (messageId: string, newContent: string, revert: boolean) => {
+    (messageId: string, newContent: string, _revert: boolean) => {
       const msgIndex = messages.findIndex((m) => m.id === messageId);
       if (msgIndex === -1) return;
 
@@ -114,78 +114,29 @@ export function useMessageActions({
       if (userMsg.role !== "user") return;
       if (!onSendMessage) return;
 
-      let rawTemplate = userMsg.rawRequest || "";
+      const { shouldSkipLogic } = parseRawRequest(userMsg.rawRequest || "");
 
-      // Determine skipLogic: if rawRequest has user-message wrapper, use full pipeline
-      const hasWrapper = /<user-message>/.test(rawTemplate);
-      const shouldSkipLogic = !hasWrapper;
-
-      // P0-11: If revert requested, do it first, then send after delay
-      if (revert && onRevertConversation) {
-        onRevertConversation(messageId, userMsg.timestamp);
-        // P0-11: Host revert is fire-and-forget. Use 500ms delay.
-        setTimeout(() => {
-          onSendMessage(
-            newContent,
-            filesOf(userMsg),
-            undefined,
-            undefined,
-            shouldSkipLogic,
-            undefined,
-            undefined,
-            userMsg.providerFid
-              ? {
-                  user_action: "edit",
-                  edit_message_id: userMsg.providerFid,
-                  parent_message_id: userMsg.providerParentId,
-                }
-              : undefined,
-          );
-        }, 500);
-        return;
-      }
-      // P0-11: No revert: use Qwen edit flow if available, otherwise just send
-      if (userMsg.providerFid) {
-        // Dù Qwen tự xóa phía server, UI local vẫn cần revert để tránh duplicate message
-        if (onRevertConversation) {
-          onRevertConversation(messageId, userMsg.timestamp);
-        }
-        // P0-11: Host revert is fire-and-forget. Use 500ms delay.
-        setTimeout(() => {
-          onSendMessage(
-            newContent,
-            filesOf(userMsg),
-            undefined,
-            undefined,
-            shouldSkipLogic,
-            undefined,
-            undefined,
-            {
-              user_action: "edit",
-              edit_message_id: userMsg.providerFid,
-              parent_message_id: userMsg.providerParentId,
-            },
-          );
-        }, 500);
-        return;
-      }
-
-      // P0-11: Fallback: revert anyway (no edit support without providerFid)
-      if (onRevertConversation) {
-        onRevertConversation(messageId, userMsg.timestamp);
-      }
-      // P0-11: Host revert is fire-and-forget. Use 500ms delay.
-      setTimeout(() => {
+      // Luôn revert local, kể cả khi provider tự xoá phía server, để tránh trùng message
+      revertThenSend(messageId, userMsg.timestamp, () => {
         onSendMessage(
           newContent,
           filesOf(userMsg),
           undefined,
           undefined,
           shouldSkipLogic,
+          undefined,
+          undefined,
+          userMsg.providerFid
+            ? {
+                user_action: "edit",
+                edit_message_id: userMsg.providerFid,
+                parent_message_id: userMsg.providerParentId,
+              }
+            : undefined,
         );
-      }, 500);
+      });
     },
-    [messages, onRevertConversation, onSendMessage],
+    [messages, revertThenSend, onSendMessage],
   );
 
   /**
@@ -208,43 +159,19 @@ export function useMessageActions({
 
       const targetMessage = messages[msgIndex];
 
-      // First revert to this message (removes all messages after)
-      if (onRevertConversation) {
-        onRevertConversation(messageId, targetMessage.timestamp);
-      }
-
-      if (onSendMessage && prevUserMsg.rawRequest) {
-        // P0-11: Host revert is fire-and-forget (no ack event). Use 500ms delay.
-        setTimeout(() => {
-          let rawReq = prevUserMsg!.rawRequest || "";
-
-
-          // Extract original content from formatted rawRequest
-          const userContentMatch = rawReq.match(
-            /<user-message>\n?([\s\S]*?)\n?<\/user-message>/,
-          );
-          let contentToSend: string;
-          let shouldSkipLogic: boolean;
-
-          if (userContentMatch) {
-            contentToSend = userContentMatch[1];
-            shouldSkipLogic = false;
-          } else {
-            contentToSend = rawReq;
-            shouldSkipLogic = true;
-          }
-
-          onSendMessage(
-            contentToSend,
-            filesOf(prevUserMsg!),
-            undefined,
-            undefined,
-            shouldSkipLogic,
-          );
-        }, 500);
-      }
+      revertThenSend(messageId, targetMessage.timestamp, () => {
+        if (!onSendMessage || !prevUserMsg!.rawRequest) return;
+        const { contentToSend, shouldSkipLogic } = parseRawRequest(prevUserMsg!.rawRequest);
+        onSendMessage(
+          contentToSend,
+          filesOf(prevUserMsg!),
+          undefined,
+          undefined,
+          shouldSkipLogic,
+        );
+      });
     },
-    [messages, onRevertConversation, onSendMessage],
+    [messages, revertThenSend, onSendMessage],
   );
 
   return { handleRegenerateRequest, handleEditRequest, handleRetryRequest };

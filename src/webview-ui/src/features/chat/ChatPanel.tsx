@@ -4,7 +4,7 @@
  * ------------------------------------------------------------------
  * Component gốc của feature chat: ghép ChatHeader, ChatBody và
  * ChatFooter, khởi tạo phiên chat (useChatSession) và state UI
- * (useUIState) rồi truyền xuống các thành phần con.
+ * (useChatUIState) rồi truyền xuống các thành phần con.
  *
  * Main features:
  * - Khởi tạo session chat từ currentChat và initialMessageData
@@ -26,7 +26,7 @@ import ChatFooter from "./components/ChatFooter";
 
 // ── Hooks ──
 import { useChatSession } from "./hooks/llm/useChatSession";
-import { useUIState } from "./hooks/ui/useUIState";
+import { useChatUIState } from "./hooks/ui/useChatUIState";
 import type { InitialMessageData } from "./hooks/llm/useChatSession";
 
 // ── Types ──
@@ -56,7 +56,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   workflowAgentId,
 }) => {
   // ── State ──
-  const ui = useUIState();
+  const ui = useChatUIState();
 
   const session = useChatSession({
     currentChat,
@@ -108,19 +108,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       <ChatBody
         messages={session.parsedMessages}
         isProcessing={session.isProcessing}
-        isContinuing={session.isContinuing}
         onSendToolRequest={session.memoizedHandleToolRequest}
         onSendMessage={session.wrappedSendMessage}
-        executionState={session.executionState}
+
         toolOutputs={session.toolOutputs}
-        onLoadConversation={onLoadConversation}
         conversationId={session.currentConversationId}
         workflowAgentId={workflowAgentId}
 
         onSelectOption={session.handleSelectOption}
         isRestored={session.isRestored}
 
-        hasInitialMessage={!!initialMessageData}
         onRevertConversation={session.handleRevertConversation}
         onAutoScrollPausedChange={ui.setAutoScrollPaused}
         scrollToBottomRef={session.scrollToBottomRef}
@@ -136,7 +133,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         onBackToHome={handleBackToHome}
         isLoadingConversation={session.isLoadingConversation}
         canRegenerate={session.canRegenerate}
-        toolFormat={session.conversationToolFormat}
       />
 
       <motion.div

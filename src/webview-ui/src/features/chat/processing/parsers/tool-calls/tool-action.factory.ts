@@ -12,7 +12,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Utils ──
-import { getToolParser } from '../../../tools';
+import { getToolParser } from '../../../services/tool_loader.service';
 
 // ── Types ──
 import type { TagType } from '../../../types/tool/tag.types';

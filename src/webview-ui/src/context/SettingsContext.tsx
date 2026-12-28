@@ -3,7 +3,7 @@ import { extensionService } from "@/shared/platform/extension.service";
 import type {
   SystemPromptMode,
   PromptLengthMode,
-} from "@/features/chat/agents/code";
+} from "@/features/chat/agents/agent.registry";
 
 interface SettingsContextType {
   aiLanguage: string;

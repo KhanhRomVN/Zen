@@ -1,3 +1,4 @@
+import { isInteractionBlock } from "../registries/tool_catalog";
 import type { ToolFormat } from '@/shared/types/tool-format';
 import { extensionService } from "@/shared/platform/extension.service";
 /**
@@ -19,14 +20,14 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { useBackendConnection } from "@/context/BackendConnectionContext";
 
 // ── Hooks & Stores ──
-import { useBrowserSession } from "../hooks/llm/useBrowserSession";
+import { useBrowserSession } from "../hooks/api/useBrowserSession";
 
-import { useDraftManagement } from "../hooks/conversation/useDraftManagement";
-import { useChatComposerActions } from "../hooks/handlers/useChatComposerActions";
-import { useTextareaHandlers } from "../hooks/handlers/useTextareaHandlers";
-import { useChatAttachments } from "../hooks/workspace/useChatAttachments";
+import { useDraftManagement } from "../hooks/composer/useDraftManagement";
+import { useChatComposerActions } from "../hooks/composer/useChatComposerActions";
+import { useTextareaHandlers } from "../hooks/composer/useTextareaHandlers";
+import { useChatAttachments } from "../hooks/composer/useChatAttachments";
 import type { ChatSessionState } from "../hooks/llm/useChatSession";
-import type { useUIState } from "../hooks/ui/useUIState";
+import type { useChatUIState } from "../hooks/ui/useChatUIState";
 import type { ChatSession } from "../types/chat/chat.types";
 
 // ── Components ──
@@ -270,7 +271,7 @@ const ChatFooterView: React.FC<ChatFooterProps> = ({
 interface ChatFooterContainerProps {
   session: ChatSessionState;
 
-  ui: ReturnType<typeof useUIState>;
+  ui: ReturnType<typeof useChatUIState>;
   currentChat: ChatSession | null;
   hasInitialMessage: boolean;
 }
@@ -306,7 +307,7 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
   const lastParsed = session.parsedMessages[session.parsedMessages.length - 1];
   const hasPendingQuestion =
     lastParsed?.role === "assistant" &&
-    !!lastParsed.parsed?.contentBlocks?.some((b: any) => b.type === "question");
+    !!lastParsed.parsed?.contentBlocks?.some((b: any) => isInteractionBlock(b.type));
 
   const { handleSend, handleStopGeneration } = useChatComposerActions({
     message,

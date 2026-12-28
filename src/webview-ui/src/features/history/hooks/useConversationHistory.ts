@@ -1,3 +1,4 @@
+import { isOrchestratorAgent } from "@/features/chat/agents/agent.registry";
 /**
  * ------------------------------------------------------------------
  * useConversationHistory
@@ -13,6 +14,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
+import { ORCHESTRATOR_AGENT } from "@/features/chat/agents/agent.registry";
 import { useState, useEffect, useCallback, useMemo } from "react";
 
 // ── Services ──
@@ -35,18 +37,22 @@ export const useConversationHistory = (isOpen: boolean) => {
   const filteredConversations = useMemo(() => {
     const normalizedQuery = (searchQuery || "").toLowerCase();
     return conversations
-      .filter(
-        (item) => {
-          if (!item) return false;
-          // ASSUMED: chỉ ẩn conversation của sub-agent (workflowAgentId có giá trị và khác orchestrator)
-          if (item.workflowAgentId && item.workflowAgentId !== "orchestrator") return false;
-          // ASSUMED: ẩn conversation không có modelId (không có badge model ở HistoryCard)
-          if (!item.modelId) return false;
-          const title = (item.title || "").toLowerCase();
-          const preview = (item.preview || "").toLowerCase();
-          return title.includes(normalizedQuery) || preview.includes(normalizedQuery);
-        },
-      )
+      .filter((item) => {
+        if (!item) return false;
+        // ASSUMED: chỉ ẩn conversation của sub-agent (workflowAgentId có giá trị và khác orchestrator)
+        if (
+          item.workflowAgentId &&
+          !isOrchestratorAgent(item.workflowAgentId)
+        )
+          return false;
+        // ASSUMED: ẩn conversation không có modelId (không có badge model ở HistoryCard)
+        if (!item.modelId) return false;
+        const title = (item.title || "").toLowerCase();
+        const preview = (item.preview || "").toLowerCase();
+        return (
+          title.includes(normalizedQuery) || preview.includes(normalizedQuery)
+        );
+      })
       .sort((a, b) => {
         const timeA = new Date(
           a.lastModified || a.timestamp || a.createdAt || 0,

@@ -11,11 +11,11 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { getFileMutationToolNames } from "../../tools/tool.registry";
+import { getFileMutationToolNames } from "../../registries/tool_catalog";
 import { Message } from "../../types/chat/message.types";
 import { ChatSession } from "../../types/chat/chat.types";
-import { ConversationCache } from "../../services/conversation_cache.service";
-import { deleteConversation } from "../../services/conversation.service";
+import { ConversationCache } from "../../stores/conversation_cache.store";
+import { deleteConversation } from "../../services/conversation_storage.service";
 import {
   buildCommitErrorMessage,
   computeRevert,
@@ -24,7 +24,7 @@ import {
   mapRestoredMessages,
   readRevertParent,
   writeRevertParent,
-} from "./conversation_restore.service";
+} from "../../services/conversation_restore.service";
 import { extensionService } from "@/shared/platform/extension.service";
 
 interface UseConversationRestoreProps {
@@ -139,7 +139,7 @@ export const useConversationRestore = ({
   // Nhận kết quả restore từ host
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      const data = event.data;
+      const data = event.data ?? {};
       if (data.command !== "conversationResult") return;
 
       // P0-07 FIX: Guard stale responses with loadRequestIdRef
@@ -177,7 +177,7 @@ export const useConversationRestore = ({
           setBackendConversationId(backendId, restoredMeta);
           if (model) {
             setCurrentModel(model);
-            setCurrentAccount(account);
+            if (account) setCurrentAccount(account);
           }
 
           ConversationCache.set(data.data.conversationId, {
@@ -205,7 +205,7 @@ export const useConversationRestore = ({
   // Host event: lỗi commit/push
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      const data = event.data;
+      const data = event.data ?? {};
       if (data.command !== "commitError") return;
 
       const errorMsg = data.error || "Unknown git error";
@@ -222,7 +222,7 @@ export const useConversationRestore = ({
   // Host event: kết quả revert
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      const data = event.data;
+      const data = event.data ?? {};
       if (data.conversationId !== currentConversationId) return;
 
       if (data.command === "conversationRevertedError") {

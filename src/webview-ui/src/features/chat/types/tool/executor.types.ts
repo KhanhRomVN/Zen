@@ -27,24 +27,21 @@ export interface ExecutableToolAction extends ToolAction {
 }
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
-// Extension service port - methods executors actually use
 export interface ExtensionServicePort {
   postMessage(message: any): void;
   addMessageListener(handler: (event: MessageEvent) => void): void;
   removeMessageListener(handler: (event: MessageEvent) => void): void;
 }
 
-// Message dispatcher port - methods executors actually use
 export interface MessageDispatcherPort {
   register(
     requestId: string,
     handler: (msg: any) => boolean | void,
     timeoutMs: number,
-    onTimeout: () => void
+    onTimeout: () => void,
   ): () => void;
 }
 
-// Executor context - shared state and dependencies
 export interface ExecutorContext {
   setToolOutputs: React.Dispatch<
     React.SetStateAction<Record<string, ToolOutput>>
@@ -71,6 +68,5 @@ export interface ToolExecutor {
 
 // Executor options
 export interface ExecutorOptions {
-
   bypassIgnore?: boolean;
 }

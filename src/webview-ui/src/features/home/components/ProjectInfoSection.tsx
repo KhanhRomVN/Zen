@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useWorkflowStore } from '@/features/chat/stores/workflow.store';
 import { getActiveMcpToolNames } from '@/features/chat/mcp/mcp-tool-sets';
-import { getMcpProjectId } from '@/features/chat/mcp/project-id';
+import { getMcpProjectId } from '@/features/chat/utils/mcp-project-id.util';
 import { useSettings } from '@/context/SettingsContext';
 
 type Status = 'checking' | 'ok' | 'error';

@@ -5,7 +5,7 @@ import type { SystemInfo } from "@/features/chat/chat.exports";
 import {
   buildAgentPrompt,
   isWorkflowAgentId,
-} from "@/features/chat/prompts/agent-prompts";
+} from "@/features/chat/agents/agent.registry";
 
 type Args = {
   message: string;

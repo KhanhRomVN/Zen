@@ -17,7 +17,6 @@
 import type { TagDefinition, ToolType, TagType } from "../types/tool/tag.types";
 
 // ─── Types ──────────────────────────────────────────────────────────────
-// Re-export types for backward compatibility
 export type { TagDefinition, ToolType, TagType };
 
 // ── Execution Status ──

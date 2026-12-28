@@ -15,18 +15,20 @@
  * ------------------------------------------------------------------
  */
 
+
 // ─── Types ──────────────────────────────────────────────────────────────
 export type AgentId = string;
 
 export const USER_ID = 'user';
 export type ParticipantId = AgentId | typeof USER_ID;
 
-export type AgentType = 'orchestrator' | 'planner' | 'executor' | 'reviewer' | 'runner';
+// Id loại agent do nghiệp vụ khai báo trong meta.ts.
+export type AgentType = string;
 
 export interface WorkflowAgent {
   id: AgentId;
   name: string;
-  title: string;
+  title?: string;
   type: AgentType;
   color: string;
   conversationId?: string | null;

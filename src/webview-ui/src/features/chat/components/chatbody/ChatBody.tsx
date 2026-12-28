@@ -17,14 +17,13 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ─
-import { AgentMessageCard } from "./AgentMessageCard";
+import { ReceiveMessageRow } from "../../agents/agent.registry";
 import React, { useRef, useEffect, useMemo, useState } from "react";
 
 // ── Services & Contexts ──
 
-import { useSensitiveFileStore } from "../../stores/sensitive_file.store";
 import { useSettings } from "@/context/SettingsContext";
-import MessageBar from "./aimessagebox/MessageBar";
+import MessageBar from "./MessageBar";
 
 // ── Hooks ──
 import { useCollapseSections } from "../../hooks/ui/useCollapseSections";
@@ -34,26 +33,24 @@ import { useScrollBehavior } from "../../hooks/ui/useScrollBehavior";
 import { useMessageActions } from "../../hooks/messages/useMessageActions";
 
 // ── Components
-import SearchBar from "./SearchBar";
-import MessageBoxWithErrorBoundary from "./MessageBox";
-import ToolSection from "./ToolSection";
-import { ToolRow } from "../../tools/shared/tool-row";
+import SearchBar from "./searchbar/SearchBar";
+import ToolGroupSection from "./toolgroupsection/ToolGroupSection";
 
-import { MarkdownRenderer } from "../../tools/markdown";
-import { getToolRenderer } from "../../tools";
-import { parseAgentMessage } from "../../hooks/workflow/useWorkflowInbox";
+import { parseAgentMessage } from "../../utils/agent_message.util";
 
-import WaitingIndicator from "./WaitingIndicator";
-import OtherAgentsActivity from "./OtherAgentsActivity";
-import QueuedMessages from "./QueuedMessages";
+import WaitingIndicator from "./waitingindicator/WaitingIndicator";
+import OtherAgentsActivity from "./otheragentsactivity/OtherAgentsActivity";
+import QueuedMessages from "./queuedmessages/QueuedMessages";
 import RetryConfirmDrawer from "../RetryConfirmDrawer";
 import DeleteAgentRequestDrawer from "../DeleteAgentRequestDrawer";
 // ── Types ─
 import { ChatBodyProps } from "../../types/chat/chat-body.types";
-import { TOOL_REGISTRY } from "@/features/chat/tools/tool.registry";
-import { parseQuestionAnswerTag } from "@/features/chat/tools/question/question-answer.util";
 
-export type { ChatBodyProps };
+import { buildChatLayout } from "./chat-layout.service";
+import { createMessageRenderers } from "./message-renderers";
+import { createMarkdownSplitter } from "./markdown-splitter";
+import { buildGroupNodes } from "./group-nodes";
+
 // ─── Component ─────────────────────────────────────────────────────────
 const ChatBodySkeleton: React.FC = () => {
   // ── Render ──
@@ -264,10 +261,7 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
   isProcessing,
   onSendToolRequest,
   onSendMessage,
-  executionState,
   toolOutputs,
-  activeTerminalIds,
-  attachedTerminalIds,
   conversationId,
   onSelectOption,
   isRestored = false,
@@ -286,11 +280,7 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
   const hasStreamingContent =
     !!messages[messages.length - 1]?.hasReceivedContent;
   const { showMetadataBar } = useSettings();
-  const sensitivePending = useSensitiveFileStore((state) => state.pending);
-  const hasSensitive = (messageId: string) =>
-    Object.keys(sensitivePending).some((k) =>
-      k.startsWith(`${messageId}-action-`),
-    );
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -368,6 +358,7 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
     [messages],
   );
 
+
   const lastAssistantIndex = useMemo(() => {
     for (let i = visibleMessages.length - 1; i >= 0; i--) {
       if (visibleMessages[i].role === "assistant") return i;
@@ -419,678 +410,91 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
           )}
 
           {(() => {
-            // Calculate global response count from ALL messages (not just visible)
-            let globalResponseCount = 0;
-            const messageToResponseNumber = new Map<string, number>();
-            messages.forEach((msg) => {
-              if (msg.role === "assistant") {
-                globalResponseCount++;
-                messageToResponseNumber.set(msg.id, globalResponseCount);
-              }
+            const {
+              messageToResponseNumber,
+              messageById,
+              previousUserById,
+              nextUserById,
+              getAnswers,
+              getTrailingMarkdown,
+              hasLeadingMarkdown,
+              isIncoming,
+            } = buildChatLayout(messages);
+
+            const { renderOne, renderQuestionRow, renderIncoming } =
+              createMessageRenderers({
+                messages,
+                visibleMessages,
+                isProcessing,
+                messageById,
+                messageToResponseNumber,
+                previousUserById,
+                nextUserById,
+                getAnswers,
+                collapsedSections,
+                toggleCollapse,
+                dispatchedActionIds,
+                rejectedActions,
+                handleToolClick,
+                lastAssistantIndex,
+                toolOutputs,
+                conversationId,
+                isRestored,
+                onSendMessage,
+                onSelectOption,
+                onRevertConversation,
+                handleRegenerateRequest,
+                handleEditRequest,
+                onBackToHome,
+                handleRetryRequest,
+                canRegenerate,
+                showMetadataBar,
+              });
+            const splitByMarkdown = createMarkdownSplitter({
+              messages,
+              visibleMessages,
+              isProcessing,
+              messageById,
+              previousUserById,
+              messageToResponseNumber,
+              handleRetryRequest,
+              onRevertConversation,
+              conversationId,
+              canRegenerate,
+              renderOne,
             });
 
-            type ChatMessage = (typeof messages)[number];
-            const messageById = new Map<string, ChatMessage>();
-            const previousUserById = new Map<string, ChatMessage>();
-            const previousAssistantById = new Map<string, ChatMessage>();
-            const nextUserById = new Map<string, ChatMessage>();
-            const nextAnswersById = new Map<
-              string,
-              NonNullable<ReturnType<typeof parseQuestionAnswerTag>>
-            >();
-            let lastUser: ChatMessage | undefined;
-            let lastAssistant: ChatMessage | undefined;
-            messages.forEach((m) => {
-              messageById.set(m.id, m);
-              if (lastUser) previousUserById.set(m.id, lastUser);
-              if (lastAssistant) previousAssistantById.set(m.id, lastAssistant);
-              if (m.role === "user") lastUser = m;
-              if (m.role === "assistant") lastAssistant = m;
+            const nodes = buildGroupNodes({
+              messages,
+              visibleMessages,
+              isProcessing,
+              messageById,
+              previousUserById,
+              messageToResponseNumber,
+              getAnswers,
+              getTrailingMarkdown,
+              hasLeadingMarkdown,
+              isIncoming,
+              handleRetryRequest,
+              onRevertConversation,
+              conversationId,
+              canRegenerate,
+              renderOne,
+              renderQuestionRow,
+              renderIncoming,
+              splitByMarkdown,
+              showMetadataBar,
             });
-            let nextUser: ChatMessage | undefined;
-            let nextAnswers:
-              | NonNullable<ReturnType<typeof parseQuestionAnswerTag>>
-              | undefined;
-            for (let k = messages.length - 1; k >= 0; k--) {
-              const m = messages[k];
-              if (nextUser) nextUserById.set(m.id, nextUser);
-              if (nextAnswers) nextAnswersById.set(m.id, nextAnswers);
-              if (m.role === "user") {
-                nextUser = m;
-                const tag = parseQuestionAnswerTag(m.content);
-                if (tag) nextAnswers = tag;
-              }
-            }
-
-            const renderOne = (
-              message: (typeof visibleMessages)[number],
-              index: number,
-              inSection = false,
-              actionFilter?: (actionIndex: number) => boolean,
-              hideMessageBar = false,
-            ): React.ReactNode => {
-              const parsedMessage = messageById.get(message.id);
-              if (!parsedMessage?.parsed) return null;
-              // Response đang chờ: không render gì (kể cả MessageBar), chỉ có WaitingIndicator
-              if (
-                !actionFilter &&
-                isProcessing &&
-                message.role === "assistant" &&
-                index === visibleMessages.length - 1
-              )
-                return null;
-
-              const currentResponseNumber =
-                message.role === "assistant"
-                  ? messageToResponseNumber.get(message.id) || null
-                  : null;
-
-              const nextUserMessage = nextUserById.get(message.id);
-              const previousAssistantMessage = previousAssistantById.get(
-                message.id,
-              );
-
-              const nextVisibleMessage = visibleMessages[index + 1];
-              const hasNextAssistantMessage =
-                nextVisibleMessage?.role === "assistant";
-
-              return (
-                <MessageBoxWithErrorBoundary
-                  key={message.id}
-                  message={{
-                    ...message,
-                    questionAnswers:
-                      getAnswers(message) ?? message.questionAnswers,
-                  }}
-                  parsedContent={
-                    inSection
-                      ? {
-                          ...parsedMessage.parsed,
-                          contentBlocks:
-                            parsedMessage.parsed.contentBlocks.filter(
-                              (b: any) =>
-                                (b.type === "tool" &&
-                                  (!actionFilter ||
-                                    actionFilter(b.actionIndex))) ||
-                                // ASSUMED: actionFilter(Infinity) = bộ lọc phần đuôi (idx >= doneCount) nên giữ lại question chưa trả lời
-                                (b.type === "question" &&
-                                  (!actionFilter || actionFilter(Infinity))),
-                            ),
-                        }
-                      : parsedMessage.parsed
-                  }
-                  nextUserMessage={nextUserMessage}
-                  responseNumber={currentResponseNumber}
-                  isGenerating={
-                    isProcessing && index === visibleMessages.length - 1
-                  }
-                  isCollapsed={
-                    message.role === "user"
-                      ? collapsedSections.has(`prompt-${message.id}`)
-                      : false
-                  }
-                  onToggleCollapse={() =>
-                    toggleCollapse(`prompt-${message.id}`)
-                  }
-                  dispatchedActionIds={dispatchedActionIds}
-                  failedActions={failedActions}
-                  rejectedActions={rejectedActions}
-                  onToolClick={handleToolClick}
-                  executionState={executionState}
-                  isLastMessage={
-                    message.role === "assistant" &&
-                    (index === visibleMessages.length - 1 ||
-                      index === lastAssistantIndex) &&
-                    !hasNextAssistantMessage
-                  }
-                  hasNextAssistantMessage={hasNextAssistantMessage}
-                  toolOutputs={toolOutputs}
-                  allMessages={messages}
-                  activeTerminalIds={activeTerminalIds}
-                  attachedTerminalIds={attachedTerminalIds}
-                  conversationId={conversationId}
-                  previousAssistantMessage={previousAssistantMessage}
-                  isRestored={isRestored}
-                  onSendMessage={onSendMessage}
-                  onSelectOption={onSelectOption}
-                  onRevertConversation={onRevertConversation}
-                  onRegenerateRequest={handleRegenerateRequest}
-                  {...({ onEditRequest: handleEditRequest } as any)}
-                  onBackToHome={onBackToHome}
-                  onRetryRequest={handleRetryRequest}
-                  canRegenerate={canRegenerate}
-                  hideMessageBar={hideMessageBar}
-                />
-              );
-            };
-
-            // ASSUMED: message cuối có action xong lẫn chờ duyệt thì tách: action xong đầu message vào section, phần còn lại hiện bình thường
-            const leadingDoneByMessage = new Map<string, number>();
-            // ASSUMED: questionAnswers có thể mất khỏi message (cache/sync), nên suy lại từ thẻ <question-answer> của user message ngay sau
-            const getAnswers = (
-              m: (typeof visibleMessages)[number],
-            ): Record<string, any> | undefined => {
-              if (m.role !== "assistant") return undefined;
-              if (
-                m.questionAnswers &&
-                Object.keys(m.questionAnswers).length > 0
-              )
-                return m.questionAnswers;
-              return nextAnswersById.get(m.id);
-            };
-            const isAnsweredQuestion = (
-              m: (typeof visibleMessages)[number],
-            ): boolean => {
-              if (m.role !== "assistant") return false;
-              const blocks: any[] =
-                messageById.get(m.id)?.parsed?.contentBlocks ?? [];
-              const questions = blocks.filter((b) => b.type === "question");
-              return (
-                questions.length > 0 &&
-                blocks.every((b) =>
-                  [
-                    "question",
-                    "markdown",
-                    TOOL_REGISTRY.conversationTitle.id,
-                  ].includes(b.type),
-                ) &&
-                questions.every(
-                  (b) =>
-                    b.questions?.length > 0 &&
-                    b.questions.every(
-                      (q: any) => getAnswers(m)?.[q.id] !== undefined,
-                    ),
-                )
-              );
-            };
-            const renderQuestionRow = (
-              m: (typeof visibleMessages)[number],
-              index: number,
-            ): React.ReactNode => (
-              <div key={m.id}>
-                {showMetadataBar && (
-                  <MessageBar
-                    responseNumber={messageToResponseNumber.get(m.id)!}
-                    message={m}
-                    previousUserMessage={previousUserById.get(m.id) ?? null}
-                    onRetryRequest={() => handleRetryRequest(m.id)}
-                    onRevertConversation={onRevertConversation}
-                    conversationId={conversationId}
-                    canRegenerate={canRegenerate}
-                  />
-                )}
-                {renderOne(m, index, false, undefined, true)}
-              </div>
-            );
-            // ASSUMED: mọi message tool đã chạy xong đều thành section collapse; message cuối đang chạy hoặc còn chờ duyệt không gộp
-            const isGroupable = (
-              message: (typeof visibleMessages)[number],
-              index: number,
-            ): boolean => {
-              if (message.role !== "assistant") return false;
-              if (isAnsweredQuestion(message)) return true;
-              if (
-                isProcessing &&
-                index === visibleMessages.length - 1 &&
-                !hasSensitive(message.id)
-              )
-                return false;
-              const parsed = messageById.get(message.id)?.parsed;
-              if (!parsed) return false;
-
-              if (!parsed.actions || parsed.actions.length === 0) return false;
-              const blocks: any[] = parsed.contentBlocks ?? [];
-              // ASSUMED: message vừa có tool vừa có question chỉ gộp vào section khi mọi question đã được trả lời
-              const mixedAnswers = getAnswers(message);
-              const hasOpenQuestion = blocks.some(
-                (b) =>
-                  b.type === "question" &&
-                  b.questions?.length > 0 &&
-                  !b.questions.every(
-                    (q: any) => mixedAnswers?.[q.id] !== undefined,
-                  ),
-              );
-              if (
-                blocks.some(
-                  (b) =>
-                    ![
-                      "tool",
-                      "markdown",
-                      TOOL_REGISTRY.conversationTitle.id,
-                    ].includes(b.type) &&
-                    !(
-                      b.type === "question" &&
-                      b.questions?.length > 0 &&
-                      (hasOpenQuestion ||
-                        b.questions.every(
-                          (q: any) => mixedAnswers?.[q.id] !== undefined,
-                        ))
-                    ),
-                )
-              )
-                return false;
-              const firstTool = blocks.findIndex((b) => b.type === "tool");
-              const lastTool = blocks.map((b) => b.type).lastIndexOf("tool");
-              if (
-                blocks
-                  .slice(firstTool + 1, lastTool)
-                  .some((b) => b.type === "markdown")
-              )
-                return false;
-              // Tool luôn ẩn kể cả khi chưa dispatch, tránh hiện toolUI một frame rồi mới thu lại
-              leadingDoneByMessage.set(message.id, parsed.actions.length);
-              return !hasOpenQuestion;
-            };
-
-            const getTrailingMarkdown = (messageId: string): string => {
-              const blocks: any[] =
-                messageById.get(messageId)?.parsed?.contentBlocks ?? [];
-              const lastTool = blocks.map((b) => b.type).lastIndexOf("tool");
-              return blocks
-                .slice(lastTool + 1)
-                .filter((b) => b.type === "markdown" && b.content?.trim())
-                .map((b) => b.content)
-                .join("\n\n");
-            };
-
-            const hasLeadingMarkdown = (messageId: string): boolean => {
-              const blocks: any[] =
-                messageById.get(messageId)?.parsed?.contentBlocks ?? [];
-              const firstTool = blocks.findIndex((b) => b.type === "tool");
-              return blocks
-                .slice(0, Math.max(firstTool, 0))
-                .some((b) => b.type === "markdown" && b.content?.trim());
-            };
-
-            const isIncoming = (m: (typeof visibleMessages)[number]): boolean =>
-              m.role === "user" && !!parseAgentMessage(m.content);
-            const renderIncoming = (
-              m: (typeof visibleMessages)[number],
-            ): React.ReactNode => {
-              const incoming = parseAgentMessage(m.content);
-              if (!incoming) return null;
-              return (
-                <div key={m.id}>
-                  <AgentMessageCard
-                    from={incoming.from}
-                    body={incoming.body}
-                    dim={m.isCancelled}
-                    messageId={m.id}
-                  />
-                </div>
-              );
-            };
-
-            const splitByMarkdown = (
-              m: (typeof visibleMessages)[number],
-              index: number,
-            ): React.ReactNode[] | null => {
-              if (m.role !== "assistant") return null;
-              if (isProcessing && index === visibleMessages.length - 1)
-                return null;
-              const parsed = messageById.get(m.id)?.parsed;
-              if (!parsed?.actions?.length) return null;
-              const blocks: any[] = parsed.contentBlocks ?? [];
-              if (
-                blocks.some(
-                  (b) =>
-                    ![
-                      "tool",
-                      "markdown",
-                      TOOL_REGISTRY.conversationTitle.id,
-                    ].includes(b.type),
-                )
-              )
-                return null;
-
-              const segments: { text: string[]; tools: any[] }[] = [];
-              let text: string[] = [];
-              blocks.forEach((b) => {
-                if (b.type === "markdown" && b.content.trim())
-                  text.push(b.content);
-                if (b.type !== "tool") return;
-                if (text.length || !segments.length) {
-                  segments.push({ text, tools: [] });
-                  text = [];
-                }
-                segments[segments.length - 1].tools.push(b);
-              });
-              if (segments.length < 2) return null;
-
-              const prevUser = previousUserById.get(m.id) ?? null;
-              const number = messageToResponseNumber.get(m.id)!;
-              return segments.map((segment, k) => {
-                const indexes = new Set(
-                  segment.tools.map((b) => b.actionIndex),
-                );
-                return (
-                  <ToolSection
-                    key={`tool-section-${m.id}-${k}`}
-                    barProps={
-                      k === 0
-                        ? {
-                            range: {
-                              label: `[${number}]`,
-                              reqTokens:
-                                prevUser?.token_usage ??
-                                prevUser?.usage?.prompt_tokens ??
-                                0,
-                              resTokens:
-                                m.usage?.completion_tokens ??
-                                m.token_usage ??
-                                0,
-                            },
-                            responseNumber: number,
-                            message: m,
-                            previousUserMessage: prevUser,
-                            onRetryRequest: () => handleRetryRequest(m.id),
-                            onRevertConversation,
-                            conversationId,
-                            canRegenerate,
-                          }
-                        : undefined
-                    }
-                    toolTypes={segment.tools.map(
-                      (b) => parsed.actions[b.actionIndex]?.type,
-                    )}
-                    messageIds={k === 0 ? [m.id] : []}
-                    lead={
-                      segment.text.length ? (
-                        <MarkdownRenderer content={segment.text.join("\n\n")} />
-                      ) : null
-                    }
-                    tail={
-                      k === segments.length - 1 && text.length ? (
-                        <MarkdownRenderer content={text.join("\n\n")} />
-                      ) : null
-                    }
-                  >
-                    {renderOne(
-                      m,
-                      index,
-                      true,
-                      (idx) => indexes.has(idx),
-                      k > 0,
-                    )}
-                  </ToolSection>
-                );
-              });
-            };
-
-            const nodes: React.ReactNode[] = [];
-            let i = 0;
-            while (i < visibleMessages.length) {
-              // Markdown của message đầu section luôn hiển thị, chỉ tool được collapse
-              // tin nhắn đến đứng trước response được gộp vào section của response đó
-              let start = i;
-              while (
-                start < visibleMessages.length &&
-                isIncoming(visibleMessages[start])
-              )
-                start++;
-              const firstBlocks: any[] =
-                messageById.get(visibleMessages[start]?.id)?.parsed
-                  ?.contentBlocks ?? [];
-              const firstToolAt = firstBlocks.findIndex(
-                (b) => b.type === "tool",
-              );
-              const leadMarkdown = firstBlocks
-                .slice(0, Math.max(firstToolAt, 0))
-                .filter((b) => b.type === "markdown")
-                .map((b) => b.content)
-                .join("\n\n");
-              let end = start;
-              while (
-                end < visibleMessages.length &&
-                isGroupable(visibleMessages[end], end) &&
-                // markdown trước tool chỉ được đứng đầu section; markdown sau tool đi xuống tail
-                (end === start || !hasLeadingMarkdown(visibleMessages[end].id))
-              ) {
-                end++;
-                const lastInRun = visibleMessages[end - 1];
-                while (
-                  end < visibleMessages.length &&
-                  isIncoming(visibleMessages[end])
-                )
-                  end++;
-                if (getTrailingMarkdown(lastInRun.id)) break;
-              }
-              if (end > start) {
-                const runFull = visibleMessages.slice(i, end);
-                const run = runFull.filter((m) => m.role === "assistant");
-                let tailIdx = end;
-                while (
-                  visibleMessages[tailIdx]?.role === "user" &&
-                  !visibleMessages[tailIdx].content.includes(
-                    "## User Message",
-                  ) &&
-                  !isIncoming(visibleMessages[tailIdx])
-                )
-                  tailIdx++;
-                const tailCandidate = visibleMessages[tailIdx];
-                const tailParsed =
-                  tailCandidate?.role === "assistant" &&
-                  !(isProcessing && tailIdx === visibleMessages.length - 1) &&
-                  !tailCandidate.thinking?.trim()
-                    ? messageById.get(tailCandidate.id)?.parsed
-                    : undefined;
-                const tailBlocks: any[] = tailParsed?.contentBlocks ?? [];
-                const tailMessage =
-                  tailParsed &&
-                  !(tailParsed.actions?.length > 0) &&
-                  tailBlocks.some((b) => b.type === "markdown") &&
-                  tailBlocks.every((b) =>
-                    ["markdown", TOOL_REGISTRY.conversationTitle.id].includes(
-                      b.type,
-                    ),
-                  )
-                    ? tailCandidate
-                    : null;
-                const tailMarkdown = tailMessage
-                  ? tailBlocks
-                      .filter((b) => b.type === "markdown")
-                      .map((b) => b.content)
-                      .join("\n\n")
-                  : "";
-                let afterIdx = tailMessage ? tailIdx + 1 : end;
-                const afterIncoming: typeof visibleMessages = [];
-                while (
-                  afterIdx < visibleMessages.length &&
-                  isIncoming(visibleMessages[afterIdx])
-                ) {
-                  afterIncoming.push(visibleMessages[afterIdx]);
-                  afterIdx++;
-                }
-                const endNumber = messageToResponseNumber.get(
-                  (tailMessage ?? run[run.length - 1]).id,
-                )!;
-                const toolTypes = runFull.flatMap((m) =>
-                  isAnsweredQuestion(m)
-                    ? ["question"]
-                    : m.role === "assistant"
-                      ? [
-                          ...(messageById
-                            .get(m.id)
-                            ?.parsed?.actions?.map((a: any) => a.type) ?? []),
-                          ...((
-                            messageById.get(m.id)?.parsed?.contentBlocks ?? []
-                          ).some((b: any) => b.type === "question")
-                            ? ["question"]
-                            : []),
-                        ]
-                      : [TOOL_REGISTRY.receiveMessage.id],
-                );
-                toolTypes.push(
-                  ...afterIncoming.map(() => TOOL_REGISTRY.receiveMessage.id),
-                );
-                let reqTokens = 0;
-                let resTokens = 0;
-                [...run, ...(tailMessage ? [tailMessage] : [])].forEach((m) => {
-                  const prevUser = previousUserById.get(m.id);
-                  reqTokens +=
-                    prevUser?.token_usage ??
-                    prevUser?.usage?.prompt_tokens ??
-                    0;
-                  resTokens += m.usage?.completion_tokens ?? m.token_usage ?? 0;
-                });
-                // ASSUMED: Raw/Revert/Retry của section áp dụng cho response cuối đoạn
-                const last = run[run.length - 1];
-                const lastNumber = messageToResponseNumber.get(last.id)!;
-                nodes.push(
-                  <ToolSection
-                    key={`tool-section-${run[0].id}`}
-                    barProps={{
-                      range: {
-                        label:
-                          run.length > 1 || tailMessage
-                            ? `[${messageToResponseNumber.get(run[0].id)}] -> [${endNumber}]`
-                            : `[${lastNumber}]`,
-                        reqTokens,
-                        resTokens,
-                      },
-                      responseNumber: lastNumber,
-                      message: last,
-                      previousUserMessage:
-                        previousUserById.get(last.id) ?? null,
-                      onRetryRequest: () => handleRetryRequest(last.id),
-                      onRevertConversation,
-                      conversationId,
-                      canRegenerate,
-                    }}
-                    toolTypes={toolTypes}
-                    messageIds={run.map((m) => m.id)}
-                    tail={
-                      getTrailingMarkdown(last.id) || tailMarkdown ? (
-                        <MarkdownRenderer
-                          content={[getTrailingMarkdown(last.id), tailMarkdown]
-                            .filter(Boolean)
-                            .join("\n\n")}
-                        />
-                      ) : null
-                    }
-                    lead={
-                      leadMarkdown ? (
-                        <MarkdownRenderer content={leadMarkdown} />
-                      ) : null
-                    }
-                  >
-                    {runFull.map((m, k) =>
-                      isAnsweredQuestion(m)
-                        ? renderQuestionRow(m, i + k)
-                        : m.role === "assistant"
-                          ? renderOne(m, i + k, true)
-                          : renderIncoming(m),
-                    )}
-                    {tailMessage && showMetadataBar && (
-                      <div>
-                        <MessageBar
-                          responseNumber={endNumber}
-                          message={tailMessage}
-                          previousUserMessage={
-                            previousUserById.get(tailMessage.id) ?? null
-                          }
-                          onRetryRequest={() =>
-                            handleRetryRequest(tailMessage.id)
-                          }
-                          onRevertConversation={onRevertConversation}
-                          conversationId={conversationId}
-                          canRegenerate={canRegenerate}
-                        />
-                      </div>
-                    )}
-                    {afterIncoming.map((m) => renderIncoming(m))}
-                  </ToolSection>,
-                );
-
-                i = afterIdx;
-              } else {
-                const partialMsg = visibleMessages[i];
-                const partialActions: any[] =
-                  messageById.get(partialMsg.id)?.parsed?.actions ?? [];
-                const doneCount = leadingDoneByMessage.get(partialMsg.id) ?? 0;
-                const partialHasQuestion = (
-                  messageById.get(partialMsg.id)?.parsed?.contentBlocks ?? []
-                ).some((b: any) => b.type === "question");
-                if (
-                  doneCount > 0 &&
-                  (doneCount < partialActions.length || partialHasQuestion)
-                ) {
-                  const partialPrevUser =
-                    previousUserById.get(partialMsg.id) ?? null;
-                  const partialNumber = messageToResponseNumber.get(
-                    partialMsg.id,
-                  )!;
-                  nodes.push(
-                    <ToolSection
-                      key={`tool-section-${partialMsg.id}`}
-                      barProps={{
-                        range: {
-                          label: `[${partialNumber}]`,
-                          reqTokens:
-                            partialPrevUser?.token_usage ??
-                            partialPrevUser?.usage?.prompt_tokens ??
-                            0,
-                          resTokens:
-                            partialMsg.usage?.completion_tokens ??
-                            partialMsg.token_usage ??
-                            0,
-                        },
-                        responseNumber: partialNumber,
-                        message: partialMsg,
-                        previousUserMessage: partialPrevUser,
-                        onRetryRequest: () => handleRetryRequest(partialMsg.id),
-                        onRevertConversation,
-                        conversationId,
-                        canRegenerate,
-                      }}
-                      toolTypes={partialActions
-                        .slice(0, doneCount)
-                        .map((a: any) => a.type)}
-                      messageIds={[partialMsg.id]}
-                      lead={
-                        leadMarkdown ? (
-                          <MarkdownRenderer content={leadMarkdown} />
-                        ) : null
-                      }
-                      tail={renderOne(
-                        partialMsg,
-                        i,
-                        true,
-                        (idx) => idx >= doneCount,
-                        true,
-                      )}
-                    >
-                      {renderOne(partialMsg, i, true, (idx) => idx < doneCount)}
-                    </ToolSection>,
-                  );
-                } else if (isIncoming(partialMsg)) {
-                  nodes.push(
-                    <ToolSection
-                      key={`tool-section-${partialMsg.id}`}
-                      toolTypes={[TOOL_REGISTRY.receiveMessage.id]}
-                      messageIds={[partialMsg.id]}
-                    >
-                      {renderIncoming(partialMsg)}
-                    </ToolSection>,
-                  );
-                } else {
-                  nodes.push(
-                    splitByMarkdown(partialMsg, i) ?? renderOne(partialMsg, i),
-                  );
-                }
-                i++;
-              }
-            }
             // gộp các section đứng liền nhau khi không có text chen giữa
-            type SectionProps = React.ComponentProps<typeof ToolSection>;
+            type SectionProps = React.ComponentProps<typeof ToolGroupSection>;
             const merged: React.ReactNode[] = [];
             nodes.flat().forEach((node) => {
               const prev = merged[merged.length - 1];
               if (
                 !React.isValidElement<SectionProps>(node) ||
                 !React.isValidElement<SectionProps>(prev) ||
-                node.type !== ToolSection ||
-                prev.type !== ToolSection ||
+                node.type !== ToolGroupSection ||
+                prev.type !== ToolGroupSection ||
                 prev.props.tail ||
                 node.props.lead
               ) {
@@ -1115,10 +519,6 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
               merged[merged.length - 1] = React.cloneElement(prev, {
                 barProps,
                 toolTypes: [...prev.props.toolTypes, ...node.props.toolTypes],
-                messageIds: [
-                  ...prev.props.messageIds,
-                  ...node.props.messageIds,
-                ],
                 tail: node.props.tail,
                 children: (
                   <>
@@ -1193,8 +593,6 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
   );
 };
 
-// P0-03 FIX: Remove custom comparator — it omitted onEditRequest, onRegenerateRequest, onRevertConversation
-// Use default React.memo shallow comparison
 const ChatBody = React.memo(ChatBodyInternal);
 
 export default ChatBody;

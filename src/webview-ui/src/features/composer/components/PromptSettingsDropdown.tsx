@@ -7,7 +7,7 @@
  *   2. Tool Format  — chọn XML hoặc JSON cho tool calls
  *
  * Trigger button: pill hiển thị các icon liên tiếp.
- * Khi promptLengthMode === "none": chỉ hiển thị icon Tool Format (formatOnly).
+ * Khi promptLengthMode === "none": disable Style Code.
  * ------------------------------------------------------------------
  */
 
@@ -15,7 +15,7 @@ import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
 import type { ToolFormat } from '@/shared/types/tool-format';
 import React, { useState } from "react";
 import { Stethoscope, Sparkles, Code2, Check, Zap } from "lucide-react";
-import type { SystemPromptMode } from "@/features/chat/chat.exports";
+import type { SystemPromptMode, PromptLengthMode } from "@/features/chat/chat.exports";
 import { Dropdown, DropdownTrigger, DropdownContent } from "@/shared/components/ui/Dropdown";
 import {
   SimpleTooltip,
@@ -69,6 +69,24 @@ const StyleCodeTriggerIcon: React.FC<{ mode: SystemPromptMode }> = ({ mode }) =>
     <span style={{ display: "inline-flex", alignItems: "center" }}>
       {meta?.icon || <Code2 size={14} />}
     </span>
+  );
+};
+
+const PROMPT_LENGTH_META: { key: PromptLengthMode; label: string; color: string; desc: string }[] = [
+  { key: "none", label: "None", color: "#64748b", desc: "No system prompt, only your message is sent" },
+  { key: "short", label: "Short", color: "#14b8a6", desc: "Ultra-compact prompt, fastest generation" },
+  { key: "medium", label: "Medium", color: "#f59e0b", desc: "Core instructions without examples" },
+  { key: "long", label: "Long", color: "#8b5cf6", desc: "Full prompt with all examples and details" },
+];
+
+const PromptLengthIcon: React.FC<{ mode: PromptLengthMode }> = ({ mode }) => {
+  const level = PROMPT_LENGTH_META.findIndex((m) => m.key === mode);
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill={PROMPT_LENGTH_META[level]?.color}>
+      {[3, 6, 9].map((height, i) => (
+        <rect key={height} x={1 + i * 5} y={14 - height} width="3" height={height} rx="0.75" opacity={level > i ? 1 : 0.28} />
+      ))}
+    </svg>
   );
 };
 
@@ -141,7 +159,8 @@ interface PromptSettingsDropdownProps {
   // Tool Format (xml | json)
   toolFormat?: ToolFormat;
   onToolFormatToggle?: () => void;
-  formatOnly?: boolean;
+  promptLengthMode: PromptLengthMode;
+  onSelectPromptLength: (mode: PromptLengthMode) => void;
 }
 
 // ─── Divider ────────────────────────────────────────────────────────────
@@ -177,7 +196,8 @@ const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
   onSelectSystemPromptMode,
   toolFormat = DEFAULT_TOOL_FORMAT,
   onToolFormatToggle,
-  formatOnly = false,
+  promptLengthMode,
+  onSelectPromptLength,
 }) => {
   const [hovered, setHovered] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -186,49 +206,9 @@ const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
     STYLE_CODE_MODE_META.find((m) => m.key === systemPromptMode) ??
     STYLE_CODE_MODE_META.find((m) => m.key === "balanced")!;
 
-  if (formatOnly) {
-    const isJson = toolFormat === "json";
-    const formatColor = isJson
-      ? "#3b82f6"
-      : "var(--vscode-descriptionForeground, #888)";
-    return (
-      <SimpleTooltip
-        content={
-          <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-            <span style={{ color: formatColor, opacity: isJson ? 1 : 0.6 }}>
-              <FormatIcon size={11} />
-            </span>
-            <span style={{ fontWeight: 600, color: formatColor }}>
-              Format {isJson ? "JSON" : "XML"}
-            </span>
-          </div>
-        }
-      >
-        <button
-          onClick={() => onToolFormatToggle?.()}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "24px",
-            boxSizing: "border-box",
-            borderRadius: "6px",
-            cursor: "pointer",
-            transition: "all 0.15s ease-in-out",
-            border: "1px solid transparent",
-            background: hovered
-              ? "rgba(128, 128, 128, 0.16)"
-              : "rgba(128, 128, 128, 0.06)",
-            padding: "0 6px",
-          }}
-        >
-          <FormatText format={toolFormat} />
-        </button>
-      </SimpleTooltip>
-    );
-  }
+  const hasPrompt = promptLengthMode !== "none";
+  const lengthIndex = Math.max(0, PROMPT_LENGTH_META.findIndex((m) => m.key === promptLengthMode));
+  const length = PROMPT_LENGTH_META[lengthIndex];
 
   // ── Trigger pill: 3 icons liên tiếp ──────────────────────────────────
   const pill = (
@@ -238,25 +218,29 @@ const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
       style={{
         display: "inline-flex",
         alignItems: "center",
-        height: "24px",
-        boxSizing: "border-box",
-        borderRadius: "6px",
+        gap: "6px",
+        height: "22px",
+        overflow: "hidden",
+        borderRadius: "5px",
         cursor: "pointer",
-        transition: "all 0.15s ease-in-out",
-        border: "1px solid transparent",
-        background: hovered
-          ? "rgba(128, 128, 128, 0.16)"
-          : "rgba(128, 128, 128, 0.06)",
-        padding: "0 5px",
-        gap: "4px",
+        border: "none",
+        outline: "none",
+        color: "var(--secondary-text)",
+        background: hovered ? "rgba(128,128,128,0.2)" : "rgba(128,128,128,0.12)",
+        padding: "0 8px 0 0",
       }}
     >
+      <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "100%" }}>
+        <PromptLengthIcon mode={promptLengthMode} />
+      </span>
+
       {/* Icon 1: Style Code */}
       <span
         style={{
           display: "inline-flex",
           alignItems: "center",
           color: styleCodeMeta.color,
+          opacity: hasPrompt ? 1 : 0.3,
         }}
       >
         <StyleCodeTriggerIcon mode={systemPromptMode} />
@@ -281,11 +265,14 @@ const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
 
   const tooltipContent = (
     <TooltipCard>
+      <TooltipRow label="Prompt Length" value={length.label} color={length.color} />
+      {hasPrompt && (
       <TooltipHeader
         icon={<StyleCodeTriggerIcon mode={systemPromptMode} />}
         title={styleCodeMeta.label}
         color={styleCodeMeta.color}
       />
+      )}
       <div
         style={{
           height: "1px",
@@ -314,6 +301,63 @@ const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
         >
           <DropdownTrigger asChild>{pill}</DropdownTrigger>
           <DropdownContent size="lg">
+            <SectionLabel label={`Prompt Length · ${length.label}`} />
+            <style>{`
+              .zen-page { transition: transform .18s ease, box-shadow .18s ease; }
+              .zen-page-btn:hover .zen-page, .zen-page-btn:focus-visible .zen-page { transform: translateY(-3px); }
+              .zen-page-line { transform-origin: left; animation: zen-write .25s ease both; }
+              @keyframes zen-write { from { transform: scaleX(0); } }
+              @media (prefers-reduced-motion: reduce) { .zen-page { transition: none; } .zen-page-line { animation: none; } }
+            `}</style>
+            <div style={{ display: "flex", padding: "0 8px" }}>
+              {PROMPT_LENGTH_META.map((meta, i) => {
+                const active = meta.key === promptLengthMode;
+                return (
+                  <button
+                    key={meta.key}
+                    type="button"
+                    className="zen-page-btn"
+                    title={meta.desc}
+                    aria-pressed={active}
+                    onClick={() => onSelectPromptLength(meta.key)}
+                    style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "5px", padding: "6px 0 4px", border: "none", background: "transparent", cursor: "pointer" }}
+                  >
+                    <span
+                      className="zen-page"
+                      style={{
+                        width: "40px",
+                        height: "48px",
+                        boxSizing: "border-box",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "3px",
+                        padding: "7px 6px",
+                        borderRadius: "4px 11px 4px 4px",
+                        border: `1px ${i === 0 ? "dashed" : "solid"} ${active ? meta.color : "rgba(128,128,128,0.3)"}`,
+                        background: active ? `color-mix(in srgb, ${meta.color} 14%, transparent)` : "transparent",
+                        boxShadow: active ? `0 4px 14px color-mix(in srgb, ${meta.color} 35%, transparent)` : "none",
+                      }}
+                    >
+                      {[100, 70, 90, 55, 80, 40].slice(0, i * 2).map((width, line) => (
+                        <span
+                          key={`${line}-${active}`}
+                          className={active ? "zen-page-line" : undefined}
+                          style={{ width: `${width}%`, height: "2px", flexShrink: 0, borderRadius: "1px", background: active ? meta.color : "rgba(128,128,128,0.45)", animationDelay: `${line * 45}ms` }}
+                        />
+                      ))}
+                    </span>
+                    <span style={{ fontSize: "10px", fontWeight: 600, color: active ? meta.color : "var(--secondary-text)" }}>{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: "10.5px", color: "var(--secondary-text)", textAlign: "center", padding: "0 12px 4px" }}>{length.desc}</div>
+            <Divider />
+
+            <fieldset
+              disabled={!hasPrompt}
+              style={{ border: "none", margin: 0, padding: 0, minWidth: 0, opacity: hasPrompt ? 1 : 0.4, pointerEvents: hasPrompt ? "auto" : "none" }}
+            >
             {/* ── Section 1: Style Code ── */}
             <SectionLabel label="Style Code" />
 
@@ -415,6 +459,7 @@ const PromptSettingsDropdown: React.FC<PromptSettingsDropdownProps> = ({
             })}
 
             <Divider />
+            </fieldset>
 
             {/* ── Section 5: Tool Format ── */}
             <SectionLabel label="Tool Format" />

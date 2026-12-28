@@ -17,22 +17,24 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ─
-import React, { useMemo } from 'react';
-import { useAccountStats } from '@/shared/hooks/useAccountStats';
-import { useContextUsage } from '../hooks/messages/useContextUsage';
-import { useConversationTokenPeak } from '../hooks/messages/useConversationTokenPeak';
-import { useChatTokenStats } from '../hooks/messages/useChatTokenStats';
-import { useConversationMenuActions } from '../hooks/conversation/useConversationMenuActions';
-import type { ChatSessionState } from '../hooks/llm/useChatSession';
-import type { useUIState } from '../hooks/ui/useUIState';
-import { useWorkflowStore } from '@/features/chat/stores/workflow.store';
-import { AGENT_TYPE_COLORS, PRIMARY_AGENT, isPrimaryAgent } from '@/features/chat/constants/agents.constants';
-import { extractFirstUserMessage } from '@/features/chat/utils/user-message.util';
-import { getFaviconUrl } from '@/shared/utils/favicon.util';
-import { ProviderConnectionTypeStore } from '@/features/chat/stores/provider_connection_type.store';
-import { ConversationMenu } from './chatheader/ConversationMenu';
-import { BadgeIcon } from './chatheader/StatsBadge';
-import { StatsRow } from './chatheader/StatsRow';
+import React, { useMemo, useState } from "react";
+import DeleteAgentConfirmDrawer from "./DeleteAgentConfirmDrawer";
+import { useAccountStats } from "@/shared/hooks/useAccountStats";
+import { useContextUsage } from "../hooks/messages/useContextUsage";
+import { useConversationTokenPeak } from "../hooks/messages/useConversationTokenPeak";
+import { useConversationTokenStats } from "../hooks/messages/useConversationTokenStats";
+import { useConversationMenuActions } from "../hooks/conversation/useConversationMenuActions";
+import type { ChatSessionState } from "../hooks/llm/useChatSession";
+import type { useChatUIState } from "../hooks/ui/useChatUIState";
+import { useWorkflowStore } from "../stores/workflow.store";
+import { AGENT_REGISTRY } from "../agents/agent.registry";
+import { ORCHESTRATOR_AGENT, isOrchestratorAgent } from "../agents/agent.registry";
+import { extractFirstUserMessage } from "../utils/user-message.util";
+import { getFaviconUrl } from "@/shared/utils/favicon.util";
+import { ProviderConnectionTypeStore } from "../stores/provider_connection_type.store";
+import { ConversationMenu } from "./chatheader/ConversationMenu";
+import { BadgeIcon } from "./chatheader/StatsBadge";
+import { StatsRow } from "./chatheader/StatsRow";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface ChatHeaderProps {
@@ -93,23 +95,26 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
   });
 
   // ── Derived ──
-  const providerId = displayedModel?.providerId || '';
+  const providerId = displayedModel?.providerId || "";
   const { currentTotalTokenConv, maxTotalTokenConv } = useConversationTokenPeak(
     providerId,
-    displayedModel?.id || '',
+    displayedModel?.id || "",
     contextUsage.total,
   );
-  const faviconUrl = displayedModel?.favicon || getFaviconUrl(ProviderConnectionTypeStore.getWebsite(providerId), 64);
+  const faviconUrl =
+    displayedModel?.favicon ||
+    getFaviconUrl(ProviderConnectionTypeStore.getWebsite(providerId), 64);
 
-  const usageNum = currentAccount?.usage != null ? Number(currentAccount.usage) : null;
+  const usageNum =
+    currentAccount?.usage != null ? Number(currentAccount.usage) : null;
   const usageColor =
     usageNum == null
-      ? 'var(--vscode-charts-purple, #a855f7)'
+      ? "var(--vscode-charts-purple, #a855f7)"
       : usageNum >= 90
-        ? 'var(--vscode-editorError-foreground, #ef4444)'
+        ? "var(--vscode-editorError-foreground, #ef4444)"
         : usageNum >= 70
-          ? 'var(--vscode-editorWarning-foreground, #f97316)'
-          : 'var(--vscode-charts-purple, #a855f7)';
+          ? "var(--vscode-editorWarning-foreground, #f97316)"
+          : "var(--vscode-charts-purple, #a855f7)";
 
   const dayRequests = currentAccount?.period_requests ?? null;
   const dayTokens = currentAccount?.period_tokens ?? null;
@@ -120,7 +125,7 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
     if (conversationTitle) return conversationTitle;
     if (currentTaskName) return currentTaskName;
     // Fallback for req1 when no title is set yet
-    return firstMsgTitle || 'Untitled';
+    return firstMsgTitle || "Untitled";
   }, [conversationTitle, currentTaskName, messages]);
 
   const displayTitle = derivedTitle;
@@ -129,27 +134,27 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
   return (
     <div
       style={{
-        borderBottom: '1px dashed var(--border-color)',
-        backgroundColor: 'var(--primary-bg)',
-        display: 'flex',
-        flexDirection: 'column',
+        borderBottom: "1px dashed var(--border-color)",
+        backgroundColor: "var(--primary-bg)",
+        display: "flex",
+        flexDirection: "column",
       }}
     >
       {/* ── Wrapper: padding chung cho cả 2 rows ── */}
       <div
         style={{
-          padding: '11px 16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
+          padding: "11px 16px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "4px",
         }}
       >
         {/* ── Badge icon chung cho row 1 + row 2 ── */}
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
             minWidth: 0,
           }}
         >
@@ -158,17 +163,17 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
             style={{
               flex: 1,
               minWidth: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px",
             }}
           >
             {/* ── Row 1: title | [Search] [3-dot] ── */}
             <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
+                display: "flex",
+                alignItems: "center",
+                gap: "5px",
                 minWidth: 0,
               }}
             >
@@ -176,13 +181,13 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
               <span
                 title={displayTitle}
                 style={{
-                  flex: agentBadge ? '0 1 auto' : 1,
-                  fontSize: '13px',
+                  flex: agentBadge ? "0 1 auto" : 1,
+                  fontSize: "13px",
                   fontWeight: 600,
-                  color: 'var(--primary-text)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
+                  color: "var(--primary-text)",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                   minWidth: 0,
                 }}
               >
@@ -192,12 +197,12 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
                 <span
                   style={{
                     flexShrink: 0,
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    fontSize: '10px',
+                    padding: "1px 6px",
+                    borderRadius: "4px",
+                    fontSize: "10px",
                     fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '.06em',
+                    textTransform: "uppercase",
+                    letterSpacing: ".06em",
                     color: agentBadge.color,
                     background: `color-mix(in srgb, ${agentBadge.color} 16%, transparent)`,
                   }}
@@ -210,22 +215,23 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
             {/* ── Row 2: provider/model · email (1 dòng, ellipsis ở cuối width) ── */}
             <div
               style={{
-                marginTop: '-3px',
+                marginTop: "-3px",
                 minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                fontSize: '11px',
-                color: 'var(--secondary-text)',
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: "11px",
+                color: "var(--secondary-text)",
               }}
             >
               <span>
-                {displayedModel?.providerId || '?'}/{displayedModel?.id || 'chat'}
+                {displayedModel?.providerId || "?"}/
+                {displayedModel?.id || "chat"}
               </span>
               {currentAccount?.email && (
                 <span
                   title={currentAccount.email}
-                  style={{ marginLeft: '6px', fontStyle: 'italic' }}
+                  style={{ marginLeft: "6px", fontStyle: "italic" }}
                 >
                   {currentAccount.email}
                 </span>
@@ -241,7 +247,7 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
             onExportAsJson={onExportAsJson}
             onSearch={() => {
               setIsSearchOpen((v) => !v);
-              if (isSearchOpen) setSearchQuery('');
+              if (isSearchOpen) setSearchQuery("");
             }}
           />
         </div>
@@ -268,7 +274,7 @@ const ChatHeaderView: React.FC<ChatHeaderProps> = ({
 interface ChatHeaderContainerProps {
   session: ChatSessionState;
   displayedModel: any;
-  ui: ReturnType<typeof useUIState>;
+  ui: ReturnType<typeof useChatUIState>;
   onBack: (contentToReturn?: string) => void;
 }
 
@@ -281,7 +287,7 @@ const ChatHeader: React.FC<ChatHeaderContainerProps> = ({
   const { messages, parsedMessages, currentConversationId } = session;
 
   const contextUsage = useContextUsage(messages);
-  const chatStats = useChatTokenStats(
+  const chatStats = useConversationTokenStats(
     messages,
     session.providers,
     session.currentModel?.providerId,
@@ -290,21 +296,21 @@ const ChatHeader: React.FC<ChatHeaderContainerProps> = ({
   const workflowAgents = useWorkflowStore((s) => s.agents);
   const workflowAgent = useMemo(
     () =>
-      isPrimaryAgent(session.workflowAgentId)
-        ? PRIMARY_AGENT
+      isOrchestratorAgent(session.workflowAgentId)
+        ? ORCHESTRATOR_AGENT
         : session.workflowAgentId
           ? workflowAgents.find((a) => a.id === session.workflowAgentId)
           : undefined,
     [workflowAgents, session.workflowAgentId],
   );
-  const isSubAgent = !!workflowAgent && !isPrimaryAgent(workflowAgent.id);
+  const isSubAgent = !!workflowAgent && !isOrchestratorAgent(workflowAgent.id);
 
   const currentTaskName = useMemo(() => {
     for (let i = parsedMessages.length - 1; i >= 0; i--) {
       const msg = parsedMessages[i];
       if (msg.isCancelled) continue;
-      if (msg.role === 'user') break;
-      if (msg.role === 'assistant' && msg.parsed.taskName)
+      if (msg.role === "user") break;
+      if (msg.role === "assistant" && msg.parsed.taskName)
         return msg.parsed.taskName;
     }
     return null;
@@ -322,32 +328,54 @@ const ChatHeader: React.FC<ChatHeaderContainerProps> = ({
     onBack,
   });
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   return (
-    <ChatHeaderView
-      displayedModel={displayedModel}
-      currentAccount={session.currentAccount}
-      setCurrentAccount={session.setCurrentAccount}
-      messages={messages}
-      conversationTitle={isSubAgent ? workflowAgent.name : session.conversationTitle}
-      agentBadge={
-        workflowAgent
-          ? { label: workflowAgent.type, color: AGENT_TYPE_COLORS[workflowAgent.type] }
-          : undefined
-      }
-      currentConversationId={currentConversationId}
-      currentTaskName={currentTaskName}
-      contextUsage={contextUsage}
-      chatTokens={chatStats.tokens}
-      chatRequests={chatStats.requests}
-      isSearchOpen={ui.isSearchOpen}
-      setIsSearchOpen={ui.setIsSearchOpen}
-      searchQuery={ui.searchQuery}
-      setSearchQuery={ui.setSearchQuery}
-      onCopyAsMarkdown={handleCopyAsMarkdown}
-      onCopyAsJson={handleCopyAsJson}
-      onDeleteConversation={handleDeleteConversation}
-      onExportAsJson={handleExportAsJson}
-    />
+    <>
+      <ChatHeaderView
+        displayedModel={displayedModel}
+        currentAccount={session.currentAccount}
+        setCurrentAccount={session.setCurrentAccount}
+        messages={messages}
+        conversationTitle={
+          isSubAgent ? workflowAgent.name : session.conversationTitle
+        }
+        agentBadge={
+          workflowAgent
+            ? {
+                label: workflowAgent.type,
+                color: AGENT_REGISTRY[workflowAgent.type]?.color,
+              }
+            : undefined
+        }
+        currentConversationId={currentConversationId}
+        currentTaskName={currentTaskName}
+        contextUsage={contextUsage}
+        chatTokens={chatStats.tokens}
+        chatRequests={chatStats.requests}
+        isSearchOpen={ui.isSearchOpen}
+        setIsSearchOpen={ui.setIsSearchOpen}
+        searchQuery={ui.searchQuery}
+        setSearchQuery={ui.setSearchQuery}
+        onCopyAsMarkdown={handleCopyAsMarkdown}
+        onCopyAsJson={handleCopyAsJson}
+        onDeleteConversation={() => setConfirmDelete(true)}
+        onExportAsJson={handleExportAsJson}
+      />
+      <DeleteAgentConfirmDrawer
+        open={confirmDelete}
+        icon={<span className="codicon codicon-trash" />}
+        title="Delete conversation?"
+        description="This conversation will be permanently deleted."
+        confirmLabel="Delete"
+        tone="danger"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          handleDeleteConversation();
+        }}
+      />
+    </>
   );
 };
 

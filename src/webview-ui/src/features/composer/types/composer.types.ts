@@ -61,8 +61,10 @@ export interface ComposerProps {
   conversationToolFormat?: ToolFormat;
   onConversationUseSkillToggle?: () => void;
   onConversationToolFormatToggle?: () => void;
-  multiAgentEnabled?: boolean;
-  onMultiAgentToggle?: () => void;
+  workflowMode?: import("@/features/chat/agents/agent.registry").WorkflowModeId;
+  onWorkflowModeChange?: (
+    mode: import("@/features/chat/agents/agent.registry").WorkflowModeId,
+  ) => void;
 }
 
 export interface ToggleButtonProps {

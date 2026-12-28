@@ -1,0 +1,6 @@
+import { ORCHESTRATOR_META } from "../../agent-metas";
+import { TOOL_REGISTRY } from "../tools/tool-names";
+
+export const LONG_COMMAND_RULE = `- **LONG-COMMAND-CONFIRM**: Before any very long-running command (e.g. flutter test, flutter build, a full test suite, a full or release build, e2e tests, gradle/cargo full builds, docker build), do NOT run it. First ${TOOL_REGISTRY.sendMessage.id} to the ${ORCHESTRATOR_META.id} (TYPE: QUESTION, STATUS: BLOCKED) with the exact command, why it is needed and the estimated duration, then end the turn. Run it only if the reply lists that command under LONG_COMMAND_APPROVED. If declined, skip it and report the check as not run. This applies even when the PLAN or VERIFY lists the command. Quick file-scoped checks (type check, lint) need no approval.`;
+
+export const ORCHESTRATOR_LONG_COMMAND_RULE = `- **LONG-COMMAND-RELAY**: When an agent asks to run a very long-running command, ask the user through the question UI (confirm) with the command, reason and estimated duration. Never approve it yourself. Then ${TOOL_REGISTRY.sendMessage.id} the answer back to that agent: LONG_COMMAND_APPROVED: <exact command>, or DECLINED.`;

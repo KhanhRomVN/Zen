@@ -1,1 +1,0 @@
-export const ORCHESTRATOR_COLOR = '#A78BFA';

@@ -16,11 +16,6 @@ import * as vscode from "vscode";
 
 // ─── Class ──────────────────────────────────────────────────────────────
 export class AccountImportExportHandler {
-  /**
-   * Bước 1: Mở file dialog, đọc file, gọi /import/preview.
-   * Trả về preview data cho webview để hiển thị ImportReviewDrawer.
-   * Không insert gì vào DB.
-   */
   public async handlePreviewImport(
     message: any,
     webviewView: vscode.WebviewView,
@@ -58,8 +53,6 @@ export class AccountImportExportHandler {
       let accountsToPreview: any[];
 
       if (isSqlite) {
-        // SQLite: gọi preview với flag đặc biệt — backend đọc sqlite tự tìm accounts
-        // Tạm thời chưa support preview cho sqlite, import thẳng
         const response = await fetch(`${apiUrl}/v1/accounts/import`, {
           method: "POST",
           headers: buildHeaders(),
@@ -88,14 +81,12 @@ export class AccountImportExportHandler {
 
       accountsToPreview = parsed;
 
-      // Báo webview biết file đã chọn xong, đang gọi preview API
       webviewView.webview.postMessage({
         requestId: message.requestId,
         status: "analyzing",
         count: accountsToPreview.length,
       });
 
-      // Gọi preview endpoint
       const previewResponse = await fetch(
         `${apiUrl}/v1/accounts/import/preview`,
         {
@@ -106,7 +97,6 @@ export class AccountImportExportHandler {
       );
       const previewResult = await previewResponse.json();
 
-      // Trả về preview data kèm rawAccounts để dùng khi confirm
       webviewView.webview.postMessage({
         requestId: message.requestId,
         preview: previewResult,
@@ -121,10 +111,6 @@ export class AccountImportExportHandler {
     }
   }
 
-  /**
-   * Bước 2: Sau khi user confirm trong drawer, gọi /import với danh sách
-   * accounts đã được chọn (selectedAccounts từ webview).
-   */
   public async handleConfirmImport(
     message: any,
     webviewView: vscode.WebviewView,
@@ -135,7 +121,6 @@ export class AccountImportExportHandler {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    // Removed x-database-manager-id header as multi-DB support is deprecated
 
     try {
       const response = await fetch(`${apiUrl}/v1/accounts/import`, {

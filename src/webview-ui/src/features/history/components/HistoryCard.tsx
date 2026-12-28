@@ -1,3 +1,4 @@
+import { isOrchestratorAgent } from "@/features/chat/agents/agent.registry";
 /**
  * ------------------------------------------------------------------
  * HistoryCard
@@ -17,11 +18,12 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
-import React from 'react';
-import { createPortal } from 'react-dom';
+import { ORCHESTRATOR_AGENT } from "@/features/chat/agents/agent.registry";
+import React from "react";
+import { createPortal } from "react-dom";
 
 // ── UI ──
-import { Trash2, Copy, FolderOpen, Zap, Users } from 'lucide-react';
+import { Trash2, Copy, FolderOpen, Zap, Users } from "lucide-react";
 
 // ── Services ──
 import { extensionService } from "@/shared/platform/extension.service";
@@ -30,7 +32,7 @@ import { extensionService } from "@/shared/platform/extension.service";
 import { useWorkflowStore } from "@/features/chat/stores/workflow.store";
 
 // ── Types ──
-import { ConversationItem } from '../types/conversation_history.types';
+import { ConversationItem } from "../types/conversation_history.types";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface HistoryCardProps {
@@ -44,30 +46,30 @@ interface HistoryCardProps {
 }
 
 // ─── Constants ──────────────────────────────────────────────────────────
-const STYLE_ID = 'history-card-styles';
+const STYLE_ID = "history-card-styles";
 
 const FAVICON_DOMAINS: Array<[string[], string]> = [
-  [['openai', 'chatgpt', 'gpt'], 'openai.com'],
-  [['anthropic', 'claude'], 'anthropic.com'],
-  [['google', 'gemini'], 'google.com'],
-  [['openrouter'], 'openrouter.ai'],
-  [['deepseek'], 'deepseek.com'],
-  [['grok', 'xai', 'x.ai'], 'x.ai'],
-  [['zenmux'], 'zenmux.ai'],
-  [['moonshot', 'kimi'], 'moonshot.cn'],
-  [['qwen', 'alibaba', 'aliyun', 'dashscope'], 'qwen.ai'],
-  [['groq'], 'groq.com'],
-  [['mistral'], 'mistral.ai'],
-  [['glm', 'zai', 'z-ai', 'zhipu', 'bigmodel'], 'bigmodel.cn'],
-  [['cohere'], 'cohere.com'],
-  [['perplexity'], 'perplexity.ai'],
-  [['together'], 'together.ai'],
-  [['fireworks'], 'fireworks.ai'],
-  [['meta', 'llama'], 'meta.com'],
-  [['siliconflow'], 'siliconflow.cn'],
-  [['baichuan'], 'baichuan-ai.com'],
-  [['minimax'], 'minimaxi.com'],
-  [['01wanwu', 'yi-'], '01.ai'],
+  [["openai", "chatgpt", "gpt"], "openai.com"],
+  [["anthropic", "claude"], "anthropic.com"],
+  [["google", "gemini"], "google.com"],
+  [["openrouter"], "openrouter.ai"],
+  [["deepseek"], "deepseek.com"],
+  [["grok", "xai", "x.ai"], "x.ai"],
+  [["zenmux"], "zenmux.ai"],
+  [["moonshot", "kimi"], "moonshot.cn"],
+  [["qwen", "alibaba", "aliyun", "dashscope"], "qwen.ai"],
+  [["groq"], "groq.com"],
+  [["mistral"], "mistral.ai"],
+  [["glm", "zai", "z-ai", "zhipu", "bigmodel"], "bigmodel.cn"],
+  [["cohere"], "cohere.com"],
+  [["perplexity"], "perplexity.ai"],
+  [["together"], "together.ai"],
+  [["fireworks"], "fireworks.ai"],
+  [["meta", "llama"], "meta.com"],
+  [["siliconflow"], "siliconflow.cn"],
+  [["baichuan"], "baichuan-ai.com"],
+  [["minimax"], "minimaxi.com"],
+  [["01wanwu", "yi-"], "01.ai"],
 ];
 
 const CARD_CSS = `
@@ -113,9 +115,9 @@ const CARD_CSS = `
 // ─── Helpers (pure) ─────────────────────────────────────────────────────
 /** Chèn CSS dùng chung vào document.head đúng 1 lần cho mọi card. */
 const ensureStyles = () => {
-  if (typeof document === 'undefined' || document.getElementById(STYLE_ID))
+  if (typeof document === "undefined" || document.getElementById(STYLE_ID))
     return;
-  const el = document.createElement('style');
+  const el = document.createElement("style");
   el.id = STYLE_ID;
   el.textContent = CARD_CSS;
   document.head.appendChild(el);
@@ -123,40 +125,40 @@ const ensureStyles = () => {
 
 /** Màu token theo ngưỡng sử dụng. */
 const getTokenTone = (n: number): string => {
-  if (n >= 500000) return '#ef4444';
-  if (n >= 100000) return '#f97316';
-  if (n >= 50000) return '#ca8a04';
-  if (n >= 10000) return '#16a34a';
-  return '#6366f1';
+  if (n >= 500000) return "#ef4444";
+  if (n >= 100000) return "#f97316";
+  if (n >= 50000) return "#ca8a04";
+  if (n >= 10000) return "#16a34a";
+  return "#6366f1";
 };
 
 const formatTokens = (n: number): string => {
-  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
-  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+  if (n >= 1000) return (n / 1000).toFixed(1) + "k";
   return String(n);
 };
 
 /** Tách nội dung người dùng khỏi wrapper XML của prompt. */
 const parseUserContent = (raw: string): string => {
-  const content = raw || '';
+  const content = raw || "";
   const match = content.match(
     /## User Message\n<user-message>\n([\s\S]*?)\n<\/user-message>/,
   );
   if (match) return match[1];
   let cleaned = content
-    .replace(/^<user-message>\n?/, '')
-    .replace(/\n?<\/user-message>[\s\S]*$/, '');
-  if (cleaned.startsWith('```') && cleaned.includes('```', 3)) {
-    cleaned = cleaned.split('```')[1]?.trim() || cleaned;
+    .replace(/^<user-message>\n?/, "")
+    .replace(/\n?<\/user-message>[\s\S]*$/, "");
+  if (cleaned.startsWith("```") && cleaned.includes("```", 3)) {
+    cleaned = cleaned.split("```")[1]?.trim() || cleaned;
   }
-  return cleaned || '';
+  return cleaned || "";
 };
 
-const pad2 = (n: number) => n.toString().padStart(2, '0');
+const pad2 = (n: number) => n.toString().padStart(2, "0");
 
 /** "Just now", "2m ago", "Yesterday 12:30", "dd/mm/yy hh:mm" */
 const formatTimeText = (timestamp: number): string => {
-  if (!timestamp) return '';
+  if (!timestamp) return "";
   const minutes = Math.floor((Date.now() - timestamp) / 60000);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
@@ -164,7 +166,7 @@ const formatTimeText = (timestamp: number): string => {
   const hhmm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
   if (days === 0) {
-    if (hours === 0) return minutes <= 0 ? 'Just now' : `${minutes}m ago`;
+    if (hours === 0) return minutes <= 0 ? "Just now" : `${minutes}m ago`;
     return `${hours}h ago`;
   }
   if (days === 1) return `Yesterday ${hhmm}`;
@@ -173,7 +175,7 @@ const formatTimeText = (timestamp: number): string => {
 };
 
 const getFaviconUrlSync = (pid: string): string => {
-  if (!pid) return '';
+  if (!pid) return "";
   const lower = pid.toLowerCase();
   const hit = FAVICON_DOMAINS.find(([keys]) =>
     keys.some((k) => lower.includes(k)),
@@ -181,7 +183,6 @@ const getFaviconUrlSync = (pid: string): string => {
   const domain = hit ? hit[1] : `${lower}.com`;
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 };
-
 
 // ─── Component ──────────────────────────────────────────────────────────
 const HistoryCard: React.FC<HistoryCardProps> = ({
@@ -212,13 +213,16 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
   // ── Derived ──
   const userContent = React.useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === 'user') return parseUserContent(messages[i].content);
+      if (messages[i].role === "user")
+        return parseUserContent(messages[i].content);
     }
-    return '';
+    return "";
   }, [messages]);
 
   const subUsageMap = useWorkflowStore((s) =>
-    item.workflowAgentId === 'orchestrator' ? s.agentUsage[item.id] : undefined,
+    isOrchestratorAgent(item.workflowAgentId)
+      ? s.agentUsage[item.id]
+      : undefined,
   );
   // Tổng token/msg của mọi sub-agent thuộc hội thoại này, kể cả agent đã bị delete_agent
   const subUsage = React.useMemo(() => {
@@ -235,13 +239,13 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
   const totalMsgs = React.useMemo(() => {
     const own = !messages.length
       ? (item.messageCount ?? 0)
-      : messages.filter((m: any) => m.role === 'user' || !m.isError).length;
+      : messages.filter((m: any) => m.role === "user" || !m.isError).length;
     return own + subUsage.msgs;
   }, [messages, item.messageCount, subUsage.msgs]);
 
   const messagesModel = React.useMemo(() => {
     const m = messages.find(
-      (x: any) => x.role === 'assistant' && (x.modelId || x.providerId),
+      (x: any) => x.role === "assistant" && (x.modelId || x.providerId),
     );
     return {
       providerId: (m?.providerId as string) || null,
@@ -249,7 +253,8 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     };
   }, [messages]);
 
-  const providerId = item.providerId || item.provider || messagesModel.providerId;
+  const providerId =
+    item.providerId || item.provider || messagesModel.providerId;
   const modelId = item.modelId || messagesModel.modelId;
   const favicon = providerId
     ? providerFavicons?.[providerId] || getFaviconUrlSync(providerId)
@@ -259,16 +264,16 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
   const tokens = (item.totalTokenUsage ?? 0) + subUsage.tokens;
   const tone = getTokenTone(tokens);
   const agentCount = useWorkflowStore((s) =>
-    item.workflowAgentId === 'orchestrator'
+    isOrchestratorAgent(item.workflowAgentId)
       ? s.agents.filter(
-          (a) => a.id !== 'orchestrator' && a.conversationId === item.id,
+          (a) => a.id !== ORCHESTRATOR_AGENT.id && a.conversationId === item.id,
         ).length + 1
       : 0,
   );
 
   const timestamp = item.lastModified || item.timestamp || item.createdAt || 0;
   const timeText = formatTimeText(timestamp);
-  const displayTitle = item.title || userContent || item.preview || 'Untitled';
+  const displayTitle = item.title || userContent || item.preview || "Untitled";
 
   // ── Callbacks ──
   // Lazy load messages only when user hovers, focuses or clicks
@@ -276,7 +281,6 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     if (shouldLoad || isLoadingMessages || messages.length > 0) return;
     setShouldLoad(true);
   }, [shouldLoad, isLoadingMessages, messages.length]);
-
 
   // ── Effects ──
   React.useLayoutEffect(() => {
@@ -299,12 +303,12 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
     setMessageFetchError(null);
     const requestId = `hist-card-${Date.now()}`;
     extensionService.postMessage({
-      command: 'getConversation',
+      command: "getConversation",
       conversationId: item.id,
       requestId,
     });
 
-    const dispose = extensionService.onEvent('conversationResult', (data) => {
+    const dispose = extensionService.onEvent("conversationResult", (data) => {
       if (data.requestId !== requestId) return;
       dispose();
       if (data.data?.messages) {
@@ -316,7 +320,7 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
           });
         }
       } else {
-        setMessageFetchError('No messages found');
+        setMessageFetchError("No messages found");
       }
       setIsLoadingMessages(false);
     });
@@ -335,10 +339,9 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
   // Đóng context menu khi click ra ngoài
   React.useEffect(() => {
     const close = () => setMenuVisible(false);
-    if (menuVisible) document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
+    if (menuVisible) document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
   }, [menuVisible]);
-
 
   // ── Handlers ──
   const handleOpen = () => {
@@ -349,23 +352,23 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
   const handleCopyContent = () => {
     const requestId = `copy-${Date.now()}`;
     extensionService.postMessage({
-      command: 'getConversation',
+      command: "getConversation",
       conversationId: item.id,
       requestId,
     });
-    const dispose = extensionService.onEvent('conversationResult', (data) => {
+    const dispose = extensionService.onEvent("conversationResult", (data) => {
       if (data.requestId !== requestId) return;
       dispose();
       if (data.data?.messages) {
         const text = data.data.messages
           .map((msg: any) => {
             const content =
-              msg.role === 'user'
+              msg.role === "user"
                 ? parseUserContent(msg.content) || msg.content
                 : msg.content;
             return `[${String(msg.role).toUpperCase()}]\n${content}`;
           })
-          .join('\n\n');
+          .join("\n\n");
         navigator.clipboard.writeText(text.trim());
       }
     });
@@ -374,7 +377,7 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
 
   const handleOpenConversationFolder = () => {
     extensionService.postMessage({
-      command: 'openConversationFolder',
+      command: "openConversationFolder",
       conversationId: item.id,
     });
   };
@@ -382,19 +385,19 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
   const menuItems = [
     {
       icon: <Trash2 size={13} />,
-      label: 'Delete conversation',
+      label: "Delete conversation",
       danger: true,
       action: (e: React.MouseEvent) => onDelete(item.id, e),
     },
     {
       icon: <Copy size={13} />,
-      label: 'Copy content',
+      label: "Copy content",
       danger: false,
       action: () => handleCopyContent(),
     },
     {
       icon: <FolderOpen size={13} />,
-      label: 'Open conversation folder',
+      label: "Open conversation folder",
       danger: false,
       action: () => handleOpenConversationFolder(),
     },
@@ -402,16 +405,16 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
 
   // ── Render ──
   return (
-    <div className='hc-root'>
+    <div className="hc-root">
       <div
         ref={cardRef}
-        className={`hc-card${selected ? ' selected' : ''}`}
-        aria-current={selected ? 'true' : undefined}
-        role='button'
+        className={`hc-card${selected ? " selected" : ""}`}
+        aria-current={selected ? "true" : undefined}
+        role="button"
         tabIndex={0}
         onClick={handleOpen}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             handleOpen();
           }
@@ -425,33 +428,33 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
           setMenuVisible(true);
         }}
       >
-        <span className='hc-accent' />
+        <span className="hc-accent" />
 
         {/* Avatar provider */}
-        <div className='hc-avatar'>
+        <div className="hc-avatar">
           {showFavicon ? (
             <img
               src={favicon as string}
-              alt=''
+              alt=""
               onError={() => setFailedFavicon(favicon)}
             />
           ) : (
-            (providerId || '?').charAt(0).toUpperCase()
+            (providerId || "?").charAt(0).toUpperCase()
           )}
         </div>
 
-        <div className='hc-body'>
+        <div className="hc-body">
           {/* Row 1: tiêu đề + thời gian / hành động nhanh */}
-          <div className='hc-row'>
-            <span className='hc-title'>{displayTitle}</span>
-            <div className='hc-side'>
-              <span className='hc-time'>{timeText}</span>
-              <div className='hc-actions'>
+          <div className="hc-row">
+            <span className="hc-title">{displayTitle}</span>
+            <div className="hc-side">
+              <span className="hc-time">{timeText}</span>
+              <div className="hc-actions">
                 <button
-                  type='button'
-                  className='hc-icon-btn'
-                  title='Copy content'
-                  aria-label='Copy content'
+                  type="button"
+                  className="hc-icon-btn"
+                  title="Copy content"
+                  aria-label="Copy content"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleCopyContent();
@@ -460,10 +463,10 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
                   <Copy size={12} />
                 </button>
                 <button
-                  type='button'
-                  className='hc-icon-btn danger'
-                  title='Delete conversation'
-                  aria-label='Delete conversation'
+                  type="button"
+                  className="hc-icon-btn danger"
+                  title="Delete conversation"
+                  aria-label="Delete conversation"
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(item.id, e);
@@ -476,22 +479,22 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
           </div>
 
           {/* Row 2: model, tổng msg, badges */}
-          <div className='hc-row hc-meta'>
-            {modelId && <span className='hc-model'>{modelId}</span>}
-            <span className='hc-stat' title='Total messages'>
+          <div className="hc-row hc-meta">
+            {modelId && <span className="hc-model">{modelId}</span>}
+            <span className="hc-stat" title="Total messages">
               {totalMsgs} msg
             </span>
-            <span className='hc-spacer' />
+            <span className="hc-spacer" />
             {agentCount > 0 && (
-              <span className='hc-agents' title={`${agentCount} agents`}>
+              <span className="hc-agents" title={`${agentCount} agents`}>
                 <Users size={9} />
-                {agentCount} {agentCount === 1 ? 'agent' : 'agents'}
+                {agentCount} {agentCount === 1 ? "agent" : "agents"}
               </span>
             )}
             {tokens > 0 && (
               <span
-                className='hc-token'
-                style={{ '--tone': tone } as React.CSSProperties}
+                className="hc-token"
+                style={{ "--tone": tone } as React.CSSProperties}
                 title={`${tokens.toLocaleString()} tokens`}
               >
                 <Zap size={9} />
@@ -502,12 +505,11 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
         </div>
       </div>
 
-
       {/* Context menu */}
       {menuVisible &&
         createPortal(
           <div
-            className='hc-menu'
+            className="hc-menu"
             style={{
               top: Math.min(menuPosition.y, window.innerHeight - 140),
               left: Math.min(menuPosition.x, window.innerWidth - 200),
@@ -516,8 +518,8 @@ const HistoryCard: React.FC<HistoryCardProps> = ({
             {menuItems.map((m) => (
               <button
                 key={m.label}
-                type='button'
-                className={`hc-menu-item${m.danger ? ' danger' : ''}`}
+                type="button"
+                className={`hc-menu-item${m.danger ? " danger" : ""}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMenuVisible(false);

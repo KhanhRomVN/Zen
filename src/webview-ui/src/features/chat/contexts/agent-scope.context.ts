@@ -15,6 +15,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
+import { ORCHESTRATOR_AGENT } from "../agents/agent.registry";
 import { createContext, useContext } from "react";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
@@ -34,4 +35,4 @@ export const useAgentScope = () => useContext(AgentScopeContext);
 
 // ─── Functions ──────────────────────────────────────────────────────────
 export const isSubAgentScope = (scope: AgentScope) =>
-  !!scope.agentId && scope.agentId !== "orchestrator";
+  !!scope.agentId && scope.agentId !== ORCHESTRATOR_AGENT.id;

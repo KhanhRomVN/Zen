@@ -16,7 +16,9 @@
 // ── Utils ──
 import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
 import type { ToolFormat } from '@/shared/types/tool-format';
-import { getAllToolTypes } from "../../tools/tool-tag.registry";
+import { getToolDef } from "../../registries/tool_catalog";
+import { getAllToolTypes } from "../../registries/tool_catalog";
+import { escapeXmlText } from "../../utils/html_entities_decoder.util";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 export type DeepseekToolFormat = ToolFormat;
@@ -132,14 +134,16 @@ const stringifyParam = (v: unknown): string =>
 
 const toXml = (call: DsmlToolCall): string => {
   const { tool, params } = call;
-  if (tool === "conversation_title") {
-    return `<conversation_title>${stringifyParam(params.title ?? "")}</conversation_title>`;
-  }
-  if (tool === "read_skill") {
-    return `<read_skill>${stringifyParam(params.skill_id ?? "")}</read_skill>`;
+  const def = getToolDef(tool);
+  // UI blocks (có fromJson) có thể chứa XML lồng nhau nên không escape
+  const encode = (v: unknown): string =>
+    def?.fromJson ? stringifyParam(v) : escapeXmlText(stringifyParam(v));
+  const valueParam = def?.xmlValueParam;
+  if (valueParam) {
+    return `<${tool}>${encode(params[valueParam] ?? "")}</${tool}>`;
   }
   const inner = Object.entries(params)
-    .map(([k, v]) => `<${k}>${stringifyParam(v)}</${k}>`)
+    .map(([k, v]) => `<${k}>${encode(v)}</${k}>`)
     .join("");
   return `<${tool}>${inner}</${tool}>`;
 };

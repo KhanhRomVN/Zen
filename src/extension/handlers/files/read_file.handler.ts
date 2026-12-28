@@ -411,17 +411,7 @@ export class ReadFileHandler {
       const securityCheck = SecurityValidator.validatePath(
         absPath.fsPath,
         false,
-        message.allowSensitive === true,
       );
-      if (securityCheck.sensitive) {
-        webviewView.webview.postMessage({
-          command: "fileContent",
-          requestId: message.requestId,
-          sensitive: true,
-          error: securityCheck.reason,
-        });
-        return;
-      }
       if (!securityCheck.safe)
         throw new Error(securityCheck.reason || "Security validation failed");
 

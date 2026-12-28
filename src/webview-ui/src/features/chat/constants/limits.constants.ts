@@ -1,0 +1,1 @@
+export const MAX_READ_LINES_PER_TURN = 1500;
