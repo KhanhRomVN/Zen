@@ -92,6 +92,7 @@ export interface ToolDefinition extends ToolLogic {
   xmlValueParam?: string;
   icon?: { Icon: LucideIcon; color: string };
   endsResponse?: boolean;
+  requiresUserAction?: boolean;
   blocksWhileRunning?: boolean;
   /** null: tag chưa có nội dung hợp lệ. */
   fromXml?: (inner: string, rawXml: string) => ContentBlock | null;

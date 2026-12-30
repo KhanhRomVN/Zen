@@ -1,12 +1,11 @@
-import { isInteractionBlock } from "../../registries/tool_catalog";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { ToolAction } from "../../types/chat/response.types";
-import { Message } from "../../types/chat/message.types";
+import { isInteractionBlock } from '../../registries/tool_catalog';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ToolAction } from '../../types/chat/response.types';
+import { Message } from '../../types/chat/message.types';
 
-
-import { isToolClickable } from "../../registries/tool_catalog";
-import { isQuestionFullyAnswered } from "../../blocks/question/question-draft";
-import { extensionService } from "@/shared/platform/extension.service";
+import { getToolDef, isToolClickable } from '../../registries/tool_catalog';
+import { isQuestionFullyAnswered } from '../../blocks/question/question-draft';
+import { extensionService } from '@/shared/platform/extension.service';
 
 interface UseToolActionsProps {
   onSendToolRequest?: (
@@ -29,15 +28,16 @@ export const useToolActions = ({
 }: UseToolActionsProps) => {
   const [dispatchedActionIds, setDispatchedActionIds] = useState<Set<string>>(new Set());
   const [failedActions, setFailedActions] = useState<Set<string>>(new Set());
-  const [rejectedActions, setRejectedActions] = useState<Set<string>>(
-    new Set(),
-  );
+  const [rejectedActions, setRejectedActions] = useState<Set<string>>(new Set());
   const scheduledActionIdsRef = useRef<Set<string>>(new Set());
   const prevConversationIdRef = useRef<string | null>(null);
 
   // P0-06 FIX: Reset state when conversationId changes
   useEffect(() => {
-    if (prevConversationIdRef.current !== null && prevConversationIdRef.current !== conversationId) {
+    if (
+      prevConversationIdRef.current !== null &&
+      prevConversationIdRef.current !== conversationId
+    ) {
       setDispatchedActionIds(new Set());
       setFailedActions(new Set());
       setRejectedActions(new Set());
@@ -46,8 +46,6 @@ export const useToolActions = ({
     }
     prevConversationIdRef.current = conversationId;
   }, [conversationId]);
-
-
 
   // Load initially clicked actions from message history
   const loadHistoryPrevLengthRef = useRef(0);
@@ -76,9 +74,7 @@ export const useToolActions = ({
 
     if (historicalClicked.size > 0) {
       setDispatchedActionIds((prev) => {
-        const hasNew = Array.from(historicalClicked).some(
-          (id) => !prev.has(id),
-        );
+        const hasNew = Array.from(historicalClicked).some((id) => !prev.has(id));
         if (hasNew) {
           const next = new Set(prev);
           historicalClicked.forEach((id) => next.add(id));
@@ -89,9 +85,7 @@ export const useToolActions = ({
     }
     if (historicalRejected.size > 0) {
       setRejectedActions((prev) => {
-        const hasNew = Array.from(historicalRejected).some(
-          (id) => !prev.has(id),
-        );
+        const hasNew = Array.from(historicalRejected).some((id) => !prev.has(id));
         if (hasNew) {
           const next = new Set(prev);
           historicalRejected.forEach((id) => next.add(id));
@@ -106,7 +100,7 @@ export const useToolActions = ({
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const { command, actionId } = event.data ?? {};
-      if (command === "markActionClicked" && actionId) {
+      if (command === 'markActionClicked' && actionId) {
         setDispatchedActionIds((prev: Set<string>) => {
           const newSet = new Set(prev);
           newSet.add(actionId);
@@ -115,7 +109,7 @@ export const useToolActions = ({
         });
       }
 
-      if (command === "markActionFailed" && actionId) {
+      if (command === 'markActionFailed' && actionId) {
         // Mark as clicked AND failed
         setDispatchedActionIds((prev: Set<string>) => {
           const newSet = new Set(prev);
@@ -126,19 +120,13 @@ export const useToolActions = ({
         setFailedActions((prev: Set<string>) => new Set(prev).add(actionId));
       }
 
-      if (command === "markActionRejected" && actionId) {
+      if (command === 'markActionRejected' && actionId) {
         setRejectedActions((prev: Set<string>) => new Set(prev).add(actionId));
       }
     };
 
-    const disposers = [
-      "markActionClicked",
-      "markActionFailed",
-      "markActionRejected",
-    ].map((event) =>
-      extensionService.onEvent(event, (data) =>
-        handleMessage({ data } as MessageEvent),
-      ),
+    const disposers = ['markActionClicked', 'markActionFailed', 'markActionRejected'].map((event) =>
+      extensionService.onEvent(event, (data) => handleMessage({ data } as MessageEvent)),
     );
     return () => disposers.forEach((dispose) => dispose());
   }, []);
@@ -146,18 +134,13 @@ export const useToolActions = ({
   const lastSingleClickRef = useRef(new Map<string, number>());
 
   const handleToolClick = useCallback(
-    (
-      actionOrActions: ToolAction | ToolAction[],
-      message: Message,
-      actionIndex: number,
-    ) => {
+    (actionOrActions: ToolAction | ToolAction[], message: Message, actionIndex: number) => {
       if (!onSendToolRequest) {
         return;
       }
 
       const actionIdBase = `${message.id}-action-`;
       const actionId = `${actionIdBase}${actionIndex}`;
-
 
       if (Array.isArray(actionOrActions)) {
         // 🔧 FIX: When user clicks on a merged action group, only send the SINGLE action at actionIndex
@@ -167,14 +150,11 @@ export const useToolActions = ({
         );
 
         if (!targetAction) {
-          console.warn(
-            `[Zen][handleToolClick] Cannot find action at index ${actionIndex}`,
-            {
-              actionIndex,
-              availableIndices: actionOrActions.map((a: any) => a._index),
-              messageId: message.id,
-            },
-          );
+          console.warn(`[Zen][handleToolClick] Cannot find action at index ${actionIndex}`, {
+            actionIndex,
+            availableIndices: actionOrActions.map((a: any) => a._index),
+            messageId: message.id,
+          });
           return;
         }
 
@@ -247,7 +227,7 @@ export const useToolActions = ({
     }
 
     const lastMessage = parsedMessages[parsedMessages.length - 1];
-    if (lastMessage.role !== "assistant") {
+    if (lastMessage.role !== 'assistant') {
       return;
     }
     if (lastMessage.isCancelled) {
@@ -267,8 +247,6 @@ export const useToolActions = ({
     lastMessage.parsed.actions.forEach((action: ToolAction, idx: number) => {
       const actionId = `${lastMessage.id}-action-${idx}`;
 
-
-
       // Has it completed running/cancelled?
       if (
         dispatchedActionIds.has(actionId) ||
@@ -281,7 +259,7 @@ export const useToolActions = ({
       // SEQUENTIAL BLOCK CHECK:
       // Find this action's position in contentBlocks to check for preceding unanswered questions or tools
       const actionBlockIdx = contentBlocks.findIndex(
-        (b: any) => b.type === "tool" && b.actionIndex === idx,
+        (b: any) => b.type === 'tool' && b.actionIndex === idx,
       );
 
       const isBlocked =
@@ -290,7 +268,7 @@ export const useToolActions = ({
           if (isInteractionBlock(prevBlock.type) && !prevBlock.optional) {
             return !isQuestionFullyAnswered(selectedOption);
           }
-          if (prevBlock.type === "tool") {
+          if (prevBlock.type === 'tool') {
             const prevActionId = `${lastMessage.id}-action-${prevBlock.actionIndex}`;
             return (
               !dispatchedActionIds.has(prevActionId) &&
@@ -300,7 +278,7 @@ export const useToolActions = ({
           return false;
         });
 
-      if (isBlocked) {
+      if (isBlocked || getToolDef(action.type)?.requiresUserAction) {
         return;
       }
 

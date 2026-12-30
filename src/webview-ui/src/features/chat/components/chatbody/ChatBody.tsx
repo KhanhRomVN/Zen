@@ -450,6 +450,24 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
                 canRegenerate,
                 showMetadataBar,
               });
+            // tool đã ghim bên ngoài thì không render lại trong ToolGroupSection
+            const renderInGroup: typeof renderOne = (message, index, inSection, filter, skip) => {
+              if (
+                !inSection ||
+                isProcessing ||
+                !slowToolIndexes.size ||
+                message.id !== messages[messages.length - 1]?.id
+              ) {
+                return renderOne(message, index, inSection, filter, skip);
+              }
+              return renderOne(
+                message,
+                index,
+                true,
+                (idx) => !slowToolIndexes.has(idx) && (!filter || filter(idx)),
+                skip,
+              );
+            };
             const splitByMarkdown = createMarkdownSplitter({
               messages,
               visibleMessages,
@@ -461,7 +479,7 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
               onRevertConversation,
               conversationId,
               canRegenerate,
-              renderOne,
+              renderOne: renderInGroup,
             });
 
             const nodes = buildGroupNodes({
@@ -479,7 +497,7 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
               onRevertConversation,
               conversationId,
               canRegenerate,
-              renderOne,
+              renderOne: renderInGroup,
               renderQuestionRow,
               renderIncoming,
               splitByMarkdown,

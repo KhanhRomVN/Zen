@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getToolDef } from "../../registries/tool_catalog";
 
 const SLOW_TOOL_MS = 60_000;
 
@@ -14,7 +15,7 @@ export const useSlowTools = (
   const startedAtRef = useRef(new Map<string, number>());
 
   const last = messages[messages.length - 1];
-  const running: { id: string; index: number }[] = [];
+  const running: { id: string; index: number; immediate?: boolean }[] = [];
   if (!isRestored && last?.role === "assistant" && !last.isCancelled) {
     (last.parsed?.actions ?? []).forEach((action: any, index: number) => {
       const id = `${last.id}-action-${index}`;
@@ -24,7 +25,11 @@ export const useSlowTools = (
       const output = toolOutputs?.[id];
       if (output && !(output.terminalId && !output.done && !output.isError))
         return;
-      running.push({ id, index });
+      running.push({
+        id,
+        index,
+        immediate: getToolDef(action.type)?.requiresUserAction,
+      });
     });
   }
   const runningKey = running.map((r) => r.id).join(",");
@@ -48,7 +53,9 @@ export const useSlowTools = (
   return new Set(
     running
       .filter(
-        (r) => now - (startedAtRef.current.get(r.id) ?? now) >= SLOW_TOOL_MS,
+        (r) =>
+          r.immediate ||
+          now - (startedAtRef.current.get(r.id) ?? now) >= SLOW_TOOL_MS,
       )
       .map((r) => r.index),
   );

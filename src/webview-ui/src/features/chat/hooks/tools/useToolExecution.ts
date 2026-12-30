@@ -1,30 +1,27 @@
-import { getToolDef } from "../../registries/tool_catalog";
-import { DEFAULT_TOOL_FORMAT } from "@/shared/types/tool-format";
-import type { ToolFormat } from "@/shared/types/tool-format";
-import { useState, useRef, useCallback, useEffect } from "react";
-import { Message } from "../../types/chat/message.types";
+import { getToolDef } from '../../registries/tool_catalog';
+import { DEFAULT_TOOL_FORMAT } from '@/shared/types/tool-format';
+import type { ToolFormat } from '@/shared/types/tool-format';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { Message } from '../../types/chat/message.types';
 
-import { parseAIResponse } from "../../processing/parsers/response/response.parser";
-import { buildUnparsedSegmentsWarning } from "../../processing/validators/response.validator";
-import { isToolClickable, getToolTimeout } from "../../registries/tool_catalog";
-import { isQuestionFullyAnswered } from "../../blocks/question/question-draft";
-import { countTokens } from "@/shared/utils/tokenizer.util";
-import { useToolHostEvents } from "./useToolHostEvents";
-import {
-  extensionService,
-  messageDispatcher,
-} from "@/shared/platform/extension.service";
-import { EXECUTION_STATUS } from "../../constants/execution-status.constants";
-import { getToolExecutor } from "../../services/tool_loader.service";
-import { markActionStatus } from "../../utils/mark-action.util";
-import { ProviderConnectionTypeStore } from "../../stores/provider_connection_type.store";
+import { parseAIResponse } from '../../processing/parsers/response/response.parser';
+import { buildUnparsedSegmentsWarning } from '../../processing/validators/response.validator';
+import { isToolClickable, getToolTimeout } from '../../registries/tool_catalog';
+import { isQuestionFullyAnswered } from '../../blocks/question/question-draft';
+import { countTokens } from '@/shared/utils/tokenizer.util';
+import { useToolHostEvents } from './useToolHostEvents';
+import { extensionService, messageDispatcher } from '@/shared/platform/extension.service';
+import { EXECUTION_STATUS } from '../../constants/execution-status.constants';
+import { getToolExecutor } from '../../services/tool_loader.service';
+import { markActionStatus } from '../../utils/mark-action.util';
+import { ProviderConnectionTypeStore } from '../../stores/provider_connection_type.store';
 import type {
   ExecutableToolAction,
   ExecutorContext,
   ExecutorOptions,
-} from "../../types/tool/executor.types";
+} from '../../types/tool/executor.types';
 
-import type { ToolAction } from "../../types/chat/response.types";
+import type { ToolAction } from '../../types/chat/response.types';
 
 type ToolRequestAction = ToolAction & { actionId?: string; _index?: number };
 
@@ -36,9 +33,9 @@ const stripToolResultFormatting = (result: string): string => {
   let cleanOutput = result;
   const prefixMatch = result.match(/^\[.*?\] Result:\s*/);
   if (prefixMatch) cleanOutput = result.substring(prefixMatch[0].length);
-  if (cleanOutput.startsWith("```\n") && cleanOutput.endsWith("\n```"))
+  if (cleanOutput.startsWith('```\n') && cleanOutput.endsWith('\n```'))
     cleanOutput = cleanOutput.substring(4, cleanOutput.length - 4);
-  else if (cleanOutput.startsWith("```") && cleanOutput.endsWith("```"))
+  else if (cleanOutput.startsWith('```') && cleanOutput.endsWith('```'))
     cleanOutput = cleanOutput.substring(3, cleanOutput.length - 3);
   return cleanOutput;
 };
@@ -102,9 +99,7 @@ export const useToolExecution = ({
   const startedActionIdsRef = useRef<Set<string>>(new Set());
 
   const toolOutputsRef = useRef(toolOutputs);
-  const pendingToolResolvers = useRef<
-    Map<string, (result: string | null) => void>
-  >(new Map());
+  const pendingToolResolvers = useRef<Map<string, (result: string | null) => void>>(new Map());
   const commandStartTimes = useRef<Map<string, number>>(new Map());
   const earlyCommandResults = useRef<Map<string, any>>(new Map());
   const handleSendMessageRef = useRef(sendMessage);
@@ -165,10 +160,7 @@ export const useToolExecution = ({
   );
 
   const executeSingleAction = useCallback(
-    async (
-      action: ExecutableToolAction,
-      bypassIgnore: boolean = false,
-    ): Promise<string | null> => {
+    async (action: ExecutableToolAction, bypassIgnore: boolean = false): Promise<string | null> => {
       const context = buildExecutorContext(action.responseNumber);
       const options: ExecutorOptions = { bypassIgnore };
 
@@ -210,11 +202,11 @@ export const useToolExecution = ({
         /Result: Error - (MISSING_PARAMS|INVALID_XML|MALFORMED_TOOL|PARSE_ERROR):/.test(r),
       );
 
-      let finalContent = buffer.join("\n\n");
+      let finalContent = buffer.join('\n\n');
       if (selectedOption) {
         const questionTitle =
-          parsed.question?.type === "question" ? (parsed.question as any).title : "Question";
-        finalContent = `[question: "${questionTitle || "Question"}"] Answer: ${selectedOption}\n\n${finalContent}`;
+          parsed.question?.type === 'question' ? (parsed.question as any).title : 'Question';
+        finalContent = `[question: "${questionTitle || 'Question'}"] Answer: ${selectedOption}\n\n${finalContent}`;
       }
       const unparsedWarning = buildUnparsedSegmentsWarning(parsed);
       if (unparsedWarning) finalContent = `${finalContent}\n\n${unparsedWarning}`;
@@ -247,33 +239,31 @@ export const useToolExecution = ({
       isAutoTrigger: boolean = false,
     ) => {
       const responseNumber =
-        message.role === "assistant"
+        message.role === 'assistant'
           ? (messagesRef?.current?.filter(
-              (m) => m.role === "assistant" && m.timestamp <= message.timestamp,
+              (m) => m.role === 'assistant' && m.timestamp <= message.timestamp,
             ).length ?? undefined)
           : undefined;
 
-      const actions = (
-        Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions]
-      ).map((a, idx) => ({
-        ...a,
-        _index: a._index !== undefined ? a._index : idx,
-      }));
+      const actions = (Array.isArray(actionOrActions) ? actionOrActions : [actionOrActions]).map(
+        (a, idx) => ({
+          ...a,
+          _index: a._index !== undefined ? a._index : idx,
+        }),
+      );
 
       if (
         message.mcpToolCalls?.length ||
-        ProviderConnectionTypeStore.get(message.providerId) === "mcp"
+        ProviderConnectionTypeStore.get(message.providerId) === 'mcp'
       ) {
         for (const action of actions) {
-          const actionId =
-            action.actionId || `${message.id}-action-${action._index}`;
+          const actionId = action.actionId || `${message.id}-action-${action._index}`;
           const record: any = message.mcpToolCalls?.[action._index];
-          const isError =
-            !record || record.name !== action.type || !!record.is_error;
+          const isError = !record || record.name !== action.type || !!record.is_error;
           const output =
             record?.name === action.type
-              ? (record.output ?? "")
-              : "Tool call này không được thực thi qua MCP";
+              ? (record.output ?? '')
+              : 'Tool call này không được thực thi qua MCP';
           startedActionIdsRef.current.add(actionId);
           setToolOutputs((prev) => ({
             ...prev,
@@ -299,10 +289,12 @@ export const useToolExecution = ({
 
       for (let index = 0; index < actions.length; index++) {
         const action = actions[index];
-        const actionId =
-          action.actionId || `${message.id}-action-${action._index}`;
-
+        const actionId = action.actionId || `${message.id}-action-${action._index}`;
         const isAlreadyStarted = startedActionIdsRef.current.has(actionId);
+        if (isAutoTrigger && getToolDef(action.type)?.requiresUserAction) {
+          skippedCount++;
+          continue;
+        }
 
         // FIXED: Only skip if already clicked AND this is an auto-trigger
         // When manually clicked (hasActionId = true), we should NOT skip even if already in clickedActions
@@ -319,14 +311,11 @@ export const useToolExecution = ({
         if (!isToolClickable(action.type)) {
           result = `Output: [${action.type}] Tool execution blocked by permission policy.`;
         } else {
-          result = await executeSingleAction(
-            { ...action, actionId, responseNumber },
-            true,
-          );
+          result = await executeSingleAction({ ...action, actionId, responseNumber }, true);
         }
 
         if (result !== null) {
-          const isDisplayOnly = result === "__DISPLAY_ONLY__";
+          const isDisplayOnly = result === '__DISPLAY_ONLY__';
 
           if (!isDisplayOnly) {
             validResults.push(result);
@@ -356,8 +345,7 @@ export const useToolExecution = ({
                     version: (existing as any)?.version,
                     // Preserve originalError if this is a rejection and we already have an error
                     originalError:
-                      existing?.originalError ||
-                      (existing?.isError ? existing.output : undefined),
+                      existing?.originalError || (existing?.isError ? existing.output : undefined),
                   },
                 };
               });
@@ -389,9 +377,7 @@ export const useToolExecution = ({
         return;
       }
 
-      setExecutionState((prev) =>
-        prev.status === "error" ? prev : { ...prev, status: "done" },
-      );
+      setExecutionState((prev) => (prev.status === 'error' ? prev : { ...prev, status: 'done' }));
 
       // Merge buffer THỦ CÔNG trước để ref có giá trị ngay lập tức
       // (setAvailableToolResultsBuffer callback chạy bất đồng bộ, không dùng được cho flush)

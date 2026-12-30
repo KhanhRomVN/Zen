@@ -106,8 +106,14 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
   });
 
   // Params parsed from history lack the picked model, so read it back from the persisted tool result.
-  const saved = (output || nextUserMessage?.content || '')
-    .split(`(id: ${action.params?.agent_id}) with `)[1]
+  // id thật có thể mang hậu tố _2, _3 nên đọc từ kết quả tool
+  const resultText = output || nextUserMessage?.content || '';
+  const created = String(resultText).match(
+    new RegExp(`\\(id: (${action.params?.agent_id}(?:_\\d+)?)\\)`),
+  );
+  const createdId = created?.[1] ?? action.params?.agent_id;
+  const saved = String(resultText)
+    .split(`(id: ${createdId}) with `)[1]
     ?.match(/^([^/\s]+)\/(\S+) \(account: ([^,)]+)(?:, email: ([^)]+))?\)/);
 
   const effective: ModelSelection | null =
@@ -163,7 +169,7 @@ export const CreateAgentRenderer: React.FC<BaseRendererProps> = ({
     window.dispatchEvent(
       new CustomEvent(FOCUS_AGENT_PANEL_EVENT, {
         detail: {
-          agentId: action.params?.agent_id,
+          agentId: createdId,
           title: agentName,
         },
       }),

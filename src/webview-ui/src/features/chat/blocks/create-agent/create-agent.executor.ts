@@ -13,7 +13,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── Stores ──
-import { useWorkflowStore } from '../../stores/workflow.store';
+import { isAgentInCurrentWorkflow, useWorkflowStore } from '../../stores/workflow.store';
 
 // ── Types ──
 import type { ExecutableToolAction, ToolExecutor } from '../../types/tool/executor.types';
@@ -48,16 +48,22 @@ export class CreateAgentExecutor implements ToolExecutor {
     const fail = (msg: string) => `[create_agent] Result: Error - ${msg}`;
 
     if (p._validationError) return fail(p._validationError);
-    const { agent_id, agent_type, agent_name } = p;
-    if (!agent_id || !agent_type || !agent_name) {
+    const { agent_id: requestedId, agent_type, agent_name } = p;
+    if (!requestedId || !agent_type || !agent_name) {
       return fail(
-        `Missing required fields (type: ${agent_type}, name: ${agent_name}, id: ${agent_id})`,
+        `Missing required fields (type: ${agent_type}, name: ${agent_name}, id: ${requestedId})`,
       );
     }
 
     const store = useWorkflowStore.getState();
-    if (store.getAgent(agent_id)) {
-      return fail(`Agent id '${agent_id}' is already taken. Choose a different agent_id.`);
+    let agent_id = requestedId;
+    const existing = store.getAgent(agent_id);
+    if (existing) {
+      if (isAgentInCurrentWorkflow(existing)) {
+        return fail(`Agent id '${agent_id}' is already taken. Choose a different agent_id.`);
+      }
+      // id bị agent của cuộc trò chuyện khác giữ: thêm hậu tố thay vì báo lỗi
+      for (let n = 2; store.getAgent(agent_id); n++) agent_id = `${requestedId}_${n}`;
     }
 
     const typeLabel = `${agent_type.charAt(0).toUpperCase()}${agent_type.slice(1)}`;

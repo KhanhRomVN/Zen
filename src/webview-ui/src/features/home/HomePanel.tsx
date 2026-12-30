@@ -19,6 +19,7 @@ import { isOrchestratorAgent } from "@/features/chat/agents/agent.registry";
 import { ORCHESTRATOR_AGENT } from "@/features/chat/agents/agent.registry";
 import {
   getEntryAgentId,
+  WORKFLOW_MODES,
   type WorkflowModeId,
 } from "@/features/chat/agents/agent.registry";
 import type { ToolFormat } from "@/shared/types/tool-format";
@@ -171,8 +172,16 @@ const HomePanel: React.FC<HomePanelProps> = ({
     toolFormat: conversationToolFormat,
     toggleToolFormat: toggleConversationToolFormat,
   } = useToolFormatSettings(currentModel?.providerId, currentModel?.id);
-  const [workflowMode, setWorkflowMode] =
-    React.useState<WorkflowModeId>("standard");
+  // ASSUMED: nhớ mode dùng chung cho mọi workspace
+  const [workflowMode, setWorkflowMode] = React.useState<WorkflowModeId>(() => {
+    const saved = localStorage.getItem("zen-workflow-mode");
+    return WORKFLOW_MODES.some((mode) => mode.id === saved)
+      ? (saved as WorkflowModeId)
+      : "standard";
+  });
+  useEffect(() => {
+    localStorage.setItem("zen-workflow-mode", workflowMode);
+  }, [workflowMode]);
 
   // NOTE: Claude/anti-injection detection được xử lý nội bộ trong MessageInput
   // (tự đọc providers config + currentModel). Home panel không cần biết.

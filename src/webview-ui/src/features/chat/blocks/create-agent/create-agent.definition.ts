@@ -10,6 +10,7 @@ export const createAgentTool = {
   id: "create_agent" as const,
   icon: { Icon: UserPlus, color: "#4ec9b0" },
   endsResponse: true,
+  requiresUserAction: true,
   mcp: {
     title: "Create Agent",
     description:
@@ -42,7 +43,7 @@ export const createAgentTool = {
   title: "CREATE AGENT",
   timeout: TOOL_TIMEOUT.create,
   doc: {
-    description: `Create an agent. Required: agent_id (unique snake_case identifier: lowercase letters, digits and underscores, starting with a letter), agent_type (${SUB_AGENT_IDS.join("|")}) and agent_name (human-readable); nothing else. Choose an agent_id that is not used by any agent in list_agents; send_message and delete_agent address the agent by this id. The agent only becomes available in a later turn: end the turn right after this call with NO text after it (no markdown, no 'agent created' message: the agent does not exist yet and the result arrives next turn), then confirm with list_agents before send_message.`,
+    description: `Create an agent. Required: agent_id (unique snake_case identifier: lowercase letters, digits and underscores, starting with a letter), agent_type (${SUB_AGENT_IDS.join("|")}) and agent_name (human-readable); nothing else. Choose an agent_id that is not used by any agent in list_agents and is not in its reserved_ids; send_message and delete_agent address the agent by this id. The agent only becomes available in a later turn: end the turn right after this call with NO text after it (no markdown, no 'agent created' message: the agent does not exist yet and the result arrives next turn), then confirm with list_agents before send_message.`,
     examples: [
       {
         params: {

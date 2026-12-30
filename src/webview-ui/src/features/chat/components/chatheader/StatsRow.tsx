@@ -1,4 +1,5 @@
 import React from "react";
+import { create } from "zustand";
 import { formatCompactCount } from "@/shared/utils/tokenizer.util";
 import { Trash2, X } from "lucide-react";
 import DeleteAgentConfirmDrawer from "../DeleteAgentConfirmDrawer";
@@ -27,6 +28,10 @@ const SECTION_BORDER_TOP =
 const FOCUS_OUTLINE =
   "1px dashed var(--vscode-button-background, var(--vscode-textLink-foreground))";
 
+// mỗi agent panel có StatsRow riêng nên trạng thái mở phải dùng chung
+const useAgentListOpen = create(() => ({ open: false }));
+const setOpen = (open: boolean) => useAgentListOpen.setState({ open });
+
 export const StatsRow: React.FC<StatsBadgeProps> = (props) => {
   const { currentTotalTokenConv = 0, maxTotalTokenConv = 0 } = props;
   const agents = useWorkflowStore((s) => s.agents);
@@ -46,7 +51,8 @@ export const StatsRow: React.FC<StatsBadgeProps> = (props) => {
       ),
     [agents, openAgentIds, orchestratorConversationId],
   );
-  const [open, setOpen] = React.useState(false);
+  // ASSUMED: danh sách agent giữ nguyên khi chuyển, chỉ đóng khi bấm lại nút agents
+  const open = useAgentListOpen((s) => s.open);
   const [badgeFocused, setBadgeFocused] = React.useState(false);
   const [badgeHov, setBadgeHov] = React.useState(false);
   const [activeId, setActiveId] = React.useState<string>(ORCHESTRATOR_AGENT.id);
@@ -133,7 +139,6 @@ export const StatsRow: React.FC<StatsBadgeProps> = (props) => {
         detail: { agentId: row.id, title: row.title },
       }),
     );
-    setOpen(false);
   };
 
   const [pendingCloseId, setPendingCloseId] = React.useState<string | null>(
@@ -191,7 +196,7 @@ export const StatsRow: React.FC<StatsBadgeProps> = (props) => {
           <>
             <div style={{ flex: 1 }} />
             <button
-              onClick={() => setOpen((v) => !v)}
+              onClick={() => setOpen(!open)}
               onFocus={() => setBadgeFocused(true)}
               onBlur={() => setBadgeFocused(false)}
               onMouseEnter={() => setBadgeHov(true)}

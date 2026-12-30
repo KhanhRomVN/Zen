@@ -37,6 +37,9 @@ export class ListAgentsExecutor implements ToolExecutor {
         account_email: config?.account?.email ?? null,
       };
     });
-    return `[list_agents] Result:\n${JSON.stringify({ agents: items })}`;
+    const reserved_ids = agents
+      .filter((agent) => !isAgentInCurrentWorkflow(agent))
+      .map((agent) => agent.id);
+    return `[list_agents] Result:\n${JSON.stringify({ agents: items, reserved_ids })}`;
   }
 }
