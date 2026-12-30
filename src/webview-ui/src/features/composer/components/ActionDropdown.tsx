@@ -141,7 +141,28 @@ const ActionDropdown: React.FC<ActionDropdownProps> = ({
     }
   };
 
-  const tiles = [
+  const rowStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '10px 12px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    transition: 'all 0.15s ease',
+  };
+
+  const badgeStyle = (color: string): React.CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '32px',
+    height: '32px',
+    borderRadius: '8px',
+    backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
+    color,
+    flexShrink: 0,
+  });
+
+  const rows = [
     ...visibleOptions.map((o) => ({ ...o, run: () => handleSelect(o.key) })),
     ...(onSelectSkills
       ? [{ key: 'skills', label: 'Skills', icon: <Sparkles size={14} />, color: SKILL_COLOR, desc: 'Attach installed skills for the agent to use', disabled: false, disabledReason: undefined, run: () => setSkillDrawerOpen(true) }]
@@ -153,26 +174,27 @@ const ActionDropdown: React.FC<ActionDropdownProps> = ({
       <Dropdown side="top" align="start" sideOffset={4}>
         <DropdownTrigger asChild>{triggerButton}</DropdownTrigger>
         <DropdownContent>
-          <div style={{ width: '232px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', padding: '4px' }}>
-              {tiles.map((tile) => (
-                <DropdownItem
-                  key={tile.key}
-                  onClick={tile.run}
-                  disabled={tile.disabled}
-                  title={tile.disabled ? tile.disabledReason : tile.desc}
-                  noPadding
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 8px', minWidth: 0 }}>
-                    <span style={{ display: 'inline-flex', color: tile.color, flexShrink: 0 }}>{tile.icon}</span>
-                    <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--primary-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {tile.label}
-                    </span>
+          {rows.map((row) => (
+            <DropdownItem
+              key={row.key}
+              onClick={row.run}
+              disabled={row.disabled}
+              title={row.disabled ? row.disabledReason : undefined}
+              noPadding
+            >
+              <div style={rowStyle}>
+                <span style={badgeStyle(row.color)}>{row.icon}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--primary-text)', marginBottom: '2px' }}>
+                    {row.label}
                   </div>
-                </DropdownItem>
-              ))}
-            </div>
-          </div>
+                  <div style={{ fontSize: '11px', color: 'var(--secondary-text)', lineHeight: 1.4 }}>
+                    {row.desc}
+                  </div>
+                </div>
+              </div>
+            </DropdownItem>
+          ))}
         </DropdownContent>
       </Dropdown>
 
