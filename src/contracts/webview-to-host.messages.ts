@@ -22,7 +22,7 @@ export const WEBVIEW_TO_HOST_COMMANDS = [
   "listInstalledMcp", "installMcp", "uninstallMcp",
   "loadSkillWorkspaceState", "saveSkillWorkspaceState", "syncFeatureSettings",
   "zipWorkspace",
-  "checkGitRepo", "exportCommitPrompt",
+  "checkGitRepo", "exportCommitPrompt", "aiweb2api",
 ] as const;
 
 export type WebviewToHostCommand = (typeof WEBVIEW_TO_HOST_COMMANDS)[number];
@@ -345,6 +345,7 @@ export interface WebviewPayloadMap {
   zipWorkspace: EmptyPayload;
   checkGitRepo: EmptyPayload;
   exportCommitPrompt: EmptyPayload;
+  aiweb2api: { action: "status" | "kill"; apiUrl: string };
 }
 
 type MissingPayloadCommands = Exclude<

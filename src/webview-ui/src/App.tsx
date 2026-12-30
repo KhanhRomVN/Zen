@@ -142,6 +142,7 @@ const App: React.FC = () => {
     showMarketplace,
     closeHistoryAndSettings,
     openAccounts,
+    openHistory,
     closeHistory,
     closeSettings,
     closeAccounts,
@@ -327,6 +328,7 @@ const App: React.FC = () => {
             onLoadConversation={handleLoadConversation}
             initialValue={homeInitialValue}
             onOpenAccounts={openAccounts}
+            onOpenHistory={openHistory}
           />
         )}
         <HistoryPanel

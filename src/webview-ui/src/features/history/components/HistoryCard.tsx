@@ -174,7 +174,7 @@ const formatTimeText = (timestamp: number): string => {
   return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)} ${hhmm}`;
 };
 
-const getFaviconUrlSync = (pid: string): string => {
+export const getFaviconUrlSync = (pid: string): string => {
   if (!pid) return "";
   const lower = pid.toLowerCase();
   const hit = FAVICON_DOMAINS.find(([keys]) =>

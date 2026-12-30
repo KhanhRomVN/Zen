@@ -14,8 +14,7 @@
  */
 
 // ─── Imports ────────────────────────────────────────────────────────────
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import ReactDOM from "react-dom";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Trash2,
   RefreshCw,
@@ -55,7 +54,6 @@ import {
   getUserTimezone,
   computeNextResetVN,
 } from "../../utils/timezone.util";
-import AccountTooltip from "./AccountTooltip";
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface AccountCardProps {
@@ -67,6 +65,7 @@ interface AccountCardProps {
   onSwitch: () => void;
   onRefreshToken?: () => Promise<{ success: boolean; error?: string }>;
   onEdit?: () => void;
+  onSignIn: () => void;
   providerConfig?: any;
   statsPeriod?: "day" | "week" | "month" | "year" | "all";
   externalRefreshing?: boolean;
@@ -111,8 +110,8 @@ const AccountCard: React.FC<AccountCardProps> = ({
   onSwitch,
   onRefreshToken,
   onEdit,
+  onSignIn,
   providerConfig,
-  statsPeriod = "day",
   externalRefreshing = false,
   externalRefreshResult = null,
 }) => {
@@ -125,26 +124,6 @@ const AccountCard: React.FC<AccountCardProps> = ({
   const refreshStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
-
-  // ── Hover tooltip ─────────────────────────────────────────────────────
-  const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number }>({
-    x: 0,
-    y: 0,
-  });
-  const [tooltipVisible, setTooltipVisible] = useState(false);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    setTooltipPos({ x: e.clientX, y: e.clientY });
-  }, []);
-
-  const handleMouseEnter = useCallback((e: React.MouseEvent) => {
-    setTooltipPos({ x: e.clientX, y: e.clientY });
-    setTooltipVisible(true);
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    setTooltipVisible(false);
-  }, []);
 
   useEffect(() => {
     if (anySelected) setExpanded(false);
@@ -281,7 +260,9 @@ const AccountCard: React.FC<AccountCardProps> = ({
   const cardStyle: React.CSSProperties = {
     backgroundColor: isSelected
       ? "color-mix(in srgb, var(--vscode-list-activeSelectionBackground, #3b82f6) 10%, var(--input-bg))"
-      : "var(--input-bg)",
+      : expanded && !anySelected
+        ? "var(--input-bg)"
+        : undefined,
     border: isSelected
       ? "1.5px solid color-mix(in srgb, var(--vscode-focusBorder, #3b82f6) 60%, transparent)"
       : "1.5px solid transparent",
@@ -298,23 +279,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
           className="account-card"
           style={cardStyle}
           onClick={handleCardClick}
-          onMouseEnter={handleMouseEnter}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
         >
-          {/* Hover tooltip — render qua portal để tránh bị clip */}
-          {tooltipVisible &&
-            ReactDOM.createPortal(
-              <AccountTooltip
-                account={account}
-                providerConfig={providerConfig}
-                x={tooltipPos.x}
-                y={tooltipPos.y}
-                visible={tooltipVisible}
-                statsPeriod={statsPeriod}
-              />,
-              document.body,
-            )}
           {/* Main Card Content */}
           <div style={{ padding: "10px 12px" }}>
             {/* Checkmark indicator when selected (top-right corner, subtle) */}
@@ -361,45 +326,63 @@ const AccountCard: React.FC<AccountCardProps> = ({
               }}
             >
               {/* Provider icon */}
-              <div
-                style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "8px",
-                  backgroundColor: "rgba(128,128,128,0.1)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                  overflow: "hidden",
-                }}
-              >
-                {providerIconUrl ? (
-                  <img
-                    src={providerIconUrl}
-                    alt={account.provider_id}
+              <div style={{ position: "relative", flexShrink: 0 }}>
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "8px",
+                    backgroundColor: "rgba(128,128,128,0.1)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    overflow: "hidden",
+                  }}
+                >
+                  {providerIconUrl ? (
+                    <img
+                      src={providerIconUrl}
+                      alt={account.provider_id}
+                      style={{
+                        width: "20px",
+                        height: "20px",
+                        objectFit: "contain",
+                      }}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = "none";
+                        const parent = (e.target as HTMLImageElement)
+                          .parentElement;
+                        if (parent) {
+                          const fb = document.createElement("div");
+                          fb.style.cssText =
+                            "width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;";
+                          fb.textContent = account.provider_id
+                            .slice(0, 2)
+                            .toUpperCase();
+                          (e.target as HTMLImageElement).replaceWith(fb);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <SquareDashedMousePointerIcon size={16} />
+                  )}
+                </div>
+                {isTokenExpired && (
+                  <span
+                    aria-label="Expired"
                     style={{
-                      width: "20px",
-                      height: "20px",
-                      objectFit: "contain",
-                    }}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                      const parent = (e.target as HTMLImageElement)
-                        .parentElement;
-                      if (parent) {
-                        const fb = document.createElement("div");
-                        fb.style.cssText =
-                          "width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:bold;";
-                        fb.textContent = account.provider_id
-                          .slice(0, 2)
-                          .toUpperCase();
-                        (e.target as HTMLImageElement).replaceWith(fb);
-                      }
+                      position: "absolute",
+                      right: "-2px",
+                      bottom: "-2px",
+                      width: "11px",
+                      height: "11px",
+                      borderRadius: "50%",
+                      backgroundColor:
+                        "var(--vscode-editorError-foreground, #ef4444)",
+                      border: "2px solid var(--secondary-bg)",
                     }}
                   />
-                ) : (
-                  <SquareDashedMousePointerIcon size={16} />
                 )}
               </div>
 
@@ -416,15 +399,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  <span style={{ fontWeight: 600 }}>
-                    {providerConfig?.provider_name || account.provider_id}
-                  </span>
-                  <span
-                    style={{ color: "var(--secondary-text)", margin: "0 4px" }}
-                  >
-                    |
-                  </span>
-                  <span style={{ color: "var(--secondary-text)" }}>
+                  <span style={{ color: "var(--primary-text)" }}>
                     {account.email || "No email"}
                   </span>
                   {account.auth_method &&
@@ -450,6 +425,8 @@ const AccountCard: React.FC<AccountCardProps> = ({
                             color: "var(--secondary-text)",
                             letterSpacing: "0.02em",
                             verticalAlign: "middle",
+                            position: "relative",
+                            top: "-2px",
                             flexShrink: 0,
                           }}
                         >
@@ -616,16 +593,37 @@ const AccountCard: React.FC<AccountCardProps> = ({
                         </span>
                       );
                     })()}
-                  {tokenExpiry && (
+                  {isTokenExpired && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSignIn();
+                      }}
+                      style={{
+                        padding: "1px 8px",
+                        borderRadius: "4px",
+                        border: "none",
+                        cursor: "pointer",
+                        fontSize: "10px",
+                        fontWeight: 600,
+                        color: "var(--vscode-editorError-foreground, #ef4444)",
+                        backgroundColor:
+                          "color-mix(in srgb, var(--vscode-editorError-foreground, #ef4444) 14%, transparent)",
+                        flexShrink: 0,
+                      }}
+                    >
+                      Sign in again
+                    </button>
+                  )}
+                  {tokenExpiry && !isTokenExpired && (
                     <span
                       style={{
                         display: "flex",
                         alignItems: "center",
                         gap: "4px",
                         fontSize: "10px",
-                        color: isTokenExpired
-                          ? "var(--vscode-editorError-foreground, #ef4444)"
-                          : "var(--secondary-text)",
+                        color: "var(--secondary-text)",
                         flexShrink: 1,
                         overflow: "hidden",
                         minWidth: 0,
@@ -635,9 +633,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
                         size={11}
                         style={{
                           flexShrink: 0,
-                          color: isTokenExpired
-                            ? "var(--vscode-editorError-foreground, #ef4444)"
-                            : "var(--vscode-charts-blue, #3b82f6)",
+                          color: "var(--vscode-charts-blue, #3b82f6)",
                         }}
                       />
                       <span
@@ -647,7 +643,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
                           whiteSpace: "nowrap",
                         }}
                       >
-                        {isTokenExpired ? "Expired" : `Exp: ${tokenExpiry}`}
+                        Exp: {tokenExpiry}
                       </span>
                     </span>
                   )}
@@ -773,7 +769,6 @@ const AccountCard: React.FC<AccountCardProps> = ({
             <div
               style={{
                 borderTop: "1px solid var(--border-color)",
-                backgroundColor: "var(--input-bg)",
                 fontSize: "12px",
                 borderRadius: "0 0 12px 12px",
                 overflow: "hidden",
@@ -926,8 +921,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
 
           <style>{`
             .account-card:hover {
-              transform: translateY(-1px);
-              box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+              background-color: var(--input-bg);
             }
             @keyframes spin {
               from { transform: rotate(0deg); }
@@ -947,6 +941,11 @@ const AccountCard: React.FC<AccountCardProps> = ({
         <DropdownItem icon={<Copy size={14} />} onClick={handleCopyAccount}>
           Copy as JSON
         </DropdownItem>
+        {isTokenExpired && (
+          <DropdownItem icon={<KeyRound size={14} />} onClick={onSignIn}>
+            Sign in again
+          </DropdownItem>
+        )}
         {onEdit && (
           <DropdownItem icon={<Pencil size={14} />} onClick={onEdit}>
             Edit Account

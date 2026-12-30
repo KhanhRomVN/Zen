@@ -46,6 +46,8 @@ export const createFileUploader =
   ): Promise<UploadedFileRef[]> => {
     const refs: UploadedFileRef[] = [];
 
+    let activeConversationId = conversationId;
+
     const localFiles = files.filter(
       (f: any) => !NON_UPLOAD_ID_PREFIXES.some((prefix) => f.id?.startsWith(prefix)),
     );
@@ -66,8 +68,8 @@ export const createFileUploader =
       try {
         const formData = new FormData();
         formData.append("file", toBlob(file), file.name);
-        if (conversationId) {
-          formData.append("conversationId", conversationId);
+        if (activeConversationId) {
+          formData.append("conversationId", activeConversationId);
         }
 
         const uploadRes = await fetch(`${apiUrl}/v1/uploads/accounts/${accountId}/uploads`, {
@@ -84,6 +86,9 @@ export const createFileUploader =
         if (!uploadData.success || !uploadData.data?.file_id) {
           throw new Error(uploadData.error || "Upload response missing file_id");
         }
+
+        // provider gắn file theo conversation sẽ trả id, các file sau phải dùng chung id đó
+        activeConversationId ||= uploadData.data.conversation_id;
 
         refs.push({
           file_id: uploadData.data.file_id,

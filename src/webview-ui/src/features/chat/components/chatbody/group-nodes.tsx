@@ -145,7 +145,7 @@ export const buildGroupNodes = ({
     const firstToolAt = firstBlocks.findIndex((b) => b.type === "tool");
     const leadMarkdown = firstBlocks
       .slice(0, Math.max(firstToolAt, 0))
-      .filter((b) => b.type === "markdown")
+      .filter((b) => b.type === "markdown" && b.content?.trim())
       .map((b) => b.content)
       .join("\n\n");
     let end = start;
@@ -188,7 +188,7 @@ export const buildGroupNodes = ({
           : null;
       const tailMarkdown = tailMessage
         ? tailBlocks
-            .filter((b) => b.type === "markdown")
+            .filter((b) => b.type === "markdown" && b.content?.trim())
             .map((b) => b.content)
             .join("\n\n")
         : "";

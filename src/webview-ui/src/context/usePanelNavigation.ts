@@ -43,6 +43,7 @@ export const usePanelNavigation = (onNewChat: () => void) => {
     setShowSettings(false);
   }, []);
   const openAccounts = useCallback(() => setShowAccounts(true), []);
+  const openHistory = useCallback(() => setShowHistory(true), []);
   const closeHistory = useCallback(() => setShowHistory(false), []);
   const closeSettings = useCallback(() => setShowSettings(false), []);
   const closeAccounts = useCallback(() => setShowAccounts(false), []);
@@ -55,6 +56,7 @@ export const usePanelNavigation = (onNewChat: () => void) => {
     showMarketplace,
     closeHistoryAndSettings,
     openAccounts,
+    openHistory,
     closeHistory,
     closeSettings,
     closeAccounts,

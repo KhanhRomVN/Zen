@@ -1,4 +1,3 @@
-import { isInteractionBlock } from "../registries/tool_catalog";
 import type { ToolFormat } from '@/shared/types/tool-format';
 import { extensionService } from "@/shared/platform/extension.service";
 /**
@@ -32,7 +31,6 @@ import type { ChatSession } from "../types/chat/chat.types";
 
 // ── Components ──
 import { Composer, FilesPreviews } from "@/features/composer";
-import QueuedMessageBar from "./QueuedMessageBar";
 
 // ─── Interfaces ────────────────────────────────────────────────────────
 interface ChatFooterProps {
@@ -87,8 +85,6 @@ interface ChatFooterProps {
   /** Tool format cho conversation này */
   conversationToolFormat?: ToolFormat;
   onConversationToolFormatToggle?: () => void;
-  /** Hàng đợi message hiển thị trên cùng footer */
-  queuedSlot?: React.ReactNode;
 }
 
 // ─── Component ──────────────────────────────────────────────────────────
@@ -140,7 +136,6 @@ const ChatFooterView: React.FC<ChatFooterProps> = ({
   onSelectSkills,
   conversationToolFormat,
   onConversationToolFormatToggle,
-  queuedSlot,
 }) => {
   // ── Refs ──
 
@@ -194,7 +189,6 @@ const ChatFooterView: React.FC<ChatFooterProps> = ({
           boxSizing: "border-box",
         }}
       >
-        {queuedSlot}
         <FilesPreviews
           uploadedFiles={uploadedFiles}
           attachedItems={attachedItems}
@@ -303,12 +297,6 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
   const { showBrowserWarning, isLaunchingBrowser, launchBrowserSession } =
     useBrowserSession(session.currentModel, session.currentAccount, backendApiUrl);
 
-  // ASSUMED: message assistant cuối còn block question tức là đang chờ người dùng trả lời (cùng logic inboxBlocked trong useChatSession)
-  const lastParsed = session.parsedMessages[session.parsedMessages.length - 1];
-  const hasPendingQuestion =
-    lastParsed?.role === "assistant" &&
-    !!lastParsed.parsed?.contentBlocks?.some((b: any) => isInteractionBlock(b.type));
-
   const { handleSend, handleStopGeneration } = useChatComposerActions({
     message,
     setMessage,
@@ -333,9 +321,7 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
     setMessages: session.setMessages,
     isStoppedRef: session.isStoppedRef,
     isBusy:
-      session.isProcessing ||
-      session.executionState.status === "running" ||
-      hasPendingQuestion,
+      session.isProcessing || session.executionState.status === "running",
   });
 
   const { handleTextareaChange, handleKeyDown, handleOpenImage } =
@@ -412,18 +398,6 @@ const ChatFooter: React.FC<ChatFooterContainerProps> = ({
       }}
       conversationToolFormat={session.conversationToolFormat}
       onConversationToolFormatToggle={session.handleToolFormatToggle}
-      queuedSlot={
-        <QueuedMessageBar
-          conversationId={session.currentConversationId}
-          onRestore={(item) => {
-            setMessage((prev) => (prev ? `${item.text}\n${prev}` : item.text));
-            // ASSUMED: chỉ khôi phục attachedItems (có type); file upload gốc không khôi phục được
-            item.files
-              .filter((f: any) => f?.type === "skill" || f?.type === "file" || f?.type === "text-snippet")
-              .forEach((f: any) => att.addAttachedItemWithCache(f));
-          }}
-        />
-      }
     />
   );
 };

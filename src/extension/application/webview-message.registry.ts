@@ -42,6 +42,7 @@ import { SkillWorkspaceStateHandler } from '../handlers/skills/skill_workspace_s
 import { WorkspaceZipHandler } from '../handlers/system/workspace_zip.handler';
 import { WorkbenchLayoutHandler } from '../handlers/system/workbench_layout.handler';
 import { WorkspaceItemsHandler } from '../handlers/workspace/workspace_items.handler';
+import { AIWeb2APIHandler } from '../handlers/system/aiweb2api.handler';
 import { CommitPromptExportHandler } from '../handlers/system/commit_message_prompt_file_export.handler';
 
 export interface WebviewMessageDeps {
@@ -97,6 +98,7 @@ const mcpInstall = new McpInstallHandler();
 
   const workspaceZip = new WorkspaceZipHandler();
   const commitPrompt = new CommitPromptExportHandler();
+  const aiweb2api = new AIWeb2APIHandler();
 
   const storageOp: WebviewCommandHandler = ({ message, webviewView }) =>
     storage.handleStorageOperation(message, webviewView);
@@ -168,6 +170,8 @@ const mcpInstall = new McpInstallHandler();
       commitPrompt.handleExport(message, webviewView),
     getProjectContext: ({ message, webviewView }) =>
       projectContext.handleGetProjectContext(message, webviewView),
+
+    aiweb2api: ({ message, webviewView }) => aiweb2api.handle(message, webviewView),
 
     // Account
     importAccounts: ({ message, webviewView }) =>

@@ -5,6 +5,7 @@ import React, {
   useState,
   ReactNode,
 } from "react";
+import { useAIWeb2API } from "@/features/home/hooks/useAIWeb2API";
 
 // ─── Types ───────────────────────────────────────────────────────────────
 export interface UpdateInfo {
@@ -57,6 +58,28 @@ export function isOutdated(current: string, latest: string): boolean {
   return l[2] > c[2];
 }
 
+// Dò port ở cấp Provider để mọi màn hình nhận được URL mới. Phát lại mỗi lần dò
+// cho các listener mount sau; component riêng để không re-render toàn bộ consumer.
+const AIWeb2APIPortSync = () => {
+  const { state, refresh } = useAIWeb2API("");
+
+  useEffect(() => {
+    const timer = setInterval(refresh, CHECK_INTERVAL);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!state?.running) return;
+    window.dispatchEvent(
+      new CustomEvent("aiweb2api-url", {
+        detail: `http://localhost:${state.running.port}`,
+      }),
+    );
+  }, [state]);
+
+  return null;
+};
+
 export const BackendConnectionProvider = ({
   children,
 }: {
@@ -66,6 +89,13 @@ export const BackendConnectionProvider = ({
   const [isElaraMismatch, setIsElaraMismatch] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [apiUrl, setApiUrl] = useState("http://localhost:8888");
+
+  React.useEffect(() => {
+    const onUrl = (e: Event) =>
+      setApiUrl((url) => (/\/\/(localhost|127\.0\.0\.1)[:\/]/.test(url) ? (e as CustomEvent<string>).detail : url));
+    window.addEventListener("aiweb2api-url", onUrl);
+    return () => window.removeEventListener("aiweb2api-url", onUrl);
+  }, []);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
 
   // ── GitHub latest version cache (per session) ──────────────────────
@@ -235,6 +265,7 @@ export const BackendConnectionProvider = ({
         updateInfo,
       }}
     >
+      <AIWeb2APIPortSync />
       {children}
     </BackendConnectionContext.Provider>
   );

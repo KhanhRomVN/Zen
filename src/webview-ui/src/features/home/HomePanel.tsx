@@ -31,10 +31,7 @@ import { getFaviconUrl } from "@/shared/utils/favicon.util";
 
 // ── Components ─
 import { Composer, FilesPreviews } from "@/features/composer";
-import StatsGrid from "./components/StatsGrid";
-
-import ModelDistribution from "./components/ModelDistribution";
-import HomeHeader from "./components/HomeHeader";
+import HomeSummary from "./components/HomeSummary";
 import ProjectInfoSection from "./components/ProjectInfoSection";
 import HomeStyles from "./components/HomeStyles";
 // ── Contexts ──
@@ -49,8 +46,7 @@ import ComposerSection from "./components/ComposerSection";
 import { extensionService } from "@/shared/platform/extension.service";
 
 // ── Types ──
-import UsageChart from "./components/UsageChart";
-import HistoryConversation from "./components/HistoryConversation";
+
 import type { ConversationItem } from "@/features/history/history.exports";
 import HomeBanner from "./components/HomeBanner";
 import { useZenUpdate } from "./hooks/useZenUpdate";
@@ -64,103 +60,6 @@ import {
   writeGlobalSnapshot,
 } from "./hooks/useStatsPeriod";
 import { useToolFormatSettings } from "@/shared/hooks/useToolFormatSettings";
-
-// Memoized dashboard stats component to prevent re-render on typing
-const DashboardStats = React.memo(
-  ({
-    todayTokens,
-    todayRequests,
-    favoriteModel,
-    totalAccounts,
-    modelDistribution,
-    providerFavicons,
-    dailyUsage,
-    statsPeriod,
-    conversations,
-    isLoadingConversations,
-    onLoadConversation,
-    showProjectInfo,
-  }: {
-    todayTokens: number;
-    todayRequests: number;
-    favoriteModel: string;
-    totalAccounts: number;
-    modelDistribution: any[];
-    providerFavicons: Record<string, string>;
-    dailyUsage: any[];
-    statsPeriod: import("./hooks/useStatsPeriod").StatsPeriod;
-    conversations: ConversationItem[];
-    isLoadingConversations: boolean;
-    showProjectInfo: boolean;
-    onLoadConversation?: (
-      conversationId: string,
-      tabId: number,
-      folderPath: string | null,
-    ) => void;
-  }) => {
-    const renderCountRef = React.useRef(0);
-    renderCountRef.current++;
-
-    const percentChanges = React.useMemo(() => {
-      const sorted = [...dailyUsage].sort((a, b) =>
-        b.date.localeCompare(a.date),
-      );
-      const today = sorted[0];
-      const yesterday = sorted[1];
-      const tokenChange =
-        yesterday?.tokens && today?.tokens
-          ? ((today.tokens - yesterday.tokens) / yesterday.tokens) * 100
-          : null;
-      const requestChange =
-        yesterday?.requests && today?.requests
-          ? ((today.requests - yesterday.requests) / yesterday.requests) * 100
-          : null;
-      return [tokenChange, requestChange, null, null];
-    }, [dailyUsage, modelDistribution, favoriteModel]);
-
-    return (
-      <div style={{ display: "contents" }}>
-        <motion.div className="zen-home-stats" {...listItem(1)}>
-          <StatsGrid
-            todayTokens={todayTokens}
-            todayRequests={todayRequests}
-            favoriteModel={favoriteModel}
-            totalAccounts={totalAccounts}
-            percentChanges={percentChanges}
-          />
-        </motion.div>
-
-        <motion.div className="zen-home-dist" {...listItem(2)}>
-          <ModelDistribution
-            modelDistribution={modelDistribution}
-            providerFavicons={providerFavicons}
-            title="AI Model Distribution"
-            emptyText="Loading history..."
-          />
-        </motion.div>
-
-        <motion.div className="zen-home-usage" {...listItem(3)}>
-          <UsageChart usage={dailyUsage} title="Usage" period={statsPeriod} />
-        </motion.div>
-
-        <motion.div className="zen-home-history" {...listItem(4)}>
-          <HistoryConversation
-            conversations={conversations}
-            isLoading={isLoadingConversations}
-            onLoadConversation={onLoadConversation}
-            providerFavicons={providerFavicons}
-          />
-        </motion.div>
-
-        {showProjectInfo && (
-          <motion.div className="zen-home-tools" {...listItem(5)}>
-            <ProjectInfoSection />
-          </motion.div>
-        )}
-      </div>
-    );
-  },
-);
 
 // ─── Interfaces ────────────────────────────────────────────────────────
 interface HomePanelProps {
@@ -182,6 +81,7 @@ interface HomePanelProps {
   ) => void;
   initialValue?: string;
   onOpenAccounts?: () => void;
+  onOpenHistory?: () => void;
 }
 
 // ─── Component ──────────────────────────────────────────────────────────
@@ -190,6 +90,7 @@ const HomePanel: React.FC<HomePanelProps> = ({
   onLoadConversation,
   initialValue,
   onOpenAccounts,
+  onOpenHistory,
 }) => {
   // ── State ─
 
@@ -207,24 +108,10 @@ const HomePanel: React.FC<HomePanelProps> = ({
   const [todayRequests, setTodayRequests] = useState<number>(
     initialCache.stats?.todayRequests ?? 0,
   );
-  const [favoriteModel, setFavoriteModel] = useState<string>(
-    initialCache.stats?.favoriteModel ?? "—",
-  );
   const [totalAccounts, setTotalAccounts] = useState<number>(
     initialCache.global?.totalAccounts ?? 0,
   );
   const [accountsLoaded, setAccountsLoaded] = useState(false);
-  const [modelDistribution, setModelDistribution] = useState<
-    {
-      model_id: string;
-      provider_id: string;
-      total_requests: number;
-      total_tokens: number;
-    }[]
-  >(initialCache.stats?.modelDistribution ?? []);
-  const [dailyUsage, setDailyUsage] = useState<
-    { date: string; requests: number; tokens: number }[]
-  >(initialCache.stats?.dailyUsage ?? []);
   const [providerFavicons, setProviderFavicons] = useState<
     Record<string, string>
   >(initialCache.global?.providerFavicons ?? {});
@@ -463,9 +350,6 @@ const HomePanel: React.FC<HomePanelProps> = ({
     if (!snap) return;
     setTodayTokens(snap.todayTokens);
     setTodayRequests(snap.todayRequests);
-    setFavoriteModel(snap.favoriteModel);
-    setModelDistribution(snap.modelDistribution);
-    setDailyUsage(snap.dailyUsage);
   }, [statsPeriod, statsOffset]);
 
   // Cache dữ liệu không phụ thuộc period (chỉ ghi khi đã có favicons thật)
@@ -511,9 +395,6 @@ const HomePanel: React.FC<HomePanelProps> = ({
             const models: any[] = (stats.data.models || []).filter(
               (m: any) => m.total_requests > 0,
             );
-            setModelDistribution(models.slice(0, 5));
-            setDailyUsage(stats.data.usage || []);
-            if (models.length > 0) setFavoriteModel(models[0].model_id);
             // Ghi cache theo đúng kỳ vừa fetch để lần mở/đổi kỳ sau hiện ngay
             writeStatsSnapshot(statsPeriod, statsOffset, {
               todayTokens: usage.reduce(
@@ -596,8 +477,8 @@ const HomePanel: React.FC<HomePanelProps> = ({
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              justifyContent: "flex-start",
-              padding: "32px 16px 20px 16px",
+              justifyContent: "center",
+              padding: "16px 16px 20px 16px",
               color: "var(--primary-text)",
               animation: "fadeIn 0.5s ease-out",
               maxWidth: "1200px",
@@ -616,37 +497,36 @@ const HomePanel: React.FC<HomePanelProps> = ({
                   gap: "16px",
                 }}
               >
-                <HomeHeader imagesUri={imagesUri} />
-                <HomeBanner
-                  isConnected={isConnected}
-                  zenUpdateInfo={zenUpdateInfo}
-                  apiUpdateInfo={updateInfo}
-                  totalAccounts={totalAccounts}
-                  accountsLoaded={accountsLoaded}
-                  onOpenAccounts={onOpenAccounts}
-                />
+                <HomeSummary
+                  imagesUri={imagesUri}
+                  todayTokens={todayTokens}
+                  todayRequests={todayRequests}
+                  conversations={conversations}
+                  isLoading={isLoadingConversations}
+                  onLoadConversation={onLoadConversation}
+                  onViewAll={onOpenHistory}
+                  providerFavicons={providerFavicons}
+                >
+                  <HomeBanner
+                    isConnected={isConnected}
+                    zenUpdateInfo={zenUpdateInfo}
+                    apiUpdateInfo={updateInfo}
+                    totalAccounts={totalAccounts}
+                    accountsLoaded={accountsLoaded}
+                    onOpenAccounts={onOpenAccounts}
+                  />
+                </HomeSummary>
               </motion.div>
 
-              <DashboardStats
-                todayTokens={todayTokens}
-                todayRequests={todayRequests}
-                favoriteModel={favoriteModel}
-                totalAccounts={totalAccounts}
-                modelDistribution={modelDistribution}
-                providerFavicons={providerFavicons}
-                dailyUsage={dailyUsage}
-                statsPeriod={statsPeriod}
-                conversations={conversations}
-                isLoadingConversations={isLoadingConversations}
-                onLoadConversation={onLoadConversation}
-                showProjectInfo={
-                  providers.find(
-                    (p: any) =>
-                      String(p?.provider_id).toLowerCase() ===
-                      String(currentModel?.providerId).toLowerCase(),
-                  )?.connection_type === "mcp"
-                }
-              />
+              {providers.find(
+                (p: any) =>
+                  String(p?.provider_id).toLowerCase() ===
+                  String(currentModel?.providerId).toLowerCase(),
+              )?.connection_type === "mcp" && (
+                <motion.div className="zen-home-tools" {...listItem(1)}>
+                  <ProjectInfoSection />
+                </motion.div>
+              )}
             </div>
           </div>
         </div>
@@ -703,6 +583,7 @@ const HomePanel: React.FC<HomePanelProps> = ({
               }}
               onAttachedItemClick={() => {}}
             />
+
             <ComposerSection
               apiUrl={apiUrl}
               providers={providers}

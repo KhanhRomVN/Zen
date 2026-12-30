@@ -83,7 +83,12 @@ export const useModelSelection = (
 
   // Save selection
   React.useEffect(() => {
-    if (currentModel && !disableCache) {
+    if (
+      currentModel &&
+      !currentModel._restored &&
+      !currentAccount?._restored &&
+      !disableCache
+    ) {
       const key = `zen-model-selection:${folderPath || "global"}`;
       const data = {
         model: currentModel,

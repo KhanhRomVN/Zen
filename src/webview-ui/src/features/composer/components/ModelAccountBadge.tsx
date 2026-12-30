@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { getFaviconUrl } from "@/shared/utils/favicon.util";
 import { formatRelativeTime } from "../utils/relative_time.util";
+import { ProviderBadgeBar } from "./ProviderBadgeBar";
 import { useSettings } from "@/context/SettingsContext";
 import {
   compareAccountsByUsage,
@@ -315,8 +316,7 @@ type Props = {
   displayModel: any;
   displayAccount: any;
   providers: any[];
-  isConnected: boolean;
-  isTokenLimitExceeded: boolean;
+
   onToggle: () => void;
 };
 
@@ -324,8 +324,6 @@ export const ModelAccountBadge = ({
   displayModel,
   displayAccount,
   providers,
-  isConnected,
-  isTokenLimitExceeded,
   onToggle,
 }: Props) => (
   <div
@@ -333,24 +331,23 @@ export const ModelAccountBadge = ({
       onToggle();
     }}
     style={{
-      position: "absolute",
-      bottom: "100%",
-      left: "8px",
+      width: "100%",
+      boxSizing: "border-box",
       backgroundColor: "var(--input-bg)",
       color: "var(--primary-text)",
-      padding: "5px 10px",
+      // ASSUMED: divider nằm giữa topToolbar và ô nhập
+      padding: "8px 12px",
+      borderBottom: "1px dashed var(--border-color)",
       fontSize: "11px",
       fontWeight: 600,
-      zIndex: 20,
       display: "flex",
+      flexWrap: "wrap",
       alignItems: "center",
       gap: "8px",
       cursor: "pointer",
-      boxShadow: "0 -2px 6px rgba(0,0,0,0.1)",
+      borderTopLeftRadius: "var(--border-radius)",
+      borderTopRightRadius: "var(--border-radius)",
       transition: "all 0.2s ease",
-      // Normal border: overlap by 1px so badge sits flush on border.
-      // Error/warning dashed border: keep full gap so the border stays visible.
-      marginBottom: !isConnected || isTokenLimitExceeded ? "1px" : "-1px",
     }}
     onMouseEnter={(e) => {
       e.currentTarget.style.backgroundColor = "var(--hover-bg)";
@@ -665,9 +662,8 @@ const ModelCard: React.FC<ModelCardProps> = ({
   setStep,
   onSelect,
   onClose,
-  onModelMouseEnter: handleModelMouseEnter,
-  onModelMouseLeave: handleModelMouseLeave,
 }) => {
+  const [isHovered, setIsHovered] = useState(false);
   const successColor =
     model.success_rate >= 80
       ? "#4ade80"
@@ -689,13 +685,14 @@ const ModelCard: React.FC<ModelCardProps> = ({
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.backgroundColor = "var(--hover-bg)";
-        handleModelMouseEnter(model, e);
+        setIsHovered(true);
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.backgroundColor = "transparent";
-        handleModelMouseLeave();
+        setIsHovered(false);
       }}
       style={{
+        position: "relative",
         padding: "8px 12px",
         cursor: "pointer",
         borderRadius: "6px",
@@ -704,6 +701,17 @@ const ModelCard: React.FC<ModelCardProps> = ({
         gap: "4px",
       }}
     >
+      {isHovered && (
+        <span
+          style={{
+            position: "absolute",
+            left: 0,
+            top: "10%",
+            height: "80%",
+            borderLeft: "2px solid var(--vscode-button-background, #0e639c)",
+          }}
+        />
+      )}
       {/* Dòng 1: model.name + badges + capabilities */}
       <div
         style={{
@@ -749,7 +757,7 @@ const ModelCard: React.FC<ModelCardProps> = ({
               fontSize: "10px",
               padding: "1px 6px",
               borderRadius: "4px",
-              backgroundColor: "var(--input-bg)",
+              backgroundColor: "rgba(128, 128, 128, 0.12)",
               color: "var(--secondary-text)",
             }}
           >
@@ -776,6 +784,8 @@ const ModelCard: React.FC<ModelCardProps> = ({
               borderRadius: "4px",
               backgroundColor: "rgba(34, 197, 94, 0.16)",
               color: "#22c55e",
+              outline: "1px dashed #22c55e",
+              outlineOffset: "-1px",
               textTransform: "uppercase",
               letterSpacing: "0.02em",
             }}
@@ -784,7 +794,7 @@ const ModelCard: React.FC<ModelCardProps> = ({
           </span>
         )}
         {model.is_thinking && (
-          <Brain size={12} style={{ color: "#a78bfa" }} />
+          <Brain size={12} style={{ color: "var(--secondary-text)" }} />
         )}
         {model.is_search && (
           <Search
@@ -793,6 +803,24 @@ const ModelCard: React.FC<ModelCardProps> = ({
               color: "var(--secondary-text)",
             }}
           />
+        )}
+        {model.is_video_upload && (
+          <Video size={12} style={{ color: "var(--secondary-text)" }} />
+        )}
+        {model.is_audio_upload && (
+          <Volume2 size={12} style={{ color: "var(--secondary-text)" }} />
+        )}
+        {model.is_image_upload && (
+          <Image size={12} style={{ color: "var(--secondary-text)" }} />
+        )}
+        {model.is_image_generator && (
+          <ImagePlus size={12} style={{ color: "var(--secondary-text)" }} />
+        )}
+        {model.is_video_generator && (
+          <Film size={12} style={{ color: "var(--secondary-text)" }} />
+        )}
+        {model.is_deep_research && (
+          <SearchCheck size={12} style={{ color: "var(--secondary-text)" }} />
         )}
         {model.max_context_length != null && (
           <span
@@ -805,40 +833,31 @@ const ModelCard: React.FC<ModelCardProps> = ({
             {formatContextLength(model.max_context_length)}
           </span>
         )}
-        {model.is_video_upload && (
-          <Video size={12} style={{ color: "#8b5cf6" }} />
-        )}
-        {model.is_audio_upload && (
-          <Volume2 size={12} style={{ color: "#f59e0b" }} />
-        )}
-        {model.is_image_upload && (
-          <Image size={12} style={{ color: "#10b981" }} />
-        )}
-        {model.is_image_generator && (
-          <ImagePlus size={12} style={{ color: "#ec4899" }} />
-        )}
-        {model.is_video_generator && (
-          <Film size={12} style={{ color: "#a855f7" }} />
-        )}
-        {model.is_deep_research && (
-          <SearchCheck size={12} style={{ color: "#06b6d4" }} />
-        )}
-        {model.success_rate != null && (
-          <span
-            style={{
-              marginLeft: "auto",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "4px",
-              fontSize: "11px",
-              color: successColor,
-              flexShrink: 0,
-            }}
-          >
-            <Circle size={10} fill={successColor} color={successColor} />
-            {model.success_rate.toFixed(1)}%
-          </span>
-        )}
+        <span
+          style={{
+            marginLeft: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            flexShrink: 0,
+          }}
+        >
+          {model.success_rate != null && (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                fontSize: "11px",
+                color: successColor,
+                flexShrink: 0,
+              }}
+            >
+              <Circle size={10} fill={successColor} color={successColor} />
+              {model.success_rate.toFixed(1)}%
+            </span>
+          )}
+        </span>
       </div>
 
       {/* Dòng 2: description */}
@@ -957,7 +976,31 @@ const MostUsedSection: React.FC<
   );
 };
 
-export const ModelStep: React.FC<ModelStepProps> = ({
+export const ModelStep: React.FC<ModelStepProps> = (props) => {
+  const [activeFilter, setActiveFilter] = useState<{
+    key: string;
+    ids: string[];
+  } | null>(null);
+  const isActiveListed = props.filteredProviders.some((p) =>
+    activeFilter?.ids.includes(p.provider_id),
+  );
+  return (
+    <ModelStepView
+      {...props}
+      activeFilter={isActiveListed ? activeFilter : null}
+      setActiveFilter={setActiveFilter}
+    />
+  );
+};
+
+const ModelStepView: React.FC<
+  ModelStepProps & {
+    activeFilter: { key: string; ids: string[] } | null;
+    setActiveFilter: (filter: { key: string; ids: string[] } | null) => void;
+  }
+> = ({
+  activeFilter,
+  setActiveFilter,
   usage,
   searchQuery,
   setSearchQuery,
@@ -1026,7 +1069,8 @@ export const ModelStep: React.FC<ModelStepProps> = ({
             width: "100%",
             padding: "8px 12px 8px 32px",
             fontSize: "13px",
-            backgroundColor: "var(--input-bg)",
+            // ASSUMED: --input-bg trùng màu nền drawer nên dùng lớp phủ xám
+            backgroundColor: "rgba(128, 128, 128, 0.12)",
             border: "none",
             borderRadius: "8px",
             color: "var(--primary-text)",
@@ -1048,7 +1092,7 @@ export const ModelStep: React.FC<ModelStepProps> = ({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "var(--input-bg)",
+            background: "rgba(128, 128, 128, 0.12)",
             border: "none",
             borderRadius: "8px",
             cursor: isLoadingProviders ? "not-allowed" : "pointer",
@@ -1063,7 +1107,7 @@ export const ModelStep: React.FC<ModelStepProps> = ({
             }
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = "var(--input-bg)";
+            e.currentTarget.style.backgroundColor = "rgba(128, 128, 128, 0.12)";
             e.currentTarget.style.color = "var(--secondary-text)";
           }}
         >
@@ -1079,6 +1123,18 @@ export const ModelStep: React.FC<ModelStepProps> = ({
       )}
     </div>
 
+    {/* ASSUMED: Other chỉ hiện các provider bị tràn, bấm lại badge đang chọn thì bỏ filter */}
+    <ProviderBadgeBar
+      providers={filteredProviders}
+      activeId={activeFilter?.key ?? null}
+      onSelect={(filter) => {
+        filter?.ids
+          .filter((id) => collapsedProviders.has(id))
+          .forEach(toggleProvider);
+        setActiveFilter(filter);
+      }}
+    />
+
     <div
       className="custom-scrollbar"
       style={{ flex: 1, overflowY: "auto", padding: "12px" }}
@@ -1089,7 +1145,9 @@ export const ModelStep: React.FC<ModelStepProps> = ({
         <>
           <MostUsedSection
             usage={usage}
-            filteredProviders={filteredProviders}
+            filteredProviders={filteredProviders.filter(
+              (p) => !activeFilter || activeFilter.ids.includes(p.provider_id),
+            )}
             providerNeedsAuth={providerNeedsAuth}
             collapsedProviders={collapsedProviders}
             toggleProvider={toggleProvider}
@@ -1103,7 +1161,11 @@ export const ModelStep: React.FC<ModelStepProps> = ({
             onModelMouseEnter={handleModelMouseEnter}
             onModelMouseLeave={handleModelMouseLeave}
           />
-          {filteredProviders.map((provider) => {
+          {filteredProviders
+            .filter(
+              (p) => !activeFilter || activeFilter.ids.includes(p.provider_id),
+            )
+            .map((provider) => {
             const hasModels = provider.models.length > 0;
             const needsAuth = providerNeedsAuth(provider);
             const isCollapsed = collapsedProviders.has(provider.provider_id);
@@ -1503,7 +1565,7 @@ const AccountStepBody: React.FC<AccountStepProps> = ({
           width: "100%",
           padding: "8px 12px 8px 32px",
           fontSize: "13px",
-          backgroundColor: "var(--input-bg)",
+          backgroundColor: "rgba(128, 128, 128, 0.12)",
           border: "none",
           borderRadius: "8px",
           color: "var(--primary-text)",

@@ -2,48 +2,31 @@
  * ------------------------------------------------------------------
  * HomeHeader
  * ------------------------------------------------------------------
- * Header logo + title "Zen" + slogan xoay vòng cho Home.
- *
- * Main features:
- * - Logo + title gradient
- * - Slogan xoay vòng mỗi 3 giây với animation slideUp
+ * Header logo + title "Zen" + thống kê token/tin nhắn hôm nay.
  * ------------------------------------------------------------------
  */
 
 // ─── Imports ────────────────────────────────────────────────────────────
-import React, { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import React from "react";
+import { motion } from "motion/react";
 import { SPRING_SOFT } from "@/shared/motion/motion.presets";
+import AIWeb2APIStatus from "./AIWeb2APIStatus";
 
-
-// ─── Constants ──────────────────────────────────────────────────────────
-const SLOGANS = [
-  "Code smarter, not harder",
-  "Your AI coding companion",
-  "Boost your productivity",
-  "Where ideas meet implementation",
-  "Ship faster with confidence",
-  "Your partner in development",
-] as const;
 
 // ─── Interfaces ─────────────────────────────────────────────────────────
 interface HomeHeaderProps {
   imagesUri?: string;
+  todayTokens: number;
+  todayRequests: number;
 }
 
 // ─── Component ──────────────────────────────────────────────────────────
-/** Header logo + title + slogan, luôn hiển thị ở Home panel. */
-const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
-  // ── State ─
-  const [sloganIndex, setSloganIndex] = useState(0);
-
-  // ── Effects ─
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSloganIndex((prev) => (prev + 1) % SLOGANS.length);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, []);
+const HomeHeader: React.FC<HomeHeaderProps> = ({
+  imagesUri,
+  todayTokens,
+  todayRequests,
+}) => {
+  const version = (window as any).__zenVersion as string | undefined;
 
   // ── Render ──
   return (
@@ -54,8 +37,8 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
           display: flex; 
           width: 100%; 
           flex-direction: column; 
-          align-items: center; 
-          text-align: center; 
+          align-items: flex-start; 
+          text-align: left; 
         }
       `}</style>
 
@@ -64,13 +47,21 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
         initial={{ opacity: 0, scale: 0.4, rotate: -25, y: 20 }}
         animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
         transition={SPRING_SOFT}
-        style={{ display: "flex", alignItems: "center", gap: "14px" }}
+        style={{
+          display: "grid",
+          width: "100%",
+          gridTemplateColumns: "auto 1fr auto",
+          columnGap: "10px",
+          rowGap: "2px",
+          alignItems: "center",
+        }}
       >
         <div
           style={{
-            width: "42px",
-            height: "42px",
-            borderRadius: "10px",
+            gridRow: "span 2",
+            width: "44px",
+            height: "44px",
+            borderRadius: "9px",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -82,9 +73,11 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
             style={{ width: "100%", height: "100%", objectFit: "contain" }}
           />
         </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
         <h1
           style={{
-            fontSize: "30px",
+            fontSize: "20px",
+            lineHeight: "26px",
             fontWeight: 800,
             margin: 0,
             background:
@@ -96,36 +89,38 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ imagesUri }) => {
         >
           Zen
         </h1>
-      </motion.div>
-
-      {/* Slogan Row */}
+          {version && (
+            <span
+              style={{
+                fontSize: "11px",
+                fontWeight: 600,
+                padding: "1px 6px",
+                borderRadius: "4px",
+                backgroundColor: "rgba(128, 128, 128, 0.14)",
+                color: "var(--vscode-descriptionForeground, #888)",
+              }}
+            >
+              v{version.replace(/^v/, "")}
+            </span>
+          )}
+        </div>
       <div
         style={{
-          height: "28px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
+          fontSize: "12px",
+          lineHeight: "18px",
+          alignSelf: "start",
+          textAlign: "right",
+          fontWeight: 500,
+          color: "var(--vscode-descriptionForeground, #888)",
         }}
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={sloganIndex}
-            initial={{ opacity: 0, y: 18, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -18, filter: "blur(4px)" }}
-            transition={{ duration: 0.3 }}
-            style={{
-              fontSize: "14px",
-              color: "var(--vscode-descriptionForeground, #888)",
-              fontWeight: 500,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {SLOGANS[sloganIndex]}
-          </motion.div>
-        </AnimatePresence>
+        {todayTokens.toLocaleString("en-US")} tokens ·{" "}
+        {todayRequests.toLocaleString("en-US")} msgs today
       </div>
+      <div style={{ gridColumn: "2 / -1" }}>
+        <AIWeb2APIStatus />
+      </div>
+      </motion.div>
     </div>
   );
 };

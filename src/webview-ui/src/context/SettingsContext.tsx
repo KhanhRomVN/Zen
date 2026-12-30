@@ -51,6 +51,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({
   });
 
   const [apiUrl, setApiUrlState] = useState("http://localhost:8888");
+
+  React.useEffect(() => {
+    const onUrl = (e: Event) =>
+      setApiUrlState((url) => (/\/\/(localhost|127\.0\.0\.1)[:\/]/.test(url) ? (e as CustomEvent<string>).detail : url));
+    window.addEventListener("aiweb2api-url", onUrl);
+    return () => window.removeEventListener("aiweb2api-url", onUrl);
+  }, []);
   const [liveWritePreview, setLiveWritePreviewState] = useState<boolean>(true);
   const [systemPromptModeState, setSystemPromptModeState] =
     useState<SystemPromptMode>(() => {

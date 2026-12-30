@@ -159,7 +159,6 @@ export const prepareHistory = (
 type UploadArgs = Parameters<typeof uploadLocalFiles>;
 
 interface PrepareRequestParams {
-  providerId: string | undefined;
   files: UploadArgs[0];
   account: UploadArgs[1];
   uploadFiles: UploadArgs[2];
@@ -169,7 +168,6 @@ interface PrepareRequestParams {
 }
 
 export const prepareRequestData = async ({
-  providerId,
   files,
   account,
   uploadFiles,
@@ -177,19 +175,21 @@ export const prepareRequestData = async ({
   chatUuid,
   backendConversationIdRef,
 }: PrepareRequestParams) => {
-  // ASSUMED: provider Claude cần cùng một conversationId cho upload và stream; lượt đầu dùng chatUuid
-  const uploadConversationId =
-    (providerId ?? "").toLowerCase() === "claude" && files?.length
-      ? backendConversationIdRef.current ||
-        sessionStorage.getItem(`zen-backend-conv:${chatUuid}`) ||
-        chatUuid
-      : undefined;
+  const existingConversationId =
+    backendConversationIdRef.current ||
+    sessionStorage.getItem(`zen-backend-conv:${chatUuid}`) ||
+    undefined;
+
+  // file_id upload trước khi có conversation có thể không dùng được, nên upload lại
+  const filesToUpload = existingConversationId
+    ? files
+    : files?.map((f: any) => (f.content ? { ...f, file_id: undefined } : f));
 
   const refFileIds = await uploadLocalFiles(
-    files,
+    filesToUpload,
     account,
     uploadFiles,
-    uploadConversationId,
+    existingConversationId,
   );
 
   const payloadMessages = messages
@@ -204,11 +204,8 @@ export const prepareRequestData = async ({
     }));
 
   const conversationId =
-    uploadConversationId ||
-    backendConversationIdRef.current ||
-    (chatUuid
-      ? sessionStorage.getItem(`zen-backend-conv:${chatUuid}`) || undefined
-      : undefined);
+    existingConversationId ||
+    refFileIds.find((ref) => ref.conversation_id)?.conversation_id;
 
   return { refFileIds, payloadMessages, conversationId };
 };

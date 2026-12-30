@@ -13,6 +13,7 @@
 
 // ─── Imports ────────────────────────────────────────────────────────────
 // ── React ──
+import React from "react";
 import { useState, useEffect } from "react";
 
 // ── Services ──
@@ -25,6 +26,13 @@ import { ProviderConnectionTypeStore } from "../../stores/provider_connection_ty
 export const useApiConfiguration = () => {
   // ── State ──
   const [apiUrl, setApiUrl] = useState("http://localhost:8888");
+
+  React.useEffect(() => {
+    const onUrl = (e: Event) =>
+      setApiUrl((url) => (/\/\/(localhost|127\.0\.0\.1)[:\/]/.test(url) ? (e as CustomEvent<string>).detail : url));
+    window.addEventListener("aiweb2api-url", onUrl);
+    return () => window.removeEventListener("aiweb2api-url", onUrl);
+  }, []);
   const [isApiUrlReady, setIsApiUrlReady] = useState(false);
   const [providers, setProviders] = useState<any[]>([]);
 

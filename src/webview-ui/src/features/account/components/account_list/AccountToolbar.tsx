@@ -36,7 +36,6 @@ const AccountToolbar: React.FC<AccountToolbarProps> = ({
   <div
     style={{
       padding: "8px 16px 12px",
-      backgroundColor: "var(--tertiary-bg)",
       flexShrink: 0,
     }}
   >

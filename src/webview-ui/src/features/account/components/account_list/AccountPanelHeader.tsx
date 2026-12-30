@@ -13,7 +13,6 @@ const AccountPanelHeader: React.FC<AccountPanelHeaderProps> = ({ onClose }) => {
       style={{
         padding: "16px 16px 7px",
         flexShrink: 0,
-        backgroundColor: "var(--tertiary-bg)",
       }}
     >
       <div

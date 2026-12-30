@@ -234,6 +234,7 @@ export const HOST_RESPONSE_COMMAND = {
   zipWorkspace: "zipWorkspaceResult",
   checkGitRepo: "checkGitRepoResult",
   exportCommitPrompt: "exportCommitPromptResult",
+  aiweb2api: "aiweb2apiResult",
 } as const satisfies Partial<Record<WebviewToHostCommand, string>>;
 
 // Host trả `{ requestId, result|preview|error }` không có `command` (AccountImportExportHandler).

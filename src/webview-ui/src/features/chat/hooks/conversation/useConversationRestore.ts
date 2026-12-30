@@ -111,10 +111,11 @@ export const useConversationRestore = ({
             setBackendConversationId(cached.backendConversationId);
           }
           if (cached.currentModel) {
-            setCurrentModel(cached.currentModel);
+            // _restored: chỉ dùng cho hội thoại này, không ghi đè lựa chọn ở Home
+            setCurrentModel({ ...cached.currentModel, _restored: true });
           }
           if (cached.currentAccount) {
-            setCurrentAccount(cached.currentAccount);
+            setCurrentAccount({ ...cached.currentAccount, _restored: true });
           }
           setIsLoadingConversation(false);
           return;
@@ -176,8 +177,8 @@ export const useConversationRestore = ({
 
           setBackendConversationId(backendId, restoredMeta);
           if (model) {
-            setCurrentModel(model);
-            if (account) setCurrentAccount(account);
+            setCurrentModel({ ...model, _restored: true });
+            if (account) setCurrentAccount({ ...account, _restored: true });
           }
 
           ConversationCache.set(data.data.conversationId, {

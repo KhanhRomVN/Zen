@@ -1,9 +1,7 @@
 import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
-import { useQueuedMessageStore } from '../../stores/queued_message.store';
 import { useWorkflowStore } from '../../stores/workflow.store';
 import { wrapAgentMessage } from '../../utils/agent_message.util';
-import { wrapUserMessage } from '../../utils/user-message.util';
 
 export interface SendExtraOptions {
   user_action?: string;
@@ -60,17 +58,6 @@ export const useChatSendMessage = ({
       } else {
         revertParentMessageIdRef.current = null;
       }
-      const queued = useQueuedMessageStore.getState().take(currentConversationId ?? '');
-      if (queued) {
-        // ASSUMED: request tool-result không bọc user-message nên bọc message hàng đợi; request người dùng thì nối thẳng
-        const isToolResult =
-          skipFirstRequestLogic || /^(Output:|\[.+?\] Result:)/.test(content.trim());
-        content = isToolResult
-          ? `${content}\n\n${wrapUserMessage(queued.text)}`
-          : `${content}\n${queued.text}`;
-        files = [...(files ?? []), ...queued.files];
-      }
-
       // ASSUMED: request tự động (tool result / question) gom toàn bộ tin trong inbox của agent vào cuối nội dung thay vì gửi request riêng
       if (
         workflowAgentId &&

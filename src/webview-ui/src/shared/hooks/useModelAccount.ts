@@ -63,7 +63,7 @@ export function useModelAccount(
 
   // Persist model changes
   useEffect(() => {
-    if (currentModel && !disableCache) {
+    if (currentModel && !currentModel._restored && !disableCache) {
       const key = getKey("zen_last_model", folderPath);
       localStorage.setItem(key, JSON.stringify(currentModel));
     }
@@ -71,7 +71,7 @@ export function useModelAccount(
 
   // Persist account changes
   useEffect(() => {
-    if (currentAccount && !disableCache) {
+    if (currentAccount && !currentAccount._restored && !disableCache) {
       const key = getKey("zen_last_account", folderPath);
       localStorage.setItem(key, JSON.stringify(currentAccount));
     }

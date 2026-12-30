@@ -36,16 +36,23 @@ import {
   resolveAccountEmail,
   type Provider,
 } from '../../utils/account_creation.util';
+import type { FlatAccount } from '../../types/account.types';
 
 interface AddAccountDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
+  reauthAccount?: FlatAccount | null;
 }
 
 let providersCache: Provider[] | null = null;
 
-const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange, onSuccess }) => {
+const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({
+  open,
+  onOpenChange,
+  onSuccess,
+  reauthAccount,
+}) => {
   // ── State ──
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,6 +95,18 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
   const { chromiumProfileDir, setChromiumProfileDir } = useSettings();
   const chromeSources = useChromeSources(chromiumProfileDir);
   // ── Handlers ──
+  // Đăng nhập lại thì cập nhật account cũ thay vì tạo bản ghi mới
+  const saveAccount = (account: any) => {
+    const isReauth = reauthAccount?.provider_id === account.provider_id;
+    return dbFetch(isReauth ? `/v1/accounts/${reauthAccount!.id}` : `/v1/accounts`, {
+      method: isReauth ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        isReauth ? { email: account.email, credential: account.credential } : account,
+      ),
+    });
+  };
+
   const fetchProviders = async () => {
     if (providersCache) {
       setProviders(providersCache);
@@ -168,6 +187,7 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
             .filter(Boolean),
         );
 
+        if (reauthAccount?.email) emailSet.delete(reauthAccount.email.trim().toLowerCase());
         return emailSet;
       })
       .catch((err: any) => {
@@ -240,16 +260,12 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
         else if (provider.connection_type === 'browser' && data.account.credential) {
           // Browser provider: account already has credential (session ID)
           // Just save it directly without showing confirm drawer
-          const saveResponse = await dbFetch(`/v1/accounts`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          const saveResponse = await saveAccount({
               id: data.account.id || crypto.randomUUID(),
               provider_id: data.account.provider_id,
               email: data.account.email || '',
               credential: data.account.credential,
-            }),
-          });
+            });
           const saveData = await saveResponse.json();
           if (saveData.success) {
             onSuccess();
@@ -299,17 +315,13 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
     if (!pendingAccount) return;
     setConfirmLoading(true);
     try {
-      const response = await dbFetch(`/v1/accounts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await saveAccount({
           id: pendingAccount.id || crypto.randomUUID(),
           provider_id: pendingAccount.provider_id,
           email: pendingAccount.email,
           credential: pendingAccount.credential,
           auth_method: pendingAccount.auth_method || null,
-        }),
-      });
+        });
       const data = await response.json();
       if (data.success) {
         onSuccess();
@@ -348,16 +360,12 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
         );
         const loginData = await loginResponse.json();
 
-        response = await dbFetch(`/v1/accounts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        response = await saveAccount({
             id: crypto.randomUUID(),
             provider_id: pendingBrowserProvider.provider_id,
             email: emailInput.trim(),
             credential: loginData.success && loginData.account ? loginData.account.credential : '',
-          }),
-        });
+          });
       }
 
       const data = await response.json();
@@ -395,6 +403,20 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
     setSearchQuery('');
     fetchProviders();
   }, [open]);
+
+  const reauthStartedRef = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      reauthStartedRef.current = false;
+      return;
+    }
+    if (!reauthAccount || reauthStartedRef.current) return;
+    const provider = providers.find((p) => p.provider_id === reauthAccount.provider_id);
+    if (!provider) return;
+    reauthStartedRef.current = true;
+    if (reauthAccount.auth_method) handlePickMethod(provider, reauthAccount.auth_method);
+    else setSelectedProvider(provider);
+  }, [open, reauthAccount, providers]);
 
   // Poll for device code completion (Kiro, grok-build-cli, etc.)
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -532,7 +554,7 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
           setChromiumProfileDir(path);
           handlePickMethod(profileStepProvider, profileStepMethod, path);
         }}
-        onClose={() => setProfileStepProvider(null)}
+        onClose={() => (reauthAccount ? onOpenChange(false) : setProfileStepProvider(null))}
         onBack={() => {
           setSelectedProvider(profileStepProvider);
           setProfileStepProvider(null);
@@ -554,7 +576,7 @@ const AddAccountDrawer: React.FC<AddAccountDrawerProps> = ({ open, onOpenChange,
         provider={selectedProvider}
         loading={loading}
         error={error}
-        onClose={() => setSelectedProvider(null)}
+        onClose={() => (reauthAccount ? onOpenChange(false) : setSelectedProvider(null))}
         onPickMethod={(method) => handlePickMethod(selectedProvider, method)}
       />
     );

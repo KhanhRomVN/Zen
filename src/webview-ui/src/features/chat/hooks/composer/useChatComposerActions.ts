@@ -3,7 +3,6 @@ import { Message } from '../../types/chat/message.types';
 import { ChatSession } from '../../types/chat/chat.types';
 import { extensionService } from '@/shared/platform/extension.service';
 import { saveConversation } from '../../services/conversation_storage.service';
-import { useQueuedMessageStore } from '../../stores/queued_message.store';
 
 interface UseChatComposerActionsProps {
   message: string;
@@ -66,8 +65,6 @@ export const useChatComposerActions = ({
 }: UseChatComposerActionsProps) => {
   const isBusyRef = useRef(isBusy);
   isBusyRef.current = isBusy;
-  const conversationIdRef = useRef(currentConversationId);
-  conversationIdRef.current = currentConversationId;
 
   // 🚀 PERFORMANCE FIX: Use refs to avoid re-creating handleSend on every state change
   const messageRef = useRef(message);
@@ -116,6 +113,9 @@ export const useChatComposerActions = ({
       const currentItems = attachedItemsRef.current;
       const currentInvalidFiles = invalidExternalFilesRef.current;
 
+      // Đang nhận response: không gửi, giữ nguyên nội dung trong composer
+      if (isBusyRef.current) return;
+
       // Check for invalid external files before sending
       if (currentInvalidFiles && currentInvalidFiles.length > 0) {
         console.error(
@@ -145,26 +145,6 @@ export const useChatComposerActions = ({
         // This prevents stale closure: if the user changed model right before
         // pressing Send, the state update may not have propagated into this
         // callback yet, but the ref always reflects the latest value.
-        if (isBusyRef.current) {
-          useQueuedMessageStore
-            .getState()
-            .enqueue(conversationIdRef.current ?? '', currentMessage, [
-              ...validFiles,
-              ...currentItems,
-            ]);
-          setMessageRef.current('');
-          clearDraftRef.current();
-          clearFilesRef.current();
-          clearAttachedItemsRef.current();
-          clearInvalidExternalFilesRef.current();
-          undoStackRef.current = [];
-          undoIndexRef.current = -1;
-          if (textareaRef.current) {
-            textareaRef.current.style.height = 'auto';
-          }
-          return;
-        }
-
         const latestModel = model || currentModelRef.current;
         const latestAccount = account || currentAccountRef.current;
 

@@ -44,6 +44,7 @@ interface AccountPanelProps {
 const AccountPanel: React.FC<AccountPanelProps> = ({ isOpen, onClose }) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<FlatAccount | null>(null);
+  const [reauthAccount, setReauthAccount] = useState<FlatAccount | null>(null);
 
   const {
     accounts,
@@ -110,6 +111,17 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ isOpen, onClose }) => {
   const refreshAccounts = () =>
     fetchAccounts(pagination.page, pagination.limit, true);
 
+  const getProviderName = (providerId: string) =>
+    providerConfigs.find((p) => p.provider_id === providerId)?.provider_name ||
+    providerId;
+
+  const sortedAccounts = [...accounts].sort(
+    (a, b) =>
+      getProviderName(a.provider_id).localeCompare(
+        getProviderName(b.provider_id),
+      ) || a.provider_id.localeCompare(b.provider_id),
+  );
+
   if (!isOpen) return null;
 
   return (
@@ -145,40 +157,6 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ isOpen, onClose }) => {
 
       <div
         style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "0 16px",
-          marginTop: "8px",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span
-            style={{
-              fontSize: "13px",
-              fontWeight: 600,
-              color: "var(--primary-text)",
-            }}
-          >
-            List Account
-          </span>
-          <span
-            style={{
-              fontSize: "11px",
-              fontWeight: 600,
-              padding: "2px 6px",
-              borderRadius: "6px",
-              backgroundColor: "rgba(128,128,128,0.1)",
-              color: "var(--secondary-text)",
-            }}
-          >
-            {accounts.length}
-          </span>
-        </div>
-      </div>
-
-      <div
-        style={{
           flex: 1,
           overflowY: "auto",
           padding: "12px 16px",
@@ -192,8 +170,20 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ isOpen, onClose }) => {
         ) : accounts.length === 0 ? (
           <AccountListEmptyState filtered={!!(searchQuery || statusFilter)} />
         ) : (
-          accounts.map((account, index) => (
+          sortedAccounts.map((account, index) => (
             <motion.div key={account.id} {...listItem(index)}>
+            {sortedAccounts[index - 1]?.provider_id !== account.provider_id && (
+              <div
+                style={{
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "var(--secondary-text)",
+                  padding: "4px 12px 6px",
+                }}
+              >
+                {getProviderName(account.provider_id)}
+              </div>
+            )}
             <AccountCard
               account={account}
               isSelected={selectedAccounts.has(account.id)}
@@ -206,6 +196,10 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ isOpen, onClose }) => {
               onSwitch={() => switchKiroAccount(account.id)}
               onRefreshToken={() => refreshAccountToken(account.id, account.provider_id)}
               onEdit={() => setEditAccount(account)}
+              onSignIn={() => {
+                setReauthAccount(account);
+                setDialogOpen(true);
+              }}
               providerConfig={providerConfigs.find(
                 (p) => p.provider_id === account.provider_id,
               )}
@@ -220,7 +214,11 @@ const AccountPanel: React.FC<AccountPanelProps> = ({ isOpen, onClose }) => {
 
       <AddAccountDrawer
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(o) => {
+          setDialogOpen(o);
+          if (!o) setReauthAccount(null);
+        }}
+        reauthAccount={reauthAccount}
         onSuccess={refreshAccounts}
       />
 

@@ -16,7 +16,8 @@ import ActionDropdown from './components/ActionDropdown';
 import EffortDropdown from './components/EffortDropdown';
 import type { EffortLevel } from './components/EffortDropdown';
 import PromptSettingsDropdown from './components/PromptSettingsDropdown';
-import { ThinkingButton, SearchButton } from './components/ToggleButtons';
+import { ThinkingButton } from './components/ThinkingButton';
+import { SearchButton } from './components/SearchButton';
 import { MentionPopup } from './components/MentionPopup';
 
 import ModelAccountPickerDrawer from './components/ModelAccountPickerDrawer';
@@ -142,7 +143,7 @@ export const ComposerEditor = ({
           !isLoadingCache &&
           !isTokenLimitExceeded
         ) {
-          // ASSUMED: khi isProcessing, handleSend đưa message vào hàng đợi thay vì gửi
+          // Khi đang nhận response, handleSend bỏ qua và giữ nguyên nội dung
           onSendMessage();
         }
       } else {
@@ -618,10 +619,8 @@ export const ComposerView = ({
           display: 'flex',
           flexDirection: 'column',
           position: 'relative',
-          marginTop:
-            !isConversationStarted || (isConnected && isElaraMismatch) || isConversationStarted
-              ? '24px'
-              : '0px', // Space for badges/DiffSummaryBar sticking up
+          // ASSUMED: --spacing-md là 12px, nên khoảng cách ở Home giảm từ 36px còn 18px
+          marginTop: isConversationStarted ? '24px' : '6px', // Space for badges/DiffSummaryBar sticking up
         }}
       >
         {/* ─── Wrapper có border: chỉ bao quanh textarea + toolbar ─── */}
@@ -646,13 +645,12 @@ export const ComposerView = ({
               onSelect={mention.selectItem}
             />
           )}
-          {!isConversationStarted && !mention.isOpen && (
+          {/* Top Part: Toolbar */}
+          {!isConversationStarted && (
             <ModelAccountBadge
               displayModel={displayModel}
               displayAccount={displayAccount}
               providers={providers}
-              isConnected={isConnected}
-              isTokenLimitExceeded={isTokenLimitExceeded}
               onToggle={() => setShowModelDrawer((v) => !v)}
             />
           )}
@@ -683,8 +681,8 @@ export const ComposerView = ({
             style={{
               position: 'relative',
               backgroundColor: 'var(--input-bg)',
-              borderTopLeftRadius: 'var(--border-radius)',
-              borderTopRightRadius: 'var(--border-radius)',
+              borderTopLeftRadius: isConversationStarted ? 'var(--border-radius)' : 0,
+              borderTopRightRadius: isConversationStarted ? 'var(--border-radius)' : 0,
               padding: '12px',
             }}
           >

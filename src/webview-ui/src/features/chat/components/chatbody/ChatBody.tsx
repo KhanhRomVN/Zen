@@ -498,6 +498,17 @@ const ChatBodyInternal: React.FC<ChatBodyProps> = ({
                 prev.props.tail ||
                 node.props.lead
               ) {
+                const isSection = (n: React.ReactNode) =>
+                  React.isValidElement(n) && n.type === ToolGroupSection;
+                if (isSection(prev) || isSection(node)) {
+                  // Có thể xóa dòng này nếu chắc chắn không còn cần nữa
+                  console.debug("[ToolMerge] not merged", {
+                    prevKey: React.isValidElement(prev) ? prev.key : null,
+                    nodeKey: React.isValidElement(node) ? node.key : null,
+                    prevHasTail: React.isValidElement<SectionProps>(prev) && !!prev.props.tail,
+                    nodeHasLead: React.isValidElement<SectionProps>(node) && !!node.props.lead,
+                  });
+                }
                 merged.push(node);
                 return;
               }

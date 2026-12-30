@@ -122,37 +122,10 @@ const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
 
 const GeneralSettings: React.FC = () => {
   const {
-    apiUrl,
-    setApiUrl,
     aiLanguage,
     setAiLanguage,
   } = useSettings();
 
-  const [conn, setConn] = useState<"checking" | "ok" | "error">("checking");
-
-  // ASSUMED: GET /v1/config dùng làm health check của backend
-  useEffect(() => {
-    if (!apiUrl) {
-      setConn("error");
-      return;
-    }
-    setConn("checking");
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`${apiUrl}/v1/config`, {
-          signal: controller.signal,
-        });
-        setConn(res.ok ? "ok" : "error");
-      } catch {
-        if (!controller.signal.aborted) setConn("error");
-      }
-    }, 500);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [apiUrl]);
 
 
   const aiLang = LANGUAGES.find((l) => l.name === aiLanguage);
@@ -161,43 +134,6 @@ const GeneralSettings: React.FC = () => {
     <div className="zs-stack">
       <style>{GENERAL_CSS}</style>
 
-      <Group accent={BLUE} icon={<Server size={14} />} label="Connection">
-        <Row
-          stacked
-          icon={<Server size={15} />}
-          title="Backend API URL"
-          hint="Address of the Zen backend this extension talks to."
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <input
-              type="text"
-              className="zs-input zs-mono"
-              value={apiUrl}
-              onChange={(e) => setApiUrl(e.target.value)}
-              placeholder="http://localhost:8888"
-              spellCheck={false}
-            />
-            {conn === "checking" && (
-              <StatusChip
-                color={BLUE}
-                icon={<Loader2 size={12} className="zs-spin" />}
-              >
-                Connecting...
-              </StatusChip>
-            )}
-            {conn === "ok" && (
-              <StatusChip color="#34d399" icon={<CheckCircle2 size={12} />}>
-                Connected
-              </StatusChip>
-            )}
-            {conn === "error" && (
-              <StatusChip color="#f87171" icon={<AlertCircle size={12} />}>
-                Connection failed
-              </StatusChip>
-            )}
-          </div>
-        </Row>
-      </Group>
 
       <Group accent={VIOLET} icon={<Languages size={14} />} label="Language">
         <Row

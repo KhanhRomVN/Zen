@@ -21,6 +21,9 @@ import * as crypto from "crypto";
 // ── VSCode ──
 import * as vscode from "vscode";
 
+// ── Local ──
+import { findAIWeb2API } from "../system/aiweb2api.discovery";
+
 // ── Storage ──
 import { GlobalStorageManager } from "../../infrastructure/storage/global-storage.adapter";
 
@@ -83,6 +86,11 @@ export class StorageHandler {
       if (command === "storageGet") {
         const resolvedKey = this.resolveKey(key);
         result = await this.storageManager.get(resolvedKey);
+        // URL local đi theo port ngẫu nhiên của AIWeb2API; URL remote giữ nguyên
+        if (key === "backend-api-url" && (!result || /\/\/(localhost|127\.0\.0\.1)[:\/]/.test(result))) {
+          const running = await findAIWeb2API().catch(() => null);
+          if (running) result = `http://localhost:${running.port}`;
+        }
         webviewView.webview.postMessage({
           command: "storageGetResponse",
           requestId,

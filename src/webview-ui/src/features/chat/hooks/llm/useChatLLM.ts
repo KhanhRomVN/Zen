@@ -323,7 +323,6 @@ export const useChatLLM = ({
           payloadMessages,
           conversationId: convIdToSend,
         } = await prepareRequestData({
-          providerId: finalModel?.providerId,
           files,
           account: finalAccount,
           uploadFiles,
